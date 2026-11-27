@@ -95,6 +95,7 @@ function createServer({ config, dataFile, logger = console }) {
     'POST /api/sim/gift': async (body) => game.gift(body),
     'POST /api/week/close': async () => game.closeWeek(),
     'POST /api/dugun/start': async () => game.startDugun(),
+    'POST /api/muhtar/set': async (body) => game.setMuhtar(body),
     'POST /api/reset': async (body) => {
       if (body.confirm !== 'SIFIRLA') throw new Error('Onay için {"confirm":"SIFIRLA"} gönderin');
       game.reset();
@@ -126,6 +127,18 @@ function createServer({ config, dataFile, logger = console }) {
         return;
       }
       if (key === 'GET /api/state') return sendJson(res, 200, game.snapshot());
+      if (key === 'GET /api/config') {
+        return sendJson(res, 200, { gifts: config.gifts, milestones: config.milestones, chat: config.chat });
+      }
+      if (key === 'GET /api/export') {
+        const day = new Date().toISOString().slice(0, 10);
+        res.writeHead(200, {
+          'Content-Type': MIME['.json'],
+          'Content-Disposition': `attachment; filename="koy-${day}.json"`,
+          'Cache-Control': 'no-store',
+        });
+        return res.end(JSON.stringify(game.exportState(), null, 2));
+      }
       if (routes[key]) {
         // Başka bir web sitesinin tarayıcı üzerinden sahte olay göndermesini engeller:
         // JSON içerik türü CORS ön kontrolünü zorunlu kılar, Origin de bu sunucu olmalı.

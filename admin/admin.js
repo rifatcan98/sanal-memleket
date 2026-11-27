@@ -1,0 +1,592 @@
+'use strict';
+
+/*
+ * Yönetim ve test paneli. Tüm işlemler sunucunun /api/sim/* uçlarına gider;
+ * sunucu bunları TikTok'tan gelmiş gibi işler.
+ */
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+  // Elmas değerleri yaklaşıktır; TikTok zaman zaman değiştirir.
+  const GIFTS = [
+    { name: 'Gül', emoji: '🌹', diamonds: 1 },
+    { name: 'TikTok', emoji: '🎵', diamonds: 1 },
+    { name: 'Parmak Kalp', emoji: '🫰', diamonds: 5 },
+    { name: 'Parfüm', emoji: '🧴', diamonds: 20 },
+    { name: 'Donut', emoji: '🍩', diamonds: 30 },
+    { name: 'El Kalp', emoji: '🫶', diamonds: 100 },
+    { name: 'Corgi', emoji: '🐶', diamonds: 299 },
+    { name: 'Galaksi', emoji: '🌌', diamonds: 1000 },
+    { name: 'Aslan', emoji: '🦁', diamonds: 29999 },
+  ];
+
+  const FIRST = ['Ayşe', 'Mehmet', 'Zeynep', 'Emre', 'Elif', 'Burak', 'Selin', 'Oğuz', 'Deniz', 'Kerem', 'Ece', 'Hakan',
+    'Merve', 'Serkan', 'Gizem', 'Yusuf', 'Derya', 'Cem', 'Nur', 'Tolga', 'Fatma', 'Ali', 'Esra', 'Murat', 'Hatice',
+    'Kemal', 'Sibel', 'Onur', 'Büşra', 'Caner', 'Dilek', 'Umut', 'Gül', 'Barış', 'Seda', 'İbrahim', 'Tuğba', 'Erkan'];
+  const SUFFIX = ['', '', '', ' 🌸', ' ⚽', ' 61', ' 34', '_06', ' 🇹🇷', '.35', ' ✨', '_27', ' 🎶'];
+  const COMMENTS = ['selam köy', 'merhaba herkese', 'benim evim nerede?', 'köy çok güzel olmuş', 'halay ne zaman?',
+    'ilk defa geldim 👋', 'kahvehaneye çay söyleyin ☕', 'muhtar kim?', 'ev yaptırmak istiyorum', 'karadenizden selamlar',
+    'düğüne az kaldı!', 'köprü harika olmuş', 'ben de köye taşınıyorum', 'davullar çalsın 🥁', 'bu oyun çok iyi',
+    'hangi ev benim?', 'çeşmeyi kim yaptırdı?', 'tarlaya beğeni atın', 'iyi yayınlar', 'akşam yine gelirim'];
+  const QUICK = ['selam köy 👋', 'benim evim nerede?', 'halay başlasın! 💃', 'muhtar kim?', 'çok güzel olmuş',
+    'çok uzun bir yorum: bu köyde en güzel ev benimki olacak, herkes beni bekleyecek, kahvehanenin yanına yapın'];
+
+  let snap = null;
+  let config = null;
+  let selected = null; // { uid, nick }
+
+  // ---------- sunucu ----------
+  async function post(path, body = {}) {
+    try {
+      const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) log('hata', `Hata: ${json.error || res.status}`);
+      return json;
+    } catch (err) {
+      log('hata', `Sunucuya ulaşılamadı: ${err.message}`);
+      return {};
+    }
+  }
+
+  // ---------- izleyici listesi ----------
+  const STORE_KEY = 'sm-test-izleyicileri';
+  let roster = [];
+  try {
+    roster = JSON.parse(localStorage.getItem(STORE_KEY) || '[]');
+  } catch {
+    roster = [];
+  }
+  const saveRoster = () => {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(roster));
+    } catch {
+      /* depolama kapalı olabilir */
+    }
+  };
+
+  function toUid(nick) {
+    const base = nick
+      .toLocaleLowerCase('tr')
+      .replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ş/g, 's').replace(/ü/g, 'u')
+      .replace(/[^a-z0-9._]+/g, '_').replace(/^_+|_+$/g, '');
+    return base || `izleyici_${Date.now() % 100000}`;
+  }
+
+  function addViewer(nick) {
+    const name = nick.trim();
+    if (!name) return null;
+    let uid = toUid(name);
+    const all = allViewers();
+    while (all.some((v) => v.uid === uid)) uid = `${toUid(name)}_${Math.floor(Math.random() * 900 + 100)}`;
+    const v = { uid, nick: name };
+    roster.push(v);
+    saveRoster();
+    return v;
+  }
+
+  function randomViewer() {
+    return addViewer(pick(FIRST) + pick(SUFFIX));
+  }
+
+  /** Yerel liste + sunucudaki köylüler (tekrarsız). */
+  function allViewers() {
+    const map = new Map(roster.map((v) => [v.uid, { ...v, local: true }]));
+    if (snap) {
+      for (const v of snap.villagers) {
+        const e = map.get(v.uid);
+        if (e) e.inVillage = true;
+        else map.set(v.uid, { uid: v.uid, nick: v.nick, inVillage: true });
+      }
+      for (const l of snap.leaderboard) {
+        const e = map.get(l.uid);
+        if (e) e.diamonds = l.diamonds;
+      }
+    }
+    return [...map.values()];
+  }
+
+  function renderViewers() {
+    const list = $('viewers');
+    const q = $('filter').value.trim().toLocaleLowerCase('tr');
+    const viewers = allViewers().filter((v) => !q || v.nick.toLocaleLowerCase('tr').includes(q) || v.uid.includes(q));
+    $('viewer-count').textContent = `${viewers.length} kişi`;
+    list.replaceChildren();
+    if (viewers.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'viewer';
+      empty.textContent = 'Henüz izleyici yok. Yukarıdan ekleyin.';
+      list.append(empty);
+    }
+    for (const v of viewers) {
+      const row = document.createElement('div');
+      row.className = 'viewer' + (selected && selected.uid === v.uid ? ' sel' : '');
+      const name = document.createElement('div');
+      name.className = 'name';
+      name.textContent = v.nick;
+      const uid = document.createElement('div');
+      uid.className = 'uid';
+      uid.textContent = `@${v.uid}`;
+      name.append(document.createElement('br'), uid);
+      const badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.textContent = [v.inVillage ? '🏠' : '', v.diamonds ? `${v.diamonds}💎` : ''].filter(Boolean).join(' ');
+      row.append(name, badge);
+      if (v.local) {
+        const x = document.createElement('button');
+        x.className = 'x';
+        x.title = 'Listeden çıkar';
+        x.textContent = '×';
+        x.addEventListener('click', (e) => {
+          e.stopPropagation();
+          roster = roster.filter((r) => r.uid !== v.uid);
+          saveRoster();
+          if (selected && selected.uid === v.uid) select(null);
+          renderViewers();
+        });
+        row.append(x);
+      }
+      row.addEventListener('click', () => select(v));
+      list.append(row);
+    }
+  }
+
+  function colorFor(uid) {
+    const colors = ['#e0a83a', '#6fbf73', '#6fa8dc', '#c27ba0', '#e07a5a', '#9fc77a', '#b4a7d6'];
+    let h = 0;
+    for (const ch of uid) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+    return colors[h % colors.length];
+  }
+
+  function select(v) {
+    selected = v ? { uid: v.uid, nick: v.nick } : null;
+    const who = $('who');
+    who.replaceChildren();
+    if (!selected) {
+      who.textContent = 'İzleyici seçilmedi. Listeden birini seçin ya da ekleyin.';
+    } else {
+      const av = document.createElement('div');
+      av.className = 'avatar';
+      av.style.background = colorFor(selected.uid);
+      av.textContent = Array.from(selected.nick)[0] || '?';
+      const box = document.createElement('div');
+      box.style.minWidth = '0';
+      const n = document.createElement('div');
+      n.className = 'n';
+      n.textContent = selected.nick;
+      const u = document.createElement('div');
+      u.className = 'u';
+      u.textContent = `@${selected.uid}`;
+      box.append(n, u);
+      who.append(av, box);
+    }
+    renderViewers();
+  }
+
+  /** İşlemi yapacak izleyici: seçili olan ya da "rastgele" açıksa rastgele biri. */
+  function actor() {
+    if ($('random-each').checked || !selected) {
+      const all = allViewers();
+      if (all.length === 0) return randomViewer();
+      if (!selected && !$('random-each').checked) {
+        select(all[0]);
+        return all[0];
+      }
+      return pick(all);
+    }
+    return selected;
+  }
+
+  // ---------- işlemler ----------
+  async function comment(v, text) {
+    const t = text.trim();
+    if (!t) return;
+    await post('/api/sim/chat', { uid: v.uid, nick: v.nick, text: t });
+  }
+
+  async function like(v, count) {
+    await post('/api/sim/like', { uid: v.uid, nick: v.nick, count });
+    log('begeni', `❤️ ${v.nick} ${count} beğeni gönderdi`);
+  }
+
+  async function gift(v, g, combo = 1) {
+    const total = g.diamonds * combo;
+    await post('/api/sim/gift', { uid: v.uid, nick: v.nick, diamonds: total, giftName: g.name });
+    log('hediye', `${g.emoji || '🎁'} ${v.nick} → ${g.name}${combo > 1 ? ` ×${combo}` : ''} (${total} elmas)`);
+  }
+
+  function tierOf(diamonds) {
+    if (!config) return null;
+    const tiers = [...config.gifts.tiers].sort((a, b) => b.minDiamonds - a.minDiamonds);
+    return tiers.find((t) => diamonds >= t.minDiamonds) || null;
+  }
+  const TIER_TEXT = { kucuk: 'süs', orta: 'ev / bina', buyuk: 'büyük bina' };
+
+  function renderGifts() {
+    const box = $('gifts');
+    box.replaceChildren();
+    const combo = Number($('combo').value);
+    for (const g of GIFTS) {
+      const b = document.createElement('button');
+      b.className = 'gift';
+      const tier = tierOf(g.diamonds * combo);
+      const e = document.createElement('span');
+      e.className = 'e';
+      e.textContent = g.emoji;
+      const n = document.createElement('span');
+      n.textContent = g.name;
+      const val = document.createElement('span');
+      val.className = 'v';
+      val.textContent = `${g.diamonds}💎${combo > 1 ? ` ×${combo}` : ''}`;
+      const t = document.createElement('span');
+      t.className = `t ${tier ? tier.id : ''}`;
+      t.textContent = tier ? `→ ${TIER_TEXT[tier.id] || tier.id}` : '';
+      b.append(e, n, val, t);
+      b.addEventListener('click', () => gift(actor(), g, Number($('combo').value)));
+      box.append(b);
+    }
+  }
+
+  // ---------- olay günlüğü ----------
+  let logPaused = false;
+  function log(kind, text) {
+    if (logPaused) return;
+    const filter = document.querySelector(`[data-f="${kind}"]`);
+    if (filter && !filter.checked) return;
+    const el = document.createElement('div');
+    el.className = kind;
+    const time = document.createElement('span');
+    time.className = 'time';
+    time.textContent = new Date().toLocaleTimeString('tr-TR');
+    el.append(time, text);
+    el.title = text;
+    const box = $('log');
+    const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 30;
+    box.append(el);
+    while (box.children.length > 400) box.firstChild.remove();
+    if (atBottom) box.scrollTop = box.scrollHeight;
+  }
+
+  function logEvent(e) {
+    switch (e.type) {
+      case 'say': return log('yorum', `💬 ${e.nick}: ${e.text}`);
+      case 'villager_join': return log('yorum', `👋 ${e.nick} köye taşındı`);
+      case 'building': return log('hediye', `🏗️ ${e.building.ownerNick} adına ${e.label} yapıldı (${e.building.x},${e.building.y})`);
+      case 'decor': return log('hediye', `🌳 ${e.decor.ownerNick} köye ${e.label} ekledi`);
+      case 'harvest': return log('sistem', `🌾 ${e.harvests}. hasat`);
+      case 'milestone': return log('sistem', `🏁 ${e.message}`);
+      case 'dugun_start': return log('sistem', '💃 Düğün başladı');
+      case 'dugun_end': return log('sistem', '🎉 Düğün bitti');
+      case 'muhtar': return log('sistem', `🎖️ Muhtar: ${e.nick} (${e.week}. hafta)`);
+      case 'week_closed_empty': return log('sistem', `Hafta ${e.week} kapandı (hediye yok, muhtar seçilmedi)`);
+      case 'rename': return log('sistem', `🪧 Köyün yeni adı: ${e.name} (${e.by})`);
+      case 'grow': return log('sistem', `🚜 Köy büyüdü: ${e.grid.width}×${e.grid.height}`);
+      case 'grid_full': return log('sistem', '⚠️ Köyde boş arsa kalmadı');
+      case 'villagers_left': return log('sistem', `${e.uids.length} köylü uzun süre görünmediği için ekrandan çıktı`);
+      case 'reset': return log('sistem', '♻️ Köy sıfırlandı');
+      default: return undefined;
+    }
+  }
+
+  // ---------- durum ----------
+  function renderState(s) {
+    $('s-name').textContent = s.name;
+    $('s-week').textContent = `${s.week}. hafta · ${s.muhtar ? s.muhtar.nick : 'muhtar yok'}`;
+    $('s-houses').textContent = `${s.houses} ev · ${s.buildings.length} bina · ${s.decor.length} süs · ızgara ${s.grid.width}×${s.grid.height}`;
+    const g = s.nextMilestone;
+    $('s-next').textContent = g ? `${g.current} / ${g.count} ev${g.id === 'dugun' ? ' (düğün)' : ''}` : 'Tüm hedefler tamam';
+    $('s-next-bar').style.width = g ? `${Math.min(100, (g.current / g.count) * 100)}%` : '100%';
+    $('s-harvest').textContent = `${s.harvests} hasat · %${Math.round(s.crop * 100)}`;
+    $('s-crop-bar').style.width = `${Math.round(s.crop * 100)}%`;
+    $('s-villagers').textContent = s.villagers.length;
+    $('s-dugun').textContent = s.dugun.active ? 'Devam ediyor' : `${s.dugun.count} kez yapıldı`;
+    const board = $('board');
+    board.replaceChildren();
+    for (const r of s.leaderboard) {
+      const li = document.createElement('li');
+      li.textContent = `${r.nick} · ${r.diamonds} elmas`;
+      board.append(li);
+    }
+  }
+
+  // ---------- otomatik simülasyon ----------
+  const sim = { on: false, timer: null, counts: { chat: 0, like: 0, gift: 0, join: 0 } };
+  const rate = (id) => Number($(id).value);
+
+  function randomGift() {
+    const r = Math.random();
+    if (r < 0.62) return GIFTS[0]; // gül
+    if (r < 0.75) return GIFTS[1];
+    if (r < 0.85) return GIFTS[2];
+    if (r < 0.92) return GIFTS[3];
+    if (r < 0.97) return GIFTS[4];
+    if (r < 0.995) return GIFTS[5];
+    return GIFTS[6];
+  }
+
+  function simTick() {
+    // Her 250 ms'de bir, dakikalık oranlara göre olasılıkla işlem yap.
+    const p = (perMin) => perMin / 240;
+    const viewers = allViewers();
+    if (Math.random() < p(rate('r-join')) || viewers.length < 3) {
+      const v = randomViewer();
+      comment(v, pick(['selam', 'merhaba', 'selamlar köy', 'ilk defa geldim 👋']));
+      sim.counts.join++;
+      renderViewers();
+    }
+    const any = () => pick(allViewers());
+    if (Math.random() < p(rate('r-chat'))) {
+      comment(any(), pick(COMMENTS));
+      sim.counts.chat++;
+    }
+    const likesPerTick = rate('r-like') / 240;
+    if (likesPerTick > 0 && Math.random() < Math.min(1, likesPerTick / 10)) {
+      const n = Math.max(1, Math.round(10 + Math.random() * 15));
+      post('/api/sim/like', { ...any(), count: n });
+      sim.counts.like += n;
+    }
+    if (Math.random() < p(rate('r-gift'))) {
+      const g = randomGift();
+      const combo = g.diamonds === 1 && Math.random() < 0.3 ? Math.ceil(Math.random() * 10) : 1;
+      gift(any(), g, combo);
+      sim.counts.gift++;
+    }
+    const c = sim.counts;
+    $('sim-status').textContent = `Çalışıyor · ${c.join} yeni izleyici · ${c.chat} yorum · ${c.like} beğeni · ${c.gift} hediye`;
+  }
+
+  function toggleSim() {
+    sim.on = !sim.on;
+    $('sim-toggle').textContent = sim.on ? '⏸ Durdur' : '▶ Başlat';
+    $('sim-status').classList.toggle('on', sim.on);
+    if (sim.on) {
+      sim.counts = { chat: 0, like: 0, gift: 0, join: 0 };
+      sim.timer = setInterval(simTick, 250);
+      log('sistem', '▶ Otomatik simülasyon başladı');
+    } else {
+      clearInterval(sim.timer);
+      $('sim-status').textContent = 'Durdu.';
+      log('sistem', '⏸ Otomatik simülasyon durdu');
+    }
+  }
+
+  // ---------- senaryolar ----------
+  let scenarioRun = 0;
+  async function runScenario(name) {
+    const run = ++scenarioRun;
+    const alive = () => run === scenarioRun;
+    $('stop-scenario').disabled = false;
+    const status = (t) => { $('scn-status').textContent = t; };
+    const ensure = (n) => {
+      while (allViewers().length < n) randomViewer();
+      renderViewers();
+      return allViewers();
+    };
+    const medium = GIFTS.find((g) => g.diamonds === 30);
+    try {
+      if (name === 'join') {
+        for (let i = 0; i < 10 && alive(); i++) {
+          const v = randomViewer();
+          renderViewers();
+          await comment(v, pick(['selam', 'merhaba köy', 'selamlar', 'ilk defa geldim 👋']));
+          status(`${i + 1} / 10 kişi katıldı`);
+          await sleep(350);
+        }
+      } else if (name === 'chat') {
+        const vs = ensure(8);
+        for (let i = 0; i < 15 && alive(); i++) {
+          await comment(pick(vs), pick(COMMENTS));
+          status(`${i + 1} / 15 yorum`);
+          await sleep(500);
+        }
+      } else if (name === 'roses') {
+        const vs = ensure(10);
+        for (let i = 0; i < 40 && alive(); i++) {
+          await gift(pick(vs), GIFTS[0], 1);
+          status(`${i + 1} / 40 gül`);
+          await sleep(120);
+        }
+      } else if (name === 'big') {
+        const vs = ensure(5);
+        for (let i = 0; i < 5 && alive(); i++) {
+          await gift(vs[i % vs.length], pick(GIFTS.slice(5, 8)), 1);
+          status(`${i + 1} / 5 büyük hediye`);
+          await sleep(900);
+        }
+      } else if (name === 'next' || name === 'wedding') {
+        const vs = ensure(12);
+        const dugun = config && config.milestones.find((m) => m.event === 'dugun');
+        const goal = name === 'wedding'
+          ? (dugun ? dugun.count : 100)
+          : (snap.nextMilestone ? snap.nextMilestone.count : null);
+        if (!goal || snap.houses >= goal) {
+          status('Doldurulacak hedef kalmadı.');
+        } else {
+          let i = 0;
+          while (alive() && snap.houses < goal && i < 2000) {
+            await gift(pick(vs), medium, 1);
+            i++;
+            status(`${snap.houses} / ${goal} ev`);
+            await sleep(name === 'wedding' ? 25 : 80);
+          }
+          if (snap.houses >= goal) status(`Hedefe ulaşıldı: ${goal} ev`);
+        }
+      } else if (name === 'harvest') {
+        const vs = ensure(5);
+        let i = 0;
+        const start = snap.harvests;
+        while (alive() && snap.harvests === start && i < 500) {
+          await post('/api/sim/like', { ...pick(vs), count: 50 });
+          i++;
+          status(`Ekin %${Math.round(snap.crop * 100)}`);
+          await sleep(40);
+        }
+        if (snap.harvests > start) status('Hasat geldi! 🌾');
+      }
+    } finally {
+      if (alive()) {
+        $('stop-scenario').disabled = true;
+        if (!$('scn-status').textContent) status('Bitti.');
+      }
+    }
+  }
+
+  // ---------- bağlantılar ----------
+  function bind() {
+    $('add-viewer').addEventListener('click', () => {
+      const v = addViewer($('new-name').value);
+      if (v) {
+        $('new-name').value = '';
+        select(v);
+      }
+    });
+    $('new-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('add-viewer').click(); });
+    $('add-random').addEventListener('click', () => {
+      for (let i = 0; i < 5; i++) randomViewer();
+      renderViewers();
+    });
+    $('clear-viewers').addEventListener('click', () => {
+      if (!confirm('Test izleyici listesi temizlensin mi? (Köydeki binalar silinmez.)')) return;
+      roster = [];
+      saveRoster();
+      select(null);
+    });
+    $('filter').addEventListener('input', renderViewers);
+
+    $('send-comment').addEventListener('click', async () => {
+      const text = $('comment').value;
+      if (!text.trim()) return;
+      await comment(actor(), text);
+      $('comment').value = '';
+      $('comment').focus();
+    });
+    $('comment').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('send-comment').click(); });
+    for (const q of QUICK) {
+      const b = document.createElement('button');
+      b.textContent = q.length > 28 ? `${q.slice(0, 26)}…` : q;
+      b.title = q;
+      b.addEventListener('click', () => comment(actor(), q));
+      $('quick').append(b);
+    }
+
+    document.querySelectorAll('[data-like]').forEach((b) =>
+      b.addEventListener('click', () => like(actor(), Number(b.dataset.like))));
+    $('send-like').addEventListener('click', () => like(actor(), Math.max(1, Number($('like-n').value) || 1)));
+
+    $('combo').addEventListener('change', renderGifts);
+    $('send-custom').addEventListener('click', () => {
+      const d = Math.max(1, Number($('custom-diamonds').value) || 1);
+      gift(actor(), { name: 'Özel hediye', emoji: '🎁', diamonds: d }, 1);
+    });
+
+    $('make-muhtar').addEventListener('click', () => {
+      if (!selected) return alert('Önce bir izleyici seçin.');
+      post('/api/muhtar/set', selected);
+    });
+    $('rename-quick').addEventListener('click', () => {
+      if (!selected) return alert('Önce bir izleyici seçin.');
+      const name = prompt('Köyün yeni adı:', 'Yeni Köy');
+      if (name) comment(selected, `${(config && config.chat.renameCommand) || '!isim'} ${name}`);
+    });
+
+    $('guides').addEventListener('change', () => {
+      $('preview').src = `/overlay/${$('guides').checked ? '?guides=1' : ''}`;
+    });
+    $('reload-preview').addEventListener('click', () => { $('preview').src = $('preview').src; });
+
+    $('btn-week').addEventListener('click', () => {
+      if (confirm('Hafta kapatılsın ve en büyük destekçi muhtar ilan edilsin mi?')) post('/api/week/close');
+    });
+    $('btn-dugun').addEventListener('click', () => post('/api/dugun/start'));
+    $('btn-reset').addEventListener('click', () => {
+      const answer = prompt('Tüm köy silinecek. Onaylamak için SIFIRLA yazın:');
+      if (answer === 'SIFIRLA') post('/api/reset', { confirm: 'SIFIRLA' });
+    });
+
+    for (const k of ['chat', 'like', 'gift', 'join']) {
+      $(`r-${k}`).addEventListener('input', () => { $(`o-${k}`).textContent = $(`r-${k}`).value; });
+    }
+    $('sim-toggle').addEventListener('click', toggleSim);
+
+    document.querySelectorAll('[data-scn]').forEach((b) => b.addEventListener('click', () => {
+      $('scn-status').textContent = '';
+      runScenario(b.dataset.scn);
+    }));
+    $('stop-scenario').addEventListener('click', () => {
+      scenarioRun++;
+      $('stop-scenario').disabled = true;
+      $('scn-status').textContent = 'Durduruldu.';
+    });
+
+    $('log-pause').addEventListener('click', () => {
+      logPaused = !logPaused;
+      $('log-pause').textContent = logPaused ? 'Devam' : 'Duraklat';
+    });
+    $('log-clear').addEventListener('click', () => $('log').replaceChildren());
+
+    // ↑/↓ ile izleyici değiştir (yazı kutusundayken değil).
+    document.addEventListener('keydown', (e) => {
+      if (!['ArrowUp', 'ArrowDown'].includes(e.key) || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      const all = allViewers();
+      if (!all.length) return;
+      const i = selected ? all.findIndex((v) => v.uid === selected.uid) : -1;
+      const next = all[(i + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length];
+      select(next);
+      e.preventDefault();
+    });
+  }
+
+  function connect() {
+    const es = new EventSource('/events');
+    es.onopen = () => { $('conn').textContent = 'bağlı'; $('conn').classList.add('ok'); };
+    es.onerror = () => { $('conn').textContent = 'bağlantı yok, yeniden deneniyor…'; $('conn').classList.remove('ok'); };
+    let lastViewerKey = '';
+    es.onmessage = (m) => {
+      const { events, snapshot } = JSON.parse(m.data);
+      snap = snapshot;
+      renderState(snapshot);
+      const key = snapshot.villagers.map((v) => v.uid).join('|') + snapshot.leaderboard.map((l) => l.diamonds).join('|');
+      if (key !== lastViewerKey) {
+        lastViewerKey = key;
+        renderViewers();
+      }
+      for (const e of events) logEvent(e);
+    };
+  }
+
+  async function init() {
+    try {
+      config = await (await fetch('/api/config')).json();
+    } catch {
+      config = null;
+    }
+    if (roster.length === 0) for (let i = 0; i < 6; i++) randomViewer();
+    bind();
+    renderGifts();
+    select(roster[0] || null);
+    connect();
+  }
+
+  init();
+})();

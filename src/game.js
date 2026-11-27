@@ -66,6 +66,19 @@ class Game {
     this.emit(village.startDugun(this.state, this.config));
   }
 
+  /** Test için: hafta kapanmasını beklemeden birini muhtar yapar. */
+  setMuhtar({ uid, nick }) {
+    const id = String(uid || '').trim();
+    if (!id) throw new Error('uid gerekli');
+    const name = village.cleanName(nick || id) || id;
+    this.state.muhtar = { uid: id, nick: name, week: this.state.week.number, since: Date.now() };
+    this.emit([{ type: 'muhtar', uid: id, nick: name, week: this.state.week.number }]);
+  }
+
+  exportState() {
+    return this.state;
+  }
+
   reset() {
     this.state = village.createState(this.config);
     this.store.state = this.state;

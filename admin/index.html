@@ -2,168 +2,243 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<title>Sanal Memleket · Yönetim</title>
+<title>Sanal Memleket · Yönetim ve Test</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  :root { color-scheme: dark; --bg:#14110f; --panel:#1f1a17; --line:#3a312b; --text:#f3ebe2; --muted:#a8998b; --accent:#e0a83a; --danger:#d9534f; }
+  :root {
+    color-scheme: dark;
+    --bg: #14110f; --panel: #1f1a17; --panel2: #29221d; --line: #3a312b;
+    --text: #f3ebe2; --muted: #a8998b; --accent: #e0a83a; --danger: #d9534f; --ok: #6fbf73;
+  }
   * { box-sizing: border-box; }
-  body { margin:0; font: 15px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--text); }
-  main { max-width: 1100px; margin: 0 auto; padding: 24px; display:grid; gap:16px; grid-template-columns: 1fr 1fr; }
-  h1 { grid-column: 1 / -1; margin: 0; font-size: 22px; }
-  h1 small { color: var(--muted); font-weight: 400; font-size: 14px; margin-left: 8px; }
-  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; }
-  h2 { margin:0 0 12px; font-size:15px; color:var(--accent); text-transform: uppercase; letter-spacing: .04em; }
-  label { display:block; color:var(--muted); font-size:13px; margin: 8px 0 4px; }
-  input { width:100%; padding:8px 10px; border-radius:6px; border:1px solid var(--line); background:#100d0b; color:var(--text); font: inherit; }
-  .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
-  button { padding:8px 12px; border-radius:6px; border:1px solid var(--line); background:#2b241f; color:var(--text); font: inherit; cursor:pointer; }
-  button:hover { border-color: var(--accent); }
-  button.primary { background: var(--accent); color:#1a1206; border-color: var(--accent); font-weight:600; }
-  button.danger { border-color: var(--danger); color: var(--danger); background: transparent; }
-  dl { display:grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin:0; }
-  dt { color: var(--muted); } dd { margin:0; }
-  ol { margin: 0; padding-left: 20px; }
-  #log { grid-column: 1 / -1; font: 12px/1.5 ui-monospace, monospace; max-height: 220px; overflow:auto; white-space: pre-wrap; color: var(--muted); }
-  .wide { grid-column: 1 / -1; }
+  body { margin: 0; font: 14px/1.45 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header.top { display: flex; align-items: center; gap: 14px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+  header.top h1 { margin: 0; font-size: 18px; }
+  #conn { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: #4a2a2a; color: #f3c2c2; }
+  #conn.ok { background: #233a24; color: #bfe6c1; }
+  header.top .spacer { flex: 1; }
+  main { display: grid; grid-template-columns: 380px minmax(320px, 1fr) 420px; gap: 14px; padding: 14px; align-items: start; }
+  @media (max-width: 1350px) { main { grid-template-columns: 1fr 1fr; } #preview-col { grid-column: 1 / -1; order: -1; } }
   @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  .col { display: grid; gap: 14px; min-width: 0; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+  h2 { margin: 0 0 10px; font-size: 12px; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  h2 small { color: var(--muted); text-transform: none; letter-spacing: 0; font-weight: 400; }
+  label.f { display: block; color: var(--muted); font-size: 12px; margin: 10px 0 4px; }
+  input, select { padding: 7px 9px; border-radius: 6px; border: 1px solid var(--line); background: #100d0b; color: var(--text); font: inherit; min-width: 0; }
+  input[type=range] { padding: 0; width: 100%; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .row > input[type=text], .row > input:not([type]) { flex: 1; }
+  button { padding: 7px 11px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font: inherit; cursor: pointer; white-space: nowrap; }
+  button:hover { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--accent); color: #1a1206; border-color: var(--accent); font-weight: 600; }
+  button.danger { border-color: var(--danger); color: var(--danger); background: transparent; }
+  button.sm { padding: 4px 8px; font-size: 12px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chips button { font-size: 12px; padding: 4px 9px; border-radius: 99px; }
+
+  /* İzleyiciler */
+  #viewers { max-height: 300px; overflow: auto; margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; }
+  .viewer { display: flex; align-items: center; gap: 8px; padding: 6px 10px; cursor: pointer; border-bottom: 1px solid var(--line); }
+  .viewer:last-child { border-bottom: 0; }
+  .viewer:hover { background: var(--panel2); }
+  .viewer.sel { background: #3a2c14; outline: 1px solid var(--accent); }
+  .viewer .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .viewer .uid { color: var(--muted); font-size: 11px; }
+  .viewer .badge { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .viewer .x { border: 0; background: transparent; color: var(--muted); padding: 0 4px; }
+  .viewer .x:hover { color: var(--danger); }
+
+  /* Seçili izleyici */
+  #who { display: flex; align-items: center; gap: 10px; padding: 10px; background: var(--panel2); border-radius: 8px; }
+  #who .avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #1a1206; flex: none; }
+  #who .n { font-weight: 700; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #who .u { color: var(--muted); font-size: 12px; }
+  .gifts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .gift { display: grid; gap: 1px; text-align: center; padding: 7px 4px; }
+  .gift .e { font-size: 20px; line-height: 1.1; }
+  .gift .v { font-size: 11px; color: var(--muted); }
+  .gift .t { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; }
+  .t.kucuk { color: #9fc77a; } .t.orta { color: #e0a83a; } .t.buyuk { color: #e07a5a; }
+
+  /* Önizleme */
+  #preview-col { position: sticky; top: 14px; }
+  .phone { margin: 0 auto; aspect-ratio: 9 / 16; height: min(calc(100vh - 130px), 1100px); max-width: 100%; border-radius: 26px; border: 8px solid #000; background: #000; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+  .phone iframe { width: 100%; height: 100%; border: 0; display: block; }
+  .preview-bar { display: flex; justify-content: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
+  /* Durum */
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; }
+  dt { color: var(--muted); } dd { margin: 0; overflow: hidden; text-overflow: ellipsis; }
+  ol#board { margin: 8px 0 0; padding-left: 20px; }
+  .progress { height: 6px; background: var(--panel2); border-radius: 99px; overflow: hidden; margin-top: 4px; }
+  .progress > div { height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+
+  /* Otomatik simülasyon */
+  .sim-grid { display: grid; grid-template-columns: 110px 1fr 54px; gap: 6px 10px; align-items: center; }
+  .sim-grid output { text-align: right; color: var(--accent); font-variant-numeric: tabular-nums; }
+  #sim-status { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  #sim-status.on { color: var(--ok); }
+
+  /* Günlük */
+  #log { height: 320px; overflow: auto; font: 12px/1.5 ui-monospace, monospace; background: #100d0b; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+  #log div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #log .time { color: #6d6157; margin-right: 6px; }
+  #log .yorum { color: #d6e4f5; } #log .begeni { color: #f2a7b8; } #log .hediye { color: #f3d28a; } #log .sistem { color: #b9e3b0; } #log .hata { color: #ff8a80; }
+  .filters { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  .filters label { display: flex; gap: 4px; align-items: center; cursor: pointer; }
+  .hint { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
 </style>
 </head>
 <body>
+<header class="top">
+  <h1>Sanal Memleket · Yönetim ve Test</h1>
+  <span id="conn">bağlanıyor…</span>
+  <span class="spacer"></span>
+  <a href="/overlay/" target="_blank"><button class="sm">Overlay'i yeni sekmede aç ↗</button></a>
+</header>
+
 <main>
-  <h1>Sanal Memleket <small id="conn">bağlanıyor…</small></h1>
+  <!-- SOL: izleyiciler ve işlemler -->
+  <div class="col">
+    <section>
+      <h2>Test izleyicileri <small id="viewer-count"></small></h2>
+      <div class="row">
+        <input id="new-name" placeholder="İzleyici adı (örn. Ayşe 🌸)" maxlength="30">
+        <button id="add-viewer">Ekle</button>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <button class="sm" id="add-random">+5 rastgele</button>
+        <button class="sm" id="clear-viewers">Listeyi temizle</button>
+        <input id="filter" placeholder="Ara…" style="flex:1">
+      </div>
+      <div id="viewers"></div>
+      <p class="hint">🏠 köyde olanlar sunucudan gelir. Seçmek için tıkla; ↑/↓ tuşlarıyla da değiştirebilirsin.</p>
+    </section>
 
-  <section>
-    <h2>Köy durumu</h2>
-    <dl>
-      <dt>Köy adı</dt><dd id="s-name">-</dd>
-      <dt>Hafta</dt><dd id="s-week">-</dd>
-      <dt>Muhtar</dt><dd id="s-muhtar">-</dd>
-      <dt>Ev / bina</dt><dd id="s-houses">-</dd>
-      <dt>Sıradaki hedef</dt><dd id="s-next">-</dd>
-      <dt>Hasat</dt><dd id="s-harvest">-</dd>
-      <dt>Ekranda köylü</dt><dd id="s-villagers">-</dd>
-      <dt>Düğün</dt><dd id="s-dugun">-</dd>
-    </dl>
-  </section>
+    <section>
+      <h2>Seçili izleyici adına</h2>
+      <div id="who"></div>
+      <label class="row f" style="gap:6px"><input type="checkbox" id="random-each"> Her işlemde rastgele bir izleyici kullan</label>
 
-  <section>
-    <h2>Haftanın destekçileri</h2>
-    <ol id="s-board"><li>Henüz hediye yok</li></ol>
-    <div class="row">
-      <button class="primary" id="btn-week">Haftayı kapat, muhtarı ilan et</button>
-      <button id="btn-dugun">Düğünü şimdi başlat</button>
-    </div>
-  </section>
+      <label class="f" for="comment">Yorum yazdır (Enter ile gönder)</label>
+      <div class="row">
+        <input id="comment" placeholder="İzleyici ne yazsın?" maxlength="150">
+        <button class="primary" id="send-comment">Yazdır</button>
+      </div>
+      <div class="chips" id="quick" style="margin-top:6px"></div>
 
-  <section class="wide">
-    <h2>Simülatör (TikTok'a bağlanmadan test)</h2>
-    <label for="sim-user">İzleyici adı</label>
-    <input id="sim-user" value="test_izleyici">
-    <div class="row">
-      <button data-sim="chat">Yorum yaz</button>
-      <button data-sim="like" data-count="50">50 beğeni</button>
-      <button data-sim="gift" data-diamonds="1" data-name="Gül">Gül (1 elmas)</button>
-      <button data-sim="gift" data-diamonds="30" data-name="Orta hediye">Orta hediye (30)</button>
-      <button data-sim="gift" data-diamonds="500" data-name="Büyük hediye">Büyük hediye (500)</button>
-      <button id="btn-crowd">Kalabalık: 20 kişi, 40 hediye</button>
-    </div>
-    <label for="sim-text">Yorum metni (muhtar köy adını değiştirmek için: !isim Yeni Ad)</label>
-    <input id="sim-text" value="selam köy">
-  </section>
+      <label class="f">Beğeni</label>
+      <div class="row">
+        <button data-like="1">❤️ 1</button>
+        <button data-like="10">10</button>
+        <button data-like="50">50</button>
+        <button data-like="200">200</button>
+        <input id="like-n" type="number" min="1" value="500" style="width:80px">
+        <button id="send-like">Gönder</button>
+      </div>
 
-  <section class="wide">
-    <h2>Tehlikeli bölge</h2>
-    <div class="row"><button class="danger" id="btn-reset">Köyü sıfırla</button></div>
-  </section>
+      <label class="f">Hediye <small>(elmas değerleri yaklaşıktır)</small></label>
+      <div class="row" style="margin-bottom:6px">
+        <span style="color:var(--muted);font-size:12px">Seri (combo):</span>
+        <select id="combo"><option value="1">×1</option><option value="5">×5</option><option value="10">×10</option><option value="50">×50</option><option value="99">×99</option></select>
+      </div>
+      <div class="gifts" id="gifts"></div>
+      <div class="row" style="margin-top:8px">
+        <input id="custom-diamonds" type="number" min="1" value="75" style="width:90px">
+        <span style="color:var(--muted);font-size:12px">elmas</span>
+        <button id="send-custom">Özel hediye gönder</button>
+      </div>
 
-  <section id="log"></section>
+      <label class="f">Test</label>
+      <div class="row">
+        <button id="make-muhtar">🎖️ Muhtar yap</button>
+        <button id="rename-quick">!isim komutu yazdır</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- ORTA: canlı önizleme -->
+  <div class="col" id="preview-col">
+    <section>
+      <h2>Telefonda görünüm <small>canlı önizleme</small></h2>
+      <div class="phone"><iframe id="preview" src="/overlay/" title="Overlay önizlemesi"></iframe></div>
+      <div class="preview-bar">
+        <label class="row" style="gap:6px;color:var(--muted);font-size:12px"><input type="checkbox" id="guides"> TikTok'un kapattığı alanları göster</label>
+        <button class="sm" id="reload-preview">Önizlemeyi yenile</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- SAĞ: durum, simülasyon, senaryolar, günlük -->
+  <div class="col">
+    <section>
+      <h2>Köy durumu</h2>
+      <dl>
+        <dt>Köy</dt><dd id="s-name">-</dd>
+        <dt>Hafta / muhtar</dt><dd id="s-week">-</dd>
+        <dt>Binalar</dt><dd id="s-houses">-</dd>
+        <dt>Hedef</dt><dd><span id="s-next">-</span><div class="progress"><div id="s-next-bar"></div></div></dd>
+        <dt>Ekin</dt><dd><span id="s-harvest">-</span><div class="progress"><div id="s-crop-bar"></div></div></dd>
+        <dt>Ekrandaki köylü</dt><dd id="s-villagers">-</dd>
+        <dt>Düğün</dt><dd id="s-dugun">-</dd>
+      </dl>
+      <ol id="board"></ol>
+      <div class="row" style="margin-top:10px">
+        <button class="primary" id="btn-week">Haftayı kapat</button>
+        <button id="btn-dugun">💃 Düğünü başlat</button>
+        <a href="/api/export"><button>Kaydı indir</button></a>
+      </div>
+    </section>
+
+    <section>
+      <h2>Otomatik yayın simülasyonu</h2>
+      <div class="sim-grid">
+        <span>Yorum / dk</span><input type="range" id="r-chat" min="0" max="120" value="20"><output id="o-chat">20</output>
+        <span>Beğeni / dk</span><input type="range" id="r-like" min="0" max="2000" step="10" value="300"><output id="o-like">300</output>
+        <span>Hediye / dk</span><input type="range" id="r-gift" min="0" max="60" value="6"><output id="o-gift">6</output>
+        <span>Yeni izleyici / dk</span><input type="range" id="r-join" min="0" max="60" value="4"><output id="o-join">4</output>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="primary" id="sim-toggle">▶ Başlat</button>
+      </div>
+      <div id="sim-status">Durdu.</div>
+      <p class="hint">Hediyelerin çoğu gül olur, arada orta ve nadiren büyük hediye gelir; gerçek bir yayına benzer.</p>
+    </section>
+
+    <section>
+      <h2>Hazır senaryolar <button class="sm danger" id="stop-scenario" disabled>Durdur</button></h2>
+      <div class="chips">
+        <button data-scn="join">👋 10 kişi katılsın</button>
+        <button data-scn="chat">💬 Sohbet dalgası</button>
+        <button data-scn="roses">🌹 Gül yağmuru</button>
+        <button data-scn="big">🎁 Büyük hediye yağmuru</button>
+        <button data-scn="next">🏠 Sonraki hedefe kadar doldur</button>
+        <button data-scn="wedding">💃 Düğüne kadar doldur</button>
+        <button data-scn="harvest">🌾 Hasat getir</button>
+      </div>
+      <div id="scn-status" class="hint"></div>
+    </section>
+
+    <section>
+      <h2>Olay günlüğü <span class="row"><button class="sm" id="log-pause">Duraklat</button><button class="sm" id="log-clear">Temizle</button></span></h2>
+      <div class="filters">
+        <label><input type="checkbox" data-f="yorum" checked> Yorum</label>
+        <label><input type="checkbox" data-f="begeni" checked> Beğeni</label>
+        <label><input type="checkbox" data-f="hediye" checked> Hediye</label>
+        <label><input type="checkbox" data-f="sistem" checked> Sistem</label>
+      </div>
+      <div id="log" style="margin-top:8px"></div>
+    </section>
+
+    <section>
+      <h2>Tehlikeli bölge</h2>
+      <button class="danger" id="btn-reset">Köyü sıfırla</button>
+    </section>
+  </div>
 </main>
-<script>
-(() => {
-  const $ = (id) => document.getElementById(id);
-  const log = (msg) => {
-    const line = `[${new Date().toLocaleTimeString('tr-TR')}] ${msg}\n`;
-    $('log').textContent = line + $('log').textContent.slice(0, 8000);
-  };
 
-  async function post(path, body = {}) {
-    const res = await fetch(path, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) log(`Hata: ${json.error || res.status}`);
-    return json;
-  }
-
-  const user = () => {
-    const name = $('sim-user').value.trim() || 'test_izleyici';
-    return { uid: name.toLowerCase(), nick: name };
-  };
-
-  document.querySelectorAll('[data-sim]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const kind = btn.dataset.sim;
-      if (kind === 'chat') post('/api/sim/chat', { ...user(), text: $('sim-text').value });
-      if (kind === 'like') post('/api/sim/like', { ...user(), count: Number(btn.dataset.count) });
-      if (kind === 'gift') post('/api/sim/gift', { ...user(), diamonds: Number(btn.dataset.diamonds), giftName: btn.dataset.name });
-    });
-  });
-
-  $('btn-crowd').addEventListener('click', async () => {
-    const names = ['Ayşe', 'Mehmet', 'Zeynep', 'Emre', 'Elif', 'Burak', 'Selin', 'Oğuz', 'Deniz', 'Kerem',
-      'Ece', 'Hakan', 'Merve', 'Serkan', 'Gizem', 'Yusuf', 'Derya', 'Cem', 'Nur', 'Tolga'];
-    for (const n of names) await post('/api/sim/chat', { uid: n.toLowerCase(), nick: n, text: 'merhaba' });
-    for (let i = 0; i < 40; i++) {
-      const n = names[i % names.length];
-      const d = [1, 1, 5, 20, 30, 50, 100][i % 7];
-      await post('/api/sim/gift', { uid: n.toLowerCase(), nick: n, diamonds: d });
-    }
-    await post('/api/sim/like', { uid: 'ayşe', count: 400 });
-  });
-
-  $('btn-week').addEventListener('click', () => {
-    if (confirm('Hafta kapatılsın ve en büyük destekçi muhtar ilan edilsin mi?')) post('/api/week/close');
-  });
-  $('btn-dugun').addEventListener('click', () => post('/api/dugun/start'));
-  $('btn-reset').addEventListener('click', () => {
-    const answer = prompt('Tüm köy silinecek. Onaylamak için SIFIRLA yaz:');
-    if (answer === 'SIFIRLA') post('/api/reset', { confirm: 'SIFIRLA' });
-  });
-
-  function render(s) {
-    $('s-name').textContent = s.name;
-    $('s-week').textContent = s.week;
-    $('s-muhtar').textContent = s.muhtar ? `${s.muhtar.nick} (${s.muhtar.week}. hafta)` : 'Henüz yok';
-    $('s-houses').textContent = `${s.houses} ev · ${s.buildings.length} bina · ${s.decor.length} süs · ızgara ${s.grid.width}×${s.grid.height}`;
-    $('s-next').textContent = s.nextMilestone ? `${s.nextMilestone.current} / ${s.nextMilestone.count} ev` : 'Tüm hedefler tamam';
-    $('s-harvest').textContent = `${s.harvests} hasat · ekin %${Math.round(s.crop * 100)}`;
-    $('s-villagers').textContent = s.villagers.length;
-    $('s-dugun').textContent = s.dugun.active ? 'Devam ediyor' : `${s.dugun.count} kez yapıldı`;
-    const board = $('s-board');
-    board.replaceChildren();
-    if (s.leaderboard.length === 0) {
-      const li = document.createElement('li');
-      li.textContent = 'Henüz hediye yok';
-      board.append(li);
-    }
-    for (const r of s.leaderboard) {
-      const li = document.createElement('li');
-      li.textContent = `${r.nick} · ${r.diamonds} elmas`;
-      board.append(li);
-    }
-  }
-
-  const es = new EventSource('/events');
-  es.onopen = () => { $('conn').textContent = 'bağlı'; };
-  es.onerror = () => { $('conn').textContent = 'bağlantı yok, yeniden deneniyor…'; };
-  es.onmessage = (m) => {
-    const { events, snapshot } = JSON.parse(m.data);
-    render(snapshot);
-    for (const e of events) if (e.type !== 'crop' && e.type !== 'hello') log(`${e.type} ${JSON.stringify(e).slice(0, 160)}`);
-  };
-})();
-</script>
+<script src="admin.js"></script>
 </body>
 </html>

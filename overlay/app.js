@@ -269,10 +269,12 @@
 
   function placeOverlays(items) {
     const placed = [];
+    const shown = new Set(); // Aynı kişinin adı ekranda yalnızca bir kez görünsün.
     let bubbles = 0;
     items.sort((a, b) => b.priority - a.priority);
     for (const item of items) {
       if (item.kind === 'bubble' && bubbles >= MAX_BUBBLES) continue;
+      if (item.who && shown.has(item.who)) continue;
       const m = measureItem(item);
       const dy = m.h + 2;
       const dx = m.w * 0.6;
@@ -292,6 +294,7 @@
         if (placed.some((p) => overlaps(p.rect, rect))) continue;
         placed.push({ item, m, rect, cx, cy, moved: ox !== 0 || oy !== 0 });
         if (item.key) lastSlot.set(item.key, i);
+        if (item.who) shown.add(item.who);
         if (item.kind === 'bubble') bubbles++;
         break;
       }
@@ -477,7 +480,7 @@
       ctx.ellipse(c.x, c.y + tile * 0.34, tile * 0.36, tile * 0.12, 0, 0, Math.PI * 2);
       ctx.fill();
       drawEmoji(EMOJI[b.type] || '🏠', c.x, c.y, size);
-      const anchor = { ax: c.x, ay: c.y - tile * 0.35 };
+      const anchor = { ax: c.x, ay: c.y - tile * 0.35, who: b.owner };
       if (age < 20) {
         labels.push({ key: `b${b.id}`, kind: 'label', text: b.ownerNick, x: c.x, y: c.y + tile * 0.7, size: 30, color: '#ffe27a', priority: 80 + (20 - age) / 20, ...anchor });
       } else if (b.id === spot.id) {
@@ -515,7 +518,7 @@
       // Telefonda kalabalık isimler okunmaz: yalnızca az önce etkileşenlerin adı görünür.
       const bubble = bubbles.get(w.uid);
       const since = now - (lastActive.get(w.uid) || -1e9);
-      const anchor = { key: `w${w.uid}`, ax: px, ay: py - r * 1.2 };
+      const anchor = { key: `w${w.uid}`, ax: px, ay: py - r * 1.2, who: w.uid };
       if (bubble && bubble.until > now) {
         overlays.push({ kind: 'bubble', text: bubble.text, x: px, y: py - r * 2.9, nick: w.nick, priority: 100 + (bubble.until - now) / BUBBLE_MS, ...anchor });
       } else if (w.uid === lead) {

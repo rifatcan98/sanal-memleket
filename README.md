@@ -93,6 +93,27 @@ böylece eski ev sahipleri de sırayla ekranda adını görür.
 Yönetim panelini ayrı bir tarayıcı sekmesinde açık tutun. Haftayı kapatıp muhtarı
 ilan etmek ve düğünü elle başlatmak buradan yapılır.
 
+## Yönetim ve test paneli
+
+`http://127.0.0.1:3000/admin/` adresindeki panelle yayına çıkmadan her şeyi deneyebilirsiniz:
+
+- **Test izleyicileri:** İstediğiniz adla izleyici ekleyin ya da rastgele üretin; köydeki
+  köylüler de listede görünür. ↑/↓ tuşlarıyla izleyici değiştirilir.
+- **Seçili izleyici adına:** İstediğiniz yorumu yazdırın (Enter), hazır yorumları kullanın,
+  beğeni gönderin, TikTok hediyelerini seri (combo) olarak atın veya elle elmas girin.
+  Her hediyenin köyde ne yapacağı (süs, ev, büyük bina) butonun altında yazar.
+- **Muhtar yap / !isim:** Haftanın kapanmasını beklemeden muhtarlığı ve köy adı değiştirmeyi test edin.
+- **Canlı önizleme:** Panelin ortasında overlay'in telefonda nasıl göründüğü anında izlenir;
+  TikTok'un kapattığı alanlar tek tıkla gösterilir.
+- **Otomatik yayın simülasyonu:** Dakikadaki yorum, beğeni, hediye ve yeni izleyici sayısını
+  ayarlayıp gerçek bir yayını taklit edin.
+- **Hazır senaryolar:** 10 kişi katılsın, sohbet dalgası, gül yağmuru, büyük hediye yağmuru,
+  sonraki hedefe / düğüne kadar doldur, hasat getir.
+- **Olay günlüğü:** Yorum, beğeni, hediye ve sistem olayları filtrelenebilir.
+- **Kaydı indir:** Köyün o anki kaydını JSON olarak indirir.
+
+Panelin hediye listesindeki elmas değerleri yaklaşıktır; TikTok zaman zaman değiştirir.
+
 ## Ayarlar
 
 Varsayılanlar `config/default.json` içindedir. Değiştirmek istediğiniz alanları

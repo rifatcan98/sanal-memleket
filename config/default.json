@@ -1,0 +1,45 @@
+{
+  "village": {
+    "defaultName": "Sanal Memleket",
+    "gridWidth": 14,
+    "gridHeight": 20,
+    "growColumns": 2,
+    "growRows": 4,
+    "maxGridWidth": 36,
+    "maxGridHeight": 60,
+    "maxDecor": 150,
+    "maxVillagersOnScreen": 60,
+    "villagerTimeoutMinutes": 20
+  },
+  "chat": {
+    "joinKeywords": [],
+    "renameCommand": "!isim",
+    "maxVillageNameLength": 24
+  },
+  "likes": {
+    "likesPerCropStep": 50,
+    "cropStepsPerHarvest": 20
+  },
+  "gifts": {
+    "tiers": [
+      { "id": "kucuk", "minDiamonds": 1,   "decor": true, "buildings": ["agac", "cit", "tavuk"] },
+      { "id": "orta",  "minDiamonds": 10,  "buildings": ["ev", "ev", "cesme", "ev", "firin", "ev", "kahvehane"] },
+      { "id": "buyuk", "minDiamonds": 100, "buildings": ["meydan", "kopru", "dugun_salonu"] }
+    ],
+    "uniqueBuildings": ["meydan"]
+  },
+  "milestones": [
+    { "id": "ilk_ev",  "type": "houses", "count": 1,   "message": "Köyün ilk evi yapıldı!" },
+    { "id": "mahalle", "type": "houses", "count": 25,  "message": "Köy mahalle oldu: 25 ev!" },
+    { "id": "kasaba",  "type": "houses", "count": 50,  "message": "Artık bir kasabayız: 50 ev!" },
+    { "id": "dugun",   "type": "houses", "count": 100, "message": "100 ev! Köy düğünü başlıyor, herkes halaya!", "event": "dugun" }
+  ],
+  "dugun": {
+    "durationSeconds": 90
+  },
+  "weeklyClose": {
+    "enabled": false,
+    "dayOfWeek": 0,
+    "hour": 21
+  }
+}

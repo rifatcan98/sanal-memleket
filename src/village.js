@@ -1,0 +1,419 @@
+'use strict';
+
+/**
+ * Sanal Memleket oyun mantığı.
+ *
+ * Bu modül ağ, dosya veya zamanlayıcı kullanmaz: tüm fonksiyonlar bir durum
+ * (state) nesnesini değiştirir ve ekranda gösterilecek olayların listesini
+ * döndürür. Böylece TikTok bağlantısı olmadan da test edilebilir.
+ */
+
+const STATE_VERSION = 1;
+
+const BUILDING_INFO = {
+  agac:         { label: 'ağaç',         emoji: '🌳' },
+  cit:          { label: 'çit',          emoji: '🪵' },
+  tavuk:        { label: 'tavuk',        emoji: '🐔' },
+  ev:           { label: 'ev',           emoji: '🏠' },
+  cesme:        { label: 'çeşme',        emoji: '⛲' },
+  firin:        { label: 'fırın',        emoji: '🍞' },
+  kahvehane:    { label: 'kahvehane',    emoji: '☕' },
+  meydan:       { label: 'köy meydanı',  emoji: '🏛️' },
+  kopru:        { label: 'köprü',        emoji: '🌉' },
+  dugun_salonu: { label: 'düğün salonu', emoji: '💒' },
+};
+
+function createState(config, now = Date.now()) {
+  return {
+    version: STATE_VERSION,
+    name: config.village.defaultName,
+    createdAt: now,
+    grid: { width: config.village.gridWidth, height: config.village.gridHeight },
+    villagers: {},
+    buildings: [],
+    decor: [],
+    decorCounter: 0,
+    tierCounters: {},
+    likes: { total: 0, carry: 0, cropSteps: 0, harvests: 0 },
+    week: { number: 1, startedAt: now, supporters: {} },
+    muhtar: null,
+    muhtarHistory: [],
+    milestonesReached: [],
+    dugun: { active: false, endsAt: 0, count: 0 },
+    totals: { gifts: 0, diamonds: 0, comments: 0 },
+  };
+}
+
+/** Kullanıcı adlarını ekranda güvenli ve kısa tutar. */
+function cleanName(value, max = 20) {
+  const text = String(value ?? '')
+    .replace(/[\u0000-\u001f\u007f​-‏‪-‮⁦-⁩]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const chars = Array.from(text);
+  return chars.length > max ? chars.slice(0, max - 1).join('') + '…' : chars.join('');
+}
+
+function touchVillager(state, uid, nick, now) {
+  const id = String(uid || '').trim();
+  if (!id) return null;
+  const existing = state.villagers[id];
+  const name = cleanName(nick || id) || 'Köylü';
+  if (existing) {
+    existing.nick = name;
+    existing.lastSeen = now;
+    return { villager: existing, isNew: false };
+  }
+  const villager = { uid: id, nick: name, joinedAt: now, lastSeen: now };
+  state.villagers[id] = villager;
+  return { villager, isNew: true };
+}
+
+/** Uzun süredir görünmeyen köylüleri ekrandan kaldırır (binaları kalır). */
+function pruneVillagers(state, config, now = Date.now()) {
+  const timeoutMs = config.village.villagerTimeoutMinutes * 60 * 1000;
+  const removed = [];
+  for (const [uid, v] of Object.entries(state.villagers)) {
+    if (now - v.lastSeen > timeoutMs) {
+      delete state.villagers[uid];
+      removed.push(uid);
+    }
+  }
+  return removed;
+}
+
+function activeVillagers(state, config) {
+  return Object.values(state.villagers)
+    .sort((a, b) => b.lastSeen - a.lastSeen)
+    .slice(0, config.village.maxVillagersOnScreen);
+}
+
+function pickTier(config, diamonds) {
+  const tiers = [...config.gifts.tiers].sort((a, b) => b.minDiamonds - a.minDiamonds);
+  return tiers.find((t) => diamonds >= t.minDiamonds) || null;
+}
+
+function pickBuilding(state, config, tier) {
+  const unique = new Set(config.gifts.uniqueBuildings || []);
+  const built = new Set(state.buildings.map((b) => b.type));
+  const options = tier.buildings.filter((type) => !(unique.has(type) && built.has(type)));
+  if (options.length === 0) return null;
+  // Meydan henüz yoksa ilk büyük hediye meydanı kurar.
+  for (const type of options) {
+    if (unique.has(type)) return type;
+  }
+  const counter = state.tierCounters[tier.id] || 0;
+  state.tierCounters[tier.id] = counter + 1;
+  return options[counter % options.length];
+}
+
+/** Merkezden dışarı doğru spiral şeklinde ilk boş kareyi bulur. */
+function findFreeTile(state, config, type) {
+  const w = state.grid.width;
+  const h = state.grid.height;
+  const cx = Math.floor(w / 2);
+  const cy = Math.floor(h / 2);
+  const occupied = new Set(state.buildings.map((b) => `${b.x},${b.y}`));
+  const isFree = (x, y) => x >= 0 && y >= 0 && x < w && y < h && !occupied.has(`${x},${y}`);
+
+  // Merkez kare meydana ayrılır; dolmuşsa meydan da spiralde ilk boş yere gider.
+  if (type === 'meydan' && isFree(cx, cy)) return { x: cx, y: cy };
+  const reserved = state.buildings.some((b) => b.type === 'meydan') ? null : `${cx},${cy}`;
+
+  const maxRadius = Math.max(w, h);
+  for (let r = 1; r <= maxRadius; r++) {
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const x = cx + dx;
+        const y = cy + dy;
+        if (`${x},${y}` === reserved && type !== 'meydan') continue;
+        if (isFree(x, y)) return { x, y };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Köy dolunca ızgarayı her yönden genişletir; mevcut binalar kaydırılır ki
+ * köy ekranın ortasında kalsın. Sınıra gelindiyse false döner.
+ */
+function growGrid(state, config) {
+  const c = config.village;
+  const addW = Math.min(c.growColumns, c.maxGridWidth - state.grid.width);
+  const addH = Math.min(c.growRows, c.maxGridHeight - state.grid.height);
+  if (addW <= 0 && addH <= 0) return false;
+  const shiftX = Math.floor(addW / 2);
+  const shiftY = Math.floor(addH / 2);
+  for (const b of state.buildings) {
+    b.x += shiftX;
+    b.y += shiftY;
+  }
+  state.grid.width += addW;
+  state.grid.height += addH;
+  return true;
+}
+
+/** Sayaçtan tekrarlanabilir sözde rastgele bir sayı (0-1) üretir. */
+function seeded(n) {
+  const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+/** Küçük hediyeler ızgarada yer kaplamaz; süsleme katmanına eklenir. */
+function addDecor(state, config, villager, tier, giftName, now) {
+  const options = tier.buildings;
+  const n = ++state.decorCounter;
+  const item = {
+    id: n,
+    type: options[n % options.length],
+    // Izgaraya göre oransal konum: köy büyüyünce süslemeler de yayılır.
+    fx: seeded(n),
+    fy: seeded(n + 0.5),
+    ownerNick: villager.nick,
+    giftName: giftName ? cleanName(giftName, 30) : null,
+    createdAt: now,
+  };
+  state.decor.push(item);
+  const max = config.village.maxDecor;
+  if (state.decor.length > max) state.decor.splice(0, state.decor.length - max);
+  return item;
+}
+
+function countForMilestone(state, milestone) {
+  if (milestone.type === 'houses') return state.buildings.filter((b) => b.type === 'ev').length;
+  if (milestone.type === 'buildings') return state.buildings.length;
+  if (milestone.type === 'harvests') return state.likes.harvests;
+  return 0;
+}
+
+function checkMilestones(state, config, now) {
+  const events = [];
+  for (const m of config.milestones) {
+    if (state.milestonesReached.includes(m.id)) continue;
+    if (countForMilestone(state, m) >= m.count) {
+      state.milestonesReached.push(m.id);
+      events.push({ type: 'milestone', id: m.id, message: m.message });
+      if (m.event === 'dugun') events.push(...startDugun(state, config, now));
+    }
+  }
+  return events;
+}
+
+function startDugun(state, config, now = Date.now()) {
+  state.dugun.active = true;
+  state.dugun.endsAt = now + config.dugun.durationSeconds * 1000;
+  state.dugun.count += 1;
+  return [{ type: 'dugun_start', endsAt: state.dugun.endsAt }];
+}
+
+function tick(state, now = Date.now()) {
+  const events = [];
+  if (state.dugun.active && now >= state.dugun.endsAt) {
+    state.dugun.active = false;
+    events.push({ type: 'dugun_end' });
+  }
+  return events;
+}
+
+function handleChat(state, config, { uid, nick, text }, now = Date.now()) {
+  const events = [];
+  const comment = String(text || '').trim();
+  const keywords = (config.chat.joinKeywords || []).map((k) => k.toLocaleLowerCase('tr'));
+  const lower = comment.toLocaleLowerCase('tr');
+  const alreadyIn = Boolean(state.villagers[String(uid || '').trim()]);
+  const wantsJoin = keywords.length === 0 || keywords.some((k) => lower.includes(k));
+
+  state.totals.comments += 1;
+
+  if (alreadyIn || wantsJoin) {
+    const touched = touchVillager(state, uid, nick, now);
+    if (touched && touched.isNew) {
+      events.push({ type: 'villager_join', uid: touched.villager.uid, nick: touched.villager.nick });
+    }
+  }
+
+  const cmd = config.chat.renameCommand;
+  if (cmd && lower.startsWith(cmd.toLocaleLowerCase('tr') + ' ')) {
+    if (state.muhtar && state.muhtar.uid === String(uid)) {
+      const newName = cleanName(comment.slice(cmd.length), config.chat.maxVillageNameLength);
+      if (newName) {
+        state.name = newName;
+        events.push({ type: 'rename', name: newName, by: state.muhtar.nick });
+      }
+    }
+  }
+  return events;
+}
+
+function handleLike(state, config, { uid, nick, count }, now = Date.now()) {
+  const events = [];
+  const n = Math.max(0, Math.floor(Number(count) || 0));
+  if (n === 0) return events;
+  if (uid && state.villagers[String(uid)]) touchVillager(state, uid, nick, now);
+
+  state.likes.total += n;
+  state.likes.carry += n;
+  const per = config.likes.likesPerCropStep;
+  while (state.likes.carry >= per) {
+    state.likes.carry -= per;
+    state.likes.cropSteps += 1;
+    if (state.likes.cropSteps >= config.likes.cropStepsPerHarvest) {
+      state.likes.cropSteps = 0;
+      state.likes.harvests += 1;
+      events.push({ type: 'harvest', harvests: state.likes.harvests });
+    }
+  }
+  events.push({ type: 'crop', progress: cropProgress(state, config) });
+  events.push(...checkMilestones(state, config, now));
+  return events;
+}
+
+function cropProgress(state, config) {
+  const steps = state.likes.cropSteps + state.likes.carry / config.likes.likesPerCropStep;
+  return Math.min(1, steps / config.likes.cropStepsPerHarvest);
+}
+
+/**
+ * Bir hediye (ya da bir hediye serisinin toplamı) köye işlenir.
+ * diamonds = hediyenin toplam elmas değeri (adet × birim değer).
+ */
+function handleGift(state, config, { uid, nick, diamonds, giftName }, now = Date.now()) {
+  const events = [];
+  const value = Math.max(0, Math.floor(Number(diamonds) || 0));
+  if (value === 0) return events;
+
+  const touched = touchVillager(state, uid, nick, now);
+  if (!touched) return events;
+  const { villager, isNew } = touched;
+  if (isNew) events.push({ type: 'villager_join', uid: villager.uid, nick: villager.nick });
+
+  state.totals.gifts += 1;
+  state.totals.diamonds += value;
+
+  const supporters = state.week.supporters;
+  const entry = supporters[villager.uid] || { nick: villager.nick, diamonds: 0 };
+  entry.nick = villager.nick;
+  entry.diamonds += value;
+  supporters[villager.uid] = entry;
+
+  const tier = pickTier(config, value);
+  if (!tier) return events;
+
+  if (tier.decor) {
+    const item = addDecor(state, config, villager, tier, giftName, now);
+    events.push({ type: 'decor', decor: item, label: BUILDING_INFO[item.type]?.label || item.type });
+    return events;
+  }
+
+  const type = pickBuilding(state, config, tier);
+  let tile = type ? findFreeTile(state, config, type) : null;
+  if (type && !tile && growGrid(state, config)) {
+    events.push({ type: 'grow', grid: { ...state.grid } });
+    tile = findFreeTile(state, config, type);
+  }
+  if (!type || !tile) {
+    events.push({ type: 'grid_full', uid: villager.uid, nick: villager.nick });
+    return events;
+  }
+
+  const building = {
+    id: state.buildings.length + 1,
+    type,
+    x: tile.x,
+    y: tile.y,
+    owner: villager.uid,
+    ownerNick: villager.nick,
+    giftName: giftName ? cleanName(giftName, 30) : null,
+    createdAt: now,
+  };
+  state.buildings.push(building);
+  events.push({
+    type: 'building',
+    building,
+    label: BUILDING_INFO[type]?.label || type,
+    tier: tier.id,
+  });
+  events.push(...checkMilestones(state, config, now));
+  return events;
+}
+
+function weeklyLeaderboard(state, limit = 5) {
+  return Object.entries(state.week.supporters)
+    .map(([uid, s]) => ({ uid, nick: s.nick, diamonds: s.diamonds }))
+    .sort((a, b) => b.diamonds - a.diamonds)
+    .slice(0, limit);
+}
+
+/** Haftayı kapatır: en büyük destekçi haftanın muhtarı olur. */
+function closeWeek(state, now = Date.now()) {
+  const events = [];
+  const [top] = weeklyLeaderboard(state, 1);
+  if (top) {
+    state.muhtar = { uid: top.uid, nick: top.nick, week: state.week.number, since: now };
+    state.muhtarHistory.push({ ...state.muhtar, diamonds: top.diamonds });
+    events.push({ type: 'muhtar', uid: top.uid, nick: top.nick, week: state.week.number });
+  } else {
+    events.push({ type: 'week_closed_empty', week: state.week.number });
+  }
+  state.week = { number: state.week.number + 1, startedAt: now, supporters: {} };
+  return events;
+}
+
+/** Overlay'e gönderilen sade görünüm. */
+function snapshot(state, config) {
+  const next = config.milestones.find((m) => !state.milestonesReached.includes(m.id));
+  return {
+    name: state.name,
+    grid: { ...state.grid },
+    buildings: state.buildings,
+    decor: state.decor,
+    villagers: activeVillagers(state, config).map((v) => ({ uid: v.uid, nick: v.nick })),
+    crop: cropProgress(state, config),
+    harvests: state.likes.harvests,
+    muhtar: state.muhtar,
+    week: state.week.number,
+    leaderboard: weeklyLeaderboard(state, 5),
+    nextMilestone: next
+      ? { id: next.id, count: next.count, current: countForMilestone(state, next), type: next.type }
+      : null,
+    dugun: state.dugun,
+    houses: state.buildings.filter((b) => b.type === 'ev').length,
+  };
+}
+
+/** Eski ya da eksik bir kayıt dosyasını güncel şemaya tamamlar. */
+function migrate(saved, config, now = Date.now()) {
+  const fresh = createState(config, now);
+  if (!saved || typeof saved !== 'object') return fresh;
+  return {
+    ...fresh,
+    ...saved,
+    grid: { ...fresh.grid, ...(saved.grid || {}) },
+    likes: { ...fresh.likes, ...(saved.likes || {}) },
+    week: { ...fresh.week, ...(saved.week || {}) },
+    dugun: { ...fresh.dugun, ...(saved.dugun || {}) },
+    totals: { ...fresh.totals, ...(saved.totals || {}) },
+    version: STATE_VERSION,
+  };
+}
+
+module.exports = {
+  BUILDING_INFO,
+  createState,
+  migrate,
+  cleanName,
+  handleChat,
+  handleLike,
+  handleGift,
+  closeWeek,
+  startDugun,
+  tick,
+  pruneVillagers,
+  snapshot,
+  weeklyLeaderboard,
+  pickTier,
+  findFreeTile,
+  growGrid,
+};

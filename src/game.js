@@ -1,0 +1,96 @@
+'use strict';
+
+const village = require('./village');
+
+/**
+ * Oyun motoru: durum + kayıt + yayın. Kaynaklardan (TikTok, simülatör)
+ * gelen olayları köye işler, sonucu overlay'lere gönderir.
+ */
+class Game {
+  constructor({ config, store, broadcast, logger = console }) {
+    this.config = config;
+    this.store = store;
+    this.broadcast = broadcast;
+    this.logger = logger;
+    this.state = store.load();
+    this.timers = [];
+  }
+
+  start() {
+    this.timers.push(setInterval(() => this.emit(village.tick(this.state)), 1000));
+    this.timers.push(
+      setInterval(() => {
+        const removed = village.pruneVillagers(this.state, this.config);
+        if (removed.length) this.emit([{ type: 'villagers_left', uids: removed }]);
+        this.autoCloseWeek();
+      }, 60 * 1000),
+    );
+  }
+
+  stop() {
+    for (const t of this.timers) clearInterval(t);
+    this.timers = [];
+    this.store.saveNow();
+  }
+
+  snapshot() {
+    return village.snapshot(this.state, this.config);
+  }
+
+  emit(events) {
+    if (!events || events.length === 0) return;
+    this.store.scheduleSave();
+    this.broadcast({ events, snapshot: this.snapshot() });
+  }
+
+  chat(payload) {
+    this.emit(village.handleChat(this.state, this.config, payload));
+  }
+
+  like(payload) {
+    this.emit(village.handleLike(this.state, this.config, payload));
+  }
+
+  gift(payload) {
+    this.emit(village.handleGift(this.state, this.config, payload));
+  }
+
+  closeWeek() {
+    const events = village.closeWeek(this.state);
+    this.state.lastAutoClose = this.weekKey(new Date());
+    this.emit(events);
+    return events;
+  }
+
+  startDugun() {
+    this.emit(village.startDugun(this.state, this.config));
+  }
+
+  reset() {
+    this.state = village.createState(this.config);
+    this.store.state = this.state;
+    this.emit([{ type: 'reset' }]);
+  }
+
+  weekKey(date) {
+    const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+    const day = d.getUTCDay() || 7;
+    d.setUTCDate(d.getUTCDate() + 4 - day);
+    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+    const week = Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
+    return `${d.getUTCFullYear()}-H${week}`;
+  }
+
+  /** Ayarlarda açıksa haftayı belirtilen gün ve saatte otomatik kapatır. */
+  autoCloseWeek(now = new Date()) {
+    const rule = this.config.weeklyClose;
+    if (!rule || !rule.enabled) return;
+    if (now.getDay() !== rule.dayOfWeek || now.getHours() < rule.hour) return;
+    const key = this.weekKey(now);
+    if (this.state.lastAutoClose === key) return;
+    this.logger.log(`[oyun] Hafta otomatik kapatılıyor (${key})`);
+    this.closeWeek();
+  }
+}
+
+module.exports = { Game };

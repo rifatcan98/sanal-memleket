@@ -1,0 +1,134 @@
+# Sanal Memleket
+
+TikTok LIVE için izleyicilerle birlikte, haftalar boyunca kurulan kalıcı bir köy oyunu.
+Yorum yazan köye taşınır, beğeniler ekini büyütür, hediye gönderenin adına ev, çeşme,
+kahvehane yapılır. Haftanın en büyük destekçisi muhtar olur. Köy 100 eve ulaşınca
+meydanda köy düğünü başlar ve herkes halaya durur.
+
+Halay ve horon yayınlarının aksine her yayın sıfırdan başlamaz: köy kaydedilir,
+izleyicinin evi ertesi gün de yerinde durur.
+
+<p align="center"><img src="docs/ekran.png" width="360" alt="Overlay ekran görüntüsü"> <img src="docs/dugun.png" width="360" alt="Köy düğünü"></p>
+
+## Nasıl oynanır?
+
+| İzleyici ne yapar | Köyde ne olur |
+| --- | --- |
+| Yorum yazar | Adıyla köyde gezen bir köylü olur |
+| Beğeni gönderir | Ekin büyür; dolunca hasat kutlaması yapılır |
+| Küçük hediye (1–9 elmas, örn. gül) | Köye ağaç, çit ya da tavuk eklenir |
+| Orta hediye (10–99 elmas) | Adına ev, çeşme, fırın veya kahvehane yapılır |
+| Büyük hediye (100+ elmas) | Köy meydanı, köprü veya düğün salonu yapılır |
+| Haftanın en çok destek vereni olur | **Muhtar** seçilir, `!isim Yeni Ad` yazarak köyün adını değiştirebilir |
+| Köy 25 / 50 / 100 eve ulaşır | Kutlama; 100 evde **köy düğünü** başlar, muhtar halay başı olur |
+
+Köyde yer kalmayınca köy kendiliğinden büyür, yeni arsalar açılır. Küçük hediyeler
+arsa kaplamaz; bu sayede en sık gönderilen gül, köyü tek yayında doldurmaz.
+
+Oyunda şans mekaniği yoktur: Hediyenin ne yapacağı baştan bellidir, çark, çekiliş
+ya da rastgele ödül yoktur. TikTok LIVE kuralları şans oyunlarını yasaklar; bunu
+böyle tutun.
+
+## Kurulum
+
+Gerekenler: [Node.js 22](https://nodejs.org) veya üstü.
+
+```bash
+git clone https://github.com/rifatcan98/sanal-memleket.git
+cd sanal-memleket
+npm install          # TikTok bağlantısı için tiktok-live-connector paketini kurar
+cp .env.example .env # Windows'ta: copy .env.example .env
+```
+
+`.env` dosyasına TikTok kullanıcı adını yazın:
+
+```
+TIKTOK_USERNAME=kullaniciadin
+```
+
+Çalıştırın:
+
+```bash
+npm start
+```
+
+- Overlay: <http://127.0.0.1:3000/overlay/>
+- Yönetim paneli: <http://127.0.0.1:3000/admin/>
+
+`TIKTOK_USERNAME` boş bırakılırsa oyun yalnızca simülatörle çalışır. Yayına
+çıkmadan önce yönetim panelindeki simülatörle her şeyi deneyebilirsiniz.
+
+## Yayına ekleme
+
+**TikTok LIVE Studio** veya **OBS**'te yeni bir tarayıcı (Browser/Link) kaynağı ekleyin:
+
+- Adres: `http://127.0.0.1:3000/overlay/`
+- Boyut: **1080 × 1920** (dikey yayın)
+- Kamerayı köyün üstüne bindirmek isterseniz: `http://127.0.0.1:3000/overlay/?bg=transparent`
+
+Yönetim panelini ayrı bir tarayıcı sekmesinde açık tutun. Haftayı kapatıp muhtarı
+ilan etmek ve düğünü elle başlatmak buradan yapılır.
+
+## Ayarlar
+
+Varsayılanlar `config/default.json` içindedir. Değiştirmek istediğiniz alanları
+`config/local.json` dosyasına yazın (bu dosya git'e eklenmez):
+
+```json
+{
+  "likes": { "likesPerCropStep": 100, "cropStepsPerHarvest": 20 },
+  "dugun": { "durationSeconds": 120 },
+  "weeklyClose": { "enabled": true, "dayOfWeek": 0, "hour": 21 }
+}
+```
+
+| Ayar | Ne işe yarar |
+| --- | --- |
+| `gifts.tiers` | Hangi elmas değerinin hangi binaları yaptıracağı |
+| `milestones` | Kutlama hedefleri; `"event": "dugun"` olan hedef düğünü başlatır |
+| `chat.joinKeywords` | Boşsa her yorum köye katılır; `["KÖY"]` yazılırsa sadece bu kelimeyle |
+| `weeklyClose` | Haftayı otomatik kapatma (0 = pazar, saat 21'den sonra) |
+| `village.villagerTimeoutMinutes` | Bu kadar dakika görünmeyen köylü ekrandan çıkar (binası kalır) |
+
+Köy `data/koy.json` dosyasında saklanır, her gün `data/yedekler/` klasörüne bir yedek alınır.
+
+## Önemli notlar
+
+- **TikTok bağlantısı resmi değildir.** Topluluğun geliştirdiği
+  [`tiktok-live-connector`](https://github.com/zerodytrash/TikTok-Live-Connector)
+  paketi kullanılır. TikTok değişiklik yaptığında çalışmayı bırakabilir; paketi güncel tutun.
+  Bu sürümde bağlantı kodu paketin 1.x ve 2.x olay biçimlerine göre yazıldı ve birim
+  testleriyle denendi, ancak **gerçek bir canlı yayında henüz denenmedi**. İlk yayından
+  önce kısa bir deneme yayını açın.
+- TikTok, etkileşimli oyun kullanan yayınlarda hediyeleri kısıtlayabilir. Özgün içerik,
+  konuşan bir yayıncı ve şans içermeyen mekanikler bu riski azaltır; garantisi yoktur.
+- Sunucu varsayılan olarak yalnızca bu bilgisayardan erişilebilir (`127.0.0.1`).
+  Yönetim API'si yalnızca JSON isteklerini ve aynı kaynaktan gelenleri kabul eder.
+
+## Proje yapısı
+
+```
+src/village.js         Oyun kuralları (ağ ya da dosya kullanmaz, test edilebilir)
+src/game.js            Olayları köye işler, kaydeder, overlay'e yayınlar
+src/store.js           Kalıcı kayıt ve günlük yedek
+src/server.js          HTTP sunucusu, canlı olay akışı (SSE), yönetim API'si
+src/sources/tiktok.js  TikTok LIVE bağlantısı ve olay dönüştürme
+overlay/               Yayında görünen ekran
+admin/                 Yönetim paneli ve simülatör
+config/default.json    Varsayılan ayarlar
+tests/                 Testler (npm test)
+docs/KONSEPT.md        Konsept notları
+```
+
+## Yol haritası
+
+- [ ] Gerçek canlı yayında TikTok bağlantısının denenmesi
+- [ ] Emoji yerine özgün çizim seti (binalar, köylüler, mevsimler)
+- [ ] Davul-zurna ve köy sesleri (telifsiz veya kendi kaydınız)
+- [ ] Haftalık timelapse kaydı (kısa video için)
+- [ ] "Komşu köy kapışması": iki yayıncının köyleri arasında rekabet
+- [ ] Mevsimler ve gece-gündüz döngüsü
+
+## Lisans
+
+MIT. Ayrıntılar için `LICENSE` dosyasına bakın.

@@ -1,0 +1,159 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const config = require('../config/default.json');
+const v = require('../src/village');
+
+const T0 = 1_700_000_000_000;
+
+function fresh() {
+  return v.createState(config, T0);
+}
+
+test('yorum yazan köylü olarak katılır, ikinci yorumda tekrar katılmaz', () => {
+  const s = fresh();
+  const e1 = v.handleChat(s, config, { uid: 'ali', nick: 'Ali', text: 'selam' }, T0);
+  const e2 = v.handleChat(s, config, { uid: 'ali', nick: 'Ali', text: 'naber' }, T0 + 1);
+  assert.equal(e1.filter((e) => e.type === 'villager_join').length, 1);
+  assert.equal(e2.filter((e) => e.type === 'villager_join').length, 0);
+  assert.equal(Object.keys(s.villagers).length, 1);
+});
+
+test('katılım kelimesi tanımlıysa sadece o kelimeyle katılınır', () => {
+  const cfg = { ...config, chat: { ...config.chat, joinKeywords: ['KÖY'] } };
+  const s = v.createState(cfg, T0);
+  v.handleChat(s, cfg, { uid: 'a', nick: 'A', text: 'merhaba' }, T0);
+  assert.equal(Object.keys(s.villagers).length, 0);
+  v.handleChat(s, cfg, { uid: 'a', nick: 'A', text: 'köy' }, T0);
+  assert.equal(Object.keys(s.villagers).length, 1);
+});
+
+test('hediye değeri kademeyi belirler', () => {
+  assert.equal(v.pickTier(config, 1).id, 'kucuk');
+  assert.equal(v.pickTier(config, 9).id, 'kucuk');
+  assert.equal(v.pickTier(config, 10).id, 'orta');
+  assert.equal(v.pickTier(config, 99).id, 'orta');
+  assert.equal(v.pickTier(config, 100).id, 'buyuk');
+  assert.equal(v.pickTier(config, 0), null);
+});
+
+test('orta hediye ev yapar, ilk büyük hediye merkeze meydan kurar', () => {
+  const s = fresh();
+  const e = v.handleGift(s, config, { uid: 'ayse', nick: 'Ayşe', diamonds: 30 }, T0);
+  const b = e.find((x) => x.type === 'building');
+  assert.equal(b.building.type, 'ev');
+  assert.equal(b.building.ownerNick, 'Ayşe');
+  assert.ok(e.some((x) => x.type === 'milestone' && x.id === 'ilk_ev'));
+
+  const e2 = v.handleGift(s, config, { uid: 'can', nick: 'Can', diamonds: 500 }, T0);
+  const m = e2.find((x) => x.type === 'building').building;
+  assert.equal(m.type, 'meydan');
+  assert.deepEqual([m.x, m.y], [Math.floor(config.village.gridWidth / 2), Math.floor(config.village.gridHeight / 2)]);
+
+  const e3 = v.handleGift(s, config, { uid: 'can', nick: 'Can', diamonds: 500 }, T0);
+  assert.notEqual(e3.find((x) => x.type === 'building').building.type, 'meydan');
+});
+
+test('küçük hediyeler ızgarada yer kaplamaz, süsleme sayısı sınırlıdır', () => {
+  const s = fresh();
+  for (let i = 0; i < 500; i++) v.handleGift(s, config, { uid: `u${i}`, nick: `U${i}`, diamonds: 1 }, T0);
+  assert.equal(s.buildings.length, 0);
+  assert.equal(s.decor.length, config.village.maxDecor);
+  for (const d of s.decor) assert.ok(d.fx >= 0 && d.fx < 1 && d.fy >= 0 && d.fy < 1);
+});
+
+test('iki bina aynı kareye konmaz, köy dolunca büyür', () => {
+  const s = fresh();
+  const start = config.village.gridWidth * config.village.gridHeight;
+  let grew = 0;
+  for (let i = 0; i < start + 50; i++) {
+    const e = v.handleGift(s, config, { uid: `u${i}`, nick: `U${i}`, diamonds: 20 }, T0);
+    if (e.some((x) => x.type === 'grow')) grew++;
+  }
+  assert.ok(grew >= 1);
+  assert.ok(s.grid.width > config.village.gridWidth);
+  const keys = new Set(s.buildings.map((b) => `${b.x},${b.y}`));
+  assert.equal(keys.size, s.buildings.length);
+  for (const b of s.buildings) {
+    assert.ok(b.x >= 0 && b.x < s.grid.width);
+    assert.ok(b.y >= 0 && b.y < s.grid.height);
+  }
+});
+
+test('en büyük boyuta gelince hata vermez, grid_full olayı döner', () => {
+  const s = fresh();
+  const max = config.village.maxGridWidth * config.village.maxGridHeight;
+  let full = 0;
+  for (let i = 0; i < max + 5; i++) {
+    const e = v.handleGift(s, config, { uid: 'x', nick: 'X', diamonds: 20 }, T0);
+    if (e.some((x) => x.type === 'grid_full')) full++;
+  }
+  assert.ok(full >= 5);
+  assert.equal(s.grid.width, config.village.maxGridWidth);
+  assert.ok(s.buildings.length <= max);
+});
+
+test('100 ev olunca düğün başlar ve süre bitince kapanır', () => {
+  const s = fresh();
+  let started = false;
+  for (let i = 0; i < 400 && !started; i++) {
+    const e = v.handleGift(s, config, { uid: `u${i}`, nick: `U${i}`, diamonds: 20 }, T0);
+    started = e.some((x) => x.type === 'dugun_start');
+  }
+  assert.ok(started);
+  assert.equal(s.buildings.filter((b) => b.type === 'ev').length, 100);
+  assert.ok(s.dugun.active);
+  assert.deepEqual(v.tick(s, T0 + 1000), []);
+  const end = v.tick(s, T0 + config.dugun.durationSeconds * 1000);
+  assert.equal(end[0].type, 'dugun_end');
+  assert.equal(s.dugun.active, false);
+});
+
+test('beğeniler ekini büyütür ve hasat getirir', () => {
+  const s = fresh();
+  const per = config.likes.likesPerCropStep * config.likes.cropStepsPerHarvest;
+  const e = v.handleLike(s, config, { uid: 'a', count: per + 10 }, T0);
+  assert.ok(e.some((x) => x.type === 'harvest'));
+  assert.equal(s.likes.harvests, 1);
+  assert.ok(v.snapshot(s, config).crop > 0);
+});
+
+test('hafta kapanınca en büyük destekçi muhtar olur ve köyün adını değiştirebilir', () => {
+  const s = fresh();
+  v.handleGift(s, config, { uid: 'a', nick: 'Ahmet', diamonds: 50 }, T0);
+  v.handleGift(s, config, { uid: 'b', nick: 'Burcu', diamonds: 30 }, T0);
+  v.handleGift(s, config, { uid: 'b', nick: 'Burcu', diamonds: 30 }, T0);
+  const e = v.closeWeek(s, T0);
+  assert.equal(e[0].type, 'muhtar');
+  assert.equal(s.muhtar.uid, 'b');
+  assert.equal(s.week.number, 2);
+  assert.deepEqual(s.week.supporters, {});
+
+  v.handleChat(s, config, { uid: 'a', nick: 'Ahmet', text: '!isim Ahmetköy' }, T0);
+  assert.equal(s.name, config.village.defaultName);
+  const r = v.handleChat(s, config, { uid: 'b', nick: 'Burcu', text: '!isim Burcuköy' }, T0);
+  assert.equal(s.name, 'Burcuköy');
+  assert.equal(r.find((x) => x.type === 'rename').name, 'Burcuköy');
+});
+
+test('kullanıcı adları temizlenir ve kısaltılır', () => {
+  assert.equal(v.cleanName('  Ali‮  Veli  '), 'Ali Veli');
+  assert.equal(Array.from(v.cleanName('a'.repeat(50))).length, 20);
+  assert.equal(v.cleanName(null), '');
+});
+
+test('uzun süre görünmeyen köylüler ekrandan çıkar, binaları kalır', () => {
+  const s = fresh();
+  v.handleGift(s, config, { uid: 'a', nick: 'A', diamonds: 20 }, T0);
+  const later = T0 + (config.village.villagerTimeoutMinutes + 1) * 60 * 1000;
+  assert.deepEqual(v.pruneVillagers(s, config, later), ['a']);
+  assert.equal(s.buildings.length, 1);
+});
+
+test('eksik kayıt dosyası güncel şemaya tamamlanır', () => {
+  const s = v.migrate({ name: 'Eski Köy', buildings: [] }, config, T0);
+  assert.equal(s.name, 'Eski Köy');
+  assert.equal(s.likes.total, 0);
+  assert.equal(s.week.number, 1);
+});

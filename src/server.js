@@ -1,0 +1,193 @@
+'use strict';
+
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { Store } = require('./store');
+const { Game } = require('./game');
+const { connectTikTok } = require('./sources/tiktok');
+
+const ROOT = path.resolve(__dirname, '..');
+const PUBLIC_DIRS = {
+  '/overlay/': path.join(ROOT, 'overlay'),
+  '/admin/': path.join(ROOT, 'admin'),
+};
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+};
+
+function loadConfig() {
+  const base = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'default.json'), 'utf8'));
+  const localPath = path.join(ROOT, 'config', 'local.json');
+  if (!fs.existsSync(localPath)) return base;
+  const local = JSON.parse(fs.readFileSync(localPath, 'utf8'));
+  // config/local.json yalnızca değiştirmek istediğin alanları içerir.
+  const merged = { ...base };
+  for (const [k, v] of Object.entries(local)) {
+    merged[k] = v && typeof v === 'object' && !Array.isArray(v) ? { ...base[k], ...v } : v;
+  }
+  return merged;
+}
+
+function sendJson(res, status, body) {
+  res.writeHead(status, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(body));
+}
+
+function readBody(req, limit = 64 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > limit) {
+        reject(new Error('İstek çok büyük'));
+        req.destroy();
+      } else chunks.push(c);
+    });
+    req.on('end', () => {
+      try {
+        const text = Buffer.concat(chunks).toString('utf8');
+        resolve(text ? JSON.parse(text) : {});
+      } catch {
+        reject(new Error('Geçersiz JSON'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function serveStatic(req, res, urlPath) {
+  for (const [prefix, dir] of Object.entries(PUBLIC_DIRS)) {
+    if (!urlPath.startsWith(prefix)) continue;
+    let rel = decodeURIComponent(urlPath.slice(prefix.length)) || 'index.html';
+    const file = path.resolve(dir, rel);
+    if (!file.startsWith(dir + path.sep)) return false;
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return false;
+    res.writeHead(200, {
+      'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
+      'Cache-Control': 'no-cache',
+    });
+    fs.createReadStream(file).pipe(res);
+    return true;
+  }
+  return false;
+}
+
+function createServer({ config, dataFile, logger = console }) {
+  const clients = new Set();
+  const broadcast = (message) => {
+    const line = `data: ${JSON.stringify(message)}\n\n`;
+    for (const res of clients) res.write(line);
+  };
+
+  const store = new Store(dataFile, config);
+  const game = new Game({ config, store, broadcast, logger });
+
+  const routes = {
+    'POST /api/sim/chat': async (body) => game.chat(body),
+    'POST /api/sim/like': async (body) => game.like(body),
+    'POST /api/sim/gift': async (body) => game.gift(body),
+    'POST /api/week/close': async () => game.closeWeek(),
+    'POST /api/dugun/start': async () => game.startDugun(),
+    'POST /api/reset': async (body) => {
+      if (body.confirm !== 'SIFIRLA') throw new Error('Onay için {"confirm":"SIFIRLA"} gönderin');
+      game.reset();
+    },
+  };
+
+  const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://localhost');
+    const key = `${req.method} ${url.pathname}`;
+
+    try {
+      if (key === 'GET /') {
+        res.writeHead(302, { Location: '/overlay/' });
+        return res.end();
+      }
+      if (key === 'GET /events') {
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream',
+          'Cache-Control': 'no-store',
+          Connection: 'keep-alive',
+        });
+        res.write(`retry: 2000\n\ndata: ${JSON.stringify({ events: [{ type: 'hello' }], snapshot: game.snapshot() })}\n\n`);
+        clients.add(res);
+        const ping = setInterval(() => res.write(': ping\n\n'), 25000);
+        req.on('close', () => {
+          clearInterval(ping);
+          clients.delete(res);
+        });
+        return;
+      }
+      if (key === 'GET /api/state') return sendJson(res, 200, game.snapshot());
+      if (routes[key]) {
+        // Başka bir web sitesinin tarayıcı üzerinden sahte olay göndermesini engeller:
+        // JSON içerik türü CORS ön kontrolünü zorunlu kılar, Origin de bu sunucu olmalı.
+        const type = String(req.headers['content-type'] || '');
+        const origin = req.headers.origin;
+        if (!type.startsWith('application/json')) {
+          return sendJson(res, 415, { ok: false, error: 'Content-Type application/json olmalı' });
+        }
+        if (origin && origin !== `http://${req.headers.host}`) {
+          return sendJson(res, 403, { ok: false, error: 'Bu kaynaktan istek kabul edilmiyor' });
+        }
+        const body = await readBody(req);
+        const result = await routes[key](body);
+        return sendJson(res, 200, { ok: true, result: result || null });
+      }
+      if (req.method === 'GET' && serveStatic(req, res, url.pathname)) return;
+      sendJson(res, 404, { ok: false, error: 'Bulunamadı' });
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: err.message });
+    }
+  });
+
+  return { server, game, clients };
+}
+
+async function main() {
+  const config = loadConfig();
+  const host = process.env.HOST || '127.0.0.1';
+  const port = Number(process.env.PORT || 3000);
+  const dataFile = path.resolve(ROOT, process.env.DATA_FILE || 'data/koy.json');
+  const { server, game } = createServer({ config, dataFile });
+
+  game.start();
+  server.listen(port, host, () => {
+    console.log(`[sunucu] Overlay:        http://${host}:${port}/overlay/`);
+    console.log(`[sunucu] Yönetim paneli: http://${host}:${port}/admin/`);
+  });
+
+  let tiktok = { stop() {} };
+  const username = (process.env.TIKTOK_USERNAME || '').replace(/^@/, '').trim();
+  if (username) {
+    tiktok = await connectTikTok({ username, game, sessionId: process.env.TIKTOK_SESSION_ID });
+  } else {
+    console.log('[tiktok] TIKTOK_USERNAME boş: sadece simülatör çalışıyor.');
+  }
+
+  const shutdown = () => {
+    console.log('\n[sunucu] Kapatılıyor, köy kaydediliyor...');
+    tiktok.stop();
+    game.stop();
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 2000).unref();
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}
+
+if (require.main === module) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
+
+module.exports = { createServer, loadConfig };

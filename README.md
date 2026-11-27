@@ -84,6 +84,12 @@ Telefonda kalabalık isimler okunmadığı için köylülerin adı yalnızca son
 yorum yazdıklarında ya da hediye gönderdiklerinde görünür; yazdıkları yorum da
 başlarının üstünde konuşma balonu olarak çıkar.
 
+İsimler hiçbir zaman üst üste binmez: Her yazı çizilmeden önce yer kontrolü yapılır,
+doluysa yakına kaydırılıp ince bir çizgiyle sahibine bağlanır, yer yoksa önemi düşük
+olan gizlenir (sıra: konuşma balonu > yeni bina > halay başı > aktif köylü).
+Ayrıca köyde her 6 saniyede bir sıradaki bina öne çıkar ve sahibinin adı gösterilir;
+böylece eski ev sahipleri de sırayla ekranda adını görür.
+
 Yönetim panelini ayrı bir tarayıcı sekmesinde açık tutun. Haftayı kapatıp muhtarı
 ilan etmek ve düğünü elle başlatmak buradan yapılır.
 

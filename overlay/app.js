@@ -236,14 +236,125 @@
     });
   }
 
-  function drawBubble(text, cx, bottomY) {
-    const size = 28;
-    ctx.font = `600 ${size}px ${FONT}`;
-    const lines = wrapLines(text, 360, 2);
-    const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 32;
-    const h = lines.length * size * 1.2 + 20;
-    const x = Math.max(8, Math.min(STAGE_W - w - 8, cx - w / 2));
+  // ---------- yazı yerleşimi (çakışma önleme) ----------
+  // Her isim ve balon bir kutu olarak ölçülür ve önem sırasına göre yerleştirilir.
+  // Yeri doluysa yakındaki konumlar denenir; hiç yer yoksa o yazı çizilmez.
+  const LABEL_PAD = 6;
+  const MAX_BUBBLES = 4;
+
+  function measureItem(item) {
+    if (item.kind === 'bubble') {
+      const size = 28;
+      ctx.font = `600 ${size}px ${FONT}`;
+      const lines = wrapLines(item.text, 360, 2);
+      const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 32;
+      const hb = lines.length * size * 1.2 + 20;
+      return { w, h: hb + 50, hb, lines, size };
+    }
+    ctx.font = `700 ${item.size}px ${FONT}`;
+    const extra = item.style === 'pill' ? item.size * 1.2 : item.size * 0.6;
+    return { w: ctx.measureText(item.text).width + extra, h: item.size * (item.style === 'pill' ? 1.6 : 1.15) };
+  }
+
+  /** (cx, cy) noktasına göre yazının kaplayacağı kutu. Balonda cy kuyruğun ucudur. */
+  function rectFor(item, m, cx, cy) {
+    const x = Math.max(4, Math.min(STAGE_W - m.w - 4, cx - m.w / 2));
+    if (item.kind === 'bubble') return { x, y: cy - m.hb - 14, w: m.w, h: m.h };
+    return { x, y: cy - m.h / 2, w: m.w, h: m.h };
+  }
+
+  const overlaps = (a, b) =>
+    a.x < b.x + b.w + LABEL_PAD && b.x < a.x + a.w + LABEL_PAD &&
+    a.y < b.y + b.h + LABEL_PAD && b.y < a.y + a.h + LABEL_PAD;
+
+  function placeOverlays(items) {
+    const placed = [];
+    let bubbles = 0;
+    items.sort((a, b) => b.priority - a.priority);
+    for (const item of items) {
+      if (item.kind === 'bubble' && bubbles >= MAX_BUBBLES) continue;
+      const m = measureItem(item);
+      const dy = m.h + 2;
+      const dx = m.w * 0.6;
+      // Önce tam yeri, sonra üstü, altı, sağı, solu, daha uzakları dene.
+      const candidates = item.kind === 'bubble'
+        ? [[0, 0], [dx, 0], [-dx, 0], [0, -dy * 0.6], [dx, -dy * 0.6], [-dx, -dy * 0.6]]
+        : [[0, 0], [0, -dy], [0, dy], [dx, 0], [-dx, 0], [dx, -dy], [-dx, -dy], [0, -2 * dy], [0, 2 * dy]];
+      // Önce yazının kendi yeri; doluysa geçen karede seçilen konum (yazı zıplamasın), sonra diğerleri.
+      const prev = item.key ? lastSlot.get(item.key) : undefined;
+      const order = candidates.map((_, i) => i);
+      if (prev > 0 && prev < order.length) order.splice(1, 0, ...order.splice(prev, 1));
+      for (const i of order) {
+        const [ox, oy] = candidates[i];
+        const cx = item.x + ox;
+        const cy = item.y + oy;
+        const rect = rectFor(item, m, cx, cy);
+        if (placed.some((p) => overlaps(p.rect, rect))) continue;
+        placed.push({ item, m, rect, cx, cy, moved: ox !== 0 || oy !== 0 });
+        if (item.key) lastSlot.set(item.key, i);
+        if (item.kind === 'bubble') bubbles++;
+        break;
+      }
+    }
+    return placed;
+  }
+  const lastSlot = new Map();
+
+  function drawLeader(p) {
+    // Yerinden kaydırılan yazıyı ince bir çizgiyle sahibine bağla.
+    const { ax, ay } = p.item;
+    const tx = Math.max(p.rect.x, Math.min(p.rect.x + p.rect.w, ax));
+    const ty = Math.max(p.rect.y, Math.min(p.rect.y + p.rect.h, ay));
+    ctx.strokeStyle = 'rgba(30,18,8,.7)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(tx, ty);
+    ctx.stroke();
+  }
+
+  function drawPill(text, cx, cy, size, m) {
+    const x = Math.max(4, Math.min(STAGE_W - m.w - 4, cx - m.w / 2));
+    ctx.save();
+    ctx.shadowColor = 'rgba(30,18,8,.4)';
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = '#fbf3e4';
+    roundRect(x, cy - m.h / 2, m.w, m.h, m.h / 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = '#e7b13b';
+    ctx.lineWidth = 3;
+    roundRect(x, cy - m.h / 2, m.w, m.h, m.h / 2);
+    ctx.stroke();
+    ctx.font = `700 ${size}px ${FONT}, ${EMOJI_FONT}`;
+    ctx.fillStyle = '#2b1d12';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x + m.w / 2, cy + 1);
+  }
+
+  function drawOverlays(placed) {
+    for (const p of placed) if (p.moved && p.item.ax !== undefined) drawLeader(p);
+    for (const p of placed) {
+      const { item } = p;
+      if (item.kind === 'bubble') {
+        drawBubble(p.m, p.cx, p.cy);
+        drawLabel(item.nick, p.rect.x + p.m.w / 2, p.cy + 22, 24, '#fff');
+      } else if (item.style === 'pill') {
+        drawPill(item.text, p.cx, p.cy, item.size, p.m);
+      } else {
+        const cx = Math.max(p.m.w / 2 + 4, Math.min(STAGE_W - p.m.w / 2 - 4, p.cx));
+        drawLabel(item.text, cx, p.cy, item.size, item.color);
+      }
+    }
+  }
+
+  function drawBubble(m, cx, bottomY) {
+    const { lines, size, w } = m;
+    const h = m.hb;
+    const x = Math.max(4, Math.min(STAGE_W - w - 4, cx - w / 2));
     const y = bottomY - h - 14;
+    const tail = Math.max(x + 16, Math.min(x + w - 16, cx));
     ctx.save();
     ctx.shadowColor = 'rgba(30,18,8,.35)';
     ctx.shadowBlur = 10;
@@ -253,9 +364,9 @@
     ctx.restore();
     ctx.fillStyle = '#fffaf0';
     ctx.beginPath();
-    ctx.moveTo(cx - 10, y + h - 1);
-    ctx.lineTo(cx, y + h + 13);
-    ctx.lineTo(cx + 10, y + h - 1);
+    ctx.moveTo(tail - 10, y + h - 1);
+    ctx.lineTo(tail, y + h + 13);
+    ctx.lineTo(tail + 10, y + h - 1);
     ctx.fill();
     ctx.fillStyle = '#2b1d12';
     ctx.textAlign = 'left';
@@ -326,8 +437,26 @@
     }
   }
 
+  // Ev sahibi tanıtımı: her an tek bir bina öne çıkar, sahibinin adı görünür.
+  // Böylece isimler üst üste binmeden herkesin evi sırayla ekrana gelir.
+  const SPOT_MS = 6000;
+  const spot = { id: null, until: 0, idx: -1 };
+
+  function updateSpotlight(now) {
+    if (!snap.buildings.length || snap.dugun.active) {
+      spot.id = null;
+      return;
+    }
+    if (now < spot.until && snap.buildings.some((b) => b.id === spot.id)) return;
+    const list = [...snap.buildings].sort((a, b) => a.id - b.id);
+    spot.idx = (spot.idx + 1) % list.length;
+    spot.id = list[spot.idx].id;
+    spot.until = now + SPOT_MS;
+  }
+
   function drawBuildings(now) {
     const { tile } = layout;
+    updateSpotlight(now);
     const list = [...snap.buildings].sort((a, b) => a.y - b.y);
     const labels = [];
     for (const b of list) {
@@ -336,13 +465,26 @@
       const age = t0 ? (now - t0) / 1000 : 999;
       const scale = popScale(Math.min(1, age / 0.6));
       const size = tile * (BIG.has(b.type) ? 1.2 : 0.88) * scale;
+      if (b.id === spot.id) {
+        const pulse = 0.5 + 0.5 * Math.sin(now / 250);
+        ctx.fillStyle = `rgba(255, 226, 122, ${0.35 + pulse * 0.35})`;
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y + tile * 0.25, tile * (0.62 + pulse * 0.08), tile * 0.3, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.fillStyle = 'rgba(40,25,10,.18)';
       ctx.beginPath();
       ctx.ellipse(c.x, c.y + tile * 0.34, tile * 0.36, tile * 0.12, 0, 0, Math.PI * 2);
       ctx.fill();
       drawEmoji(EMOJI[b.type] || '🏠', c.x, c.y, size);
-      if (age < 20) labels.push({ text: b.ownerNick, x: c.x, y: c.y + tile * 0.7, size: 30, color: '#ffe27a' });
-      else if (b.type === 'meydan' && !snap.dugun.active) labels.push({ text: b.ownerNick, x: c.x, y: c.y + tile * 0.72, size: 24, color: '#fff' });
+      const anchor = { ax: c.x, ay: c.y - tile * 0.35 };
+      if (age < 20) {
+        labels.push({ key: `b${b.id}`, kind: 'label', text: b.ownerNick, x: c.x, y: c.y + tile * 0.7, size: 30, color: '#ffe27a', priority: 80 + (20 - age) / 20, ...anchor });
+      } else if (b.id === spot.id) {
+        labels.push({ key: `b${b.id}`, kind: 'label', style: 'pill', text: `${EMOJI[b.type] || '🏠'} ${b.ownerNick}`, x: c.x, y: c.y - tile * 1.05, size: 28, priority: 70, ...anchor });
+      } else if (b.type === 'meydan' && !snap.dugun.active) {
+        labels.push({ key: `b${b.id}`, kind: 'label', text: b.ownerNick, x: c.x, y: c.y + tile * 0.72, size: 24, color: '#fff', priority: 10, ...anchor });
+      }
     }
     return labels;
   }
@@ -372,11 +514,14 @@
 
       // Telefonda kalabalık isimler okunmaz: yalnızca az önce etkileşenlerin adı görünür.
       const bubble = bubbles.get(w.uid);
-      const active = now - (lastActive.get(w.uid) || -1e9) < NAME_SHOW_MS;
+      const since = now - (lastActive.get(w.uid) || -1e9);
+      const anchor = { key: `w${w.uid}`, ax: px, ay: py - r * 1.2 };
       if (bubble && bubble.until > now) {
-        overlays.push({ kind: 'bubble', text: bubble.text, x: px, y: py - r * 2.9, nick: w.nick });
-      } else if (active || w.uid === lead) {
-        overlays.push({ kind: 'label', text: w.nick, x: px, y: py - r * 2.1, size: 28, color: w.uid === lead ? '#ffe27a' : '#fff' });
+        overlays.push({ kind: 'bubble', text: bubble.text, x: px, y: py - r * 2.9, nick: w.nick, priority: 100 + (bubble.until - now) / BUBBLE_MS, ...anchor });
+      } else if (w.uid === lead) {
+        overlays.push({ kind: 'label', text: w.nick, x: px, y: py - r * 2.1, size: 28, color: '#ffe27a', priority: 60, ...anchor });
+      } else if (since < NAME_SHOW_MS) {
+        overlays.push({ kind: 'label', text: w.nick, x: px, y: py - r * 2.1, size: 28, color: '#fff', priority: 50 + (1 - since / NAME_SHOW_MS), ...anchor });
       }
     }
     return overlays;
@@ -453,17 +598,8 @@
       drawDugun(now);
       const walkerOverlays = drawWalkers(now);
       drawParticles(dt);
-      // Yazılar en üstte: binaların ve köylülerin arkasında kalmasın.
-      for (const l of buildingLabels) drawLabel(l.text, l.x, l.y, l.size, l.color);
-      for (const o of walkerOverlays) {
-        if (o.kind === 'label') drawLabel(o.text, o.x, o.y, o.size, o.color);
-      }
-      for (const o of walkerOverlays) {
-        if (o.kind === 'bubble') {
-          drawBubble(o.text, o.x, o.y);
-          drawLabel(o.nick, o.x, o.y + 22, 24, '#fff');
-        }
-      }
+      // Yazılar en üstte ve çakışmadan yerleştirilir.
+      drawOverlays(placeOverlays([...buildingLabels, ...walkerOverlays]));
     }
     requestAnimationFrame(frame);
   }

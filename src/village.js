@@ -171,6 +171,7 @@ function addDecor(state, config, villager, tier, giftName, now) {
     // Izgaraya göre oransal konum: köy büyüyünce süslemeler de yayılır.
     fx: seeded(n),
     fy: seeded(n + 0.5),
+    owner: villager.uid,
     ownerNick: villager.nick,
     giftName: giftName ? cleanName(giftName, 30) : null,
     createdAt: now,
@@ -231,6 +232,11 @@ function handleChat(state, config, { uid, nick, text }, now = Date.now()) {
     const touched = touchVillager(state, uid, nick, now);
     if (touched && touched.isNew) {
       events.push({ type: 'villager_join', uid: touched.villager.uid, nick: touched.villager.nick });
+    }
+    // Köylünün başında konuşma balonu olarak gösterilir.
+    const said = cleanName(comment, config.chat.bubbleMaxLength || 40);
+    if (touched && said) {
+      events.push({ type: 'say', uid: touched.villager.uid, nick: touched.villager.nick, text: said });
     }
   }
 

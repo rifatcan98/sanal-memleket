@@ -1,12 +1,12 @@
 {
   "village": {
     "defaultName": "Sanal Memleket",
-    "gridWidth": 14,
-    "gridHeight": 20,
+    "gridWidth": 18,
+    "gridHeight": 18,
     "growColumns": 2,
-    "growRows": 4,
-    "maxGridWidth": 36,
-    "maxGridHeight": 60,
+    "growRows": 2,
+    "maxGridWidth": 44,
+    "maxGridHeight": 44,
     "maxDecor": 150,
     "maxVillagersOnScreen": 60,
     "villagerTimeoutMinutes": 20

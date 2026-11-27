@@ -20,6 +20,14 @@ test('yorum yazan köylü olarak katılır, ikinci yorumda tekrar katılmaz', ()
   assert.equal(Object.keys(s.villagers).length, 1);
 });
 
+test('yorum, köylünün başında gösterilmek üzere kısaltılmış olarak döner', () => {
+  const s = fresh();
+  const e = v.handleChat(s, config, { uid: 'ali', nick: 'Ali', text: 'x'.repeat(100) }, T0);
+  const say = e.find((x) => x.type === 'say');
+  assert.equal(say.uid, 'ali');
+  assert.ok(Array.from(say.text).length <= 40);
+});
+
 test('katılım kelimesi tanımlıysa sadece o kelimeyle katılınır', () => {
   const cfg = { ...config, chat: { ...config.chat, joinKeywords: ['KÖY'] } };
   const s = v.createState(cfg, T0);

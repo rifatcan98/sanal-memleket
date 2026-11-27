@@ -58,6 +58,9 @@ npm start
 `TIKTOK_USERNAME` boş bırakılırsa oyun yalnızca simülatörle çalışır. Yayına
 çıkmadan önce yönetim panelindeki simülatörle her şeyi deneyebilirsiniz.
 
+> **Windows notu:** PowerShell "running scripts is disabled" hatası verirse `npm` yerine
+> `npm.cmd` yazın (`npm.cmd install`, `npm.cmd start`) ya da Komut İstemi'ni (cmd) kullanın.
+
 ## Yayına ekleme
 
 **TikTok LIVE Studio** veya **OBS**'te yeni bir tarayıcı (Browser/Link) kaynağı ekleyin:
@@ -65,6 +68,21 @@ npm start
 - Adres: `http://127.0.0.1:3000/overlay/`
 - Boyut: **1080 × 1920** (dikey yayın)
 - Kamerayı köyün üstüne bindirmek isterseniz: `http://127.0.0.1:3000/overlay/?bg=transparent`
+
+### Telefonda izlenmeye göre tasarım
+
+Overlay her zaman 1080×1920'lik sabit bir sahne çizer ve pencereye sığacak şekilde
+küçültür. Bilgisayarda tarayıcıda açtığınızda iki yanı boş bir telefon önizlemesi
+görürsünüz; izleyici telefonda tam olarak bunu görür.
+
+TikTok uygulaması ekranın üstünü (yayıncı adı, izleyici sayısı) ve altını (yorumlar,
+hediye butonu) kendi arayüzüyle kapatır. Bu yüzden başlık, sıralama, bildirimler ve
+köy meydanı orta alandadır; altta yalnızca beğeniyle büyüyen tarla vardır.
+Kapalı alanları görmek için: `http://127.0.0.1:3000/overlay/?guides=1`
+
+Telefonda kalabalık isimler okunmadığı için köylülerin adı yalnızca son bir dakikada
+yorum yazdıklarında ya da hediye gönderdiklerinde görünür; yazdıkları yorum da
+başlarının üstünde konuşma balonu olarak çıkar.
 
 Yönetim panelini ayrı bir tarayıcı sekmesinde açık tutun. Haftayı kapatıp muhtarı
 ilan etmek ve düğünü elle başlatmak buradan yapılır.

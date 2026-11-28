@@ -172,10 +172,22 @@ function createServer({ config, dataFile, logger = console }) {
   return { server, game, clients };
 }
 
+/** .env'deki PORT değerini okur; boşluk ve tırnakları yok sayar, geçersizse açık bir hata verir. */
+function parsePort(value) {
+  const raw = String(value ?? '').trim().replace(/^["']|["']$/g, '').trim();
+  if (raw === '') return 3000;
+  const port = Number(raw);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    console.error(`[sunucu] .env dosyasındaki PORT değeri geçersiz: "${value}". Yalnızca sayı yazın (ör. PORT=3000).`);
+    process.exit(1);
+  }
+  return port;
+}
+
 async function main() {
   const config = loadConfig();
   const host = process.env.HOST || '127.0.0.1';
-  const port = Number(process.env.PORT || 3000);
+  const port = parsePort(process.env.PORT);
   const dataFile = path.resolve(ROOT, process.env.DATA_FILE || 'data/koy.json');
   const { server, game } = createServer({ config, dataFile });
 

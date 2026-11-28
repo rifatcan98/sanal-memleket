@@ -29,9 +29,27 @@ Oyunda şans mekaniği yoktur: Hediyenin ne yapacağı baştan bellidir, çark, 
 ya da rastgele ödül yoktur. TikTok LIVE kuralları şans oyunlarını yasaklar; bunu
 böyle tutun.
 
-## Kurulum
+## Belgeler
 
-Gerekenler: [Node.js 22](https://nodejs.org) veya üstü.
+| Belge | İçerik |
+| --- | --- |
+| [Kurulum ve kullanım kılavuzu](docs/KURULUM.md) | Windows'ta sıfırdan kurulum, test, TikTok bağlama, TikTok LIVE Studio / OBS'e ekleme, her yayında yapılacaklar, güncelleme, yedekler, sorun giderme |
+| [Nasıl çalışır?](docs/MIMARI.md) | Sistem şeması, dosyalar, oyun kuralları, olaylar, API, yeni bina / hediye ekleme |
+| [Konsept notları](docs/KONSEPT.md) | Neden bu oyun, haftalık yayın akışı önerisi |
+| [Değişiklik günlüğü](CHANGELOG.md) | Hangi sürümde ne yapıldı |
+
+## Hızlı başlangıç (Windows)
+
+1. [Node.js](https://nodejs.org) LTS sürümünü kurun.
+2. Projeyi indirin (`git clone https://github.com/rifatcan98/sanal-memleket.git` ya da **Code → Download ZIP**).
+3. Klasördeki **`baslat.bat`** dosyasına çift tıklayın. Paketler kurulur, sunucu başlar,
+   yönetim paneli tarayıcıda açılır.
+
+Ayrıntılar ve sorun giderme için [kurulum kılavuzuna](docs/KURULUM.md) bakın.
+
+## Kurulum (komut satırından)
+
+Gerekenler: [Node.js 22.9](https://nodejs.org) veya üstü.
 
 ```bash
 git clone https://github.com/rifatcan98/sanal-memleket.git
@@ -159,11 +177,15 @@ src/store.js           Kalıcı kayıt ve günlük yedek
 src/server.js          HTTP sunucusu, canlı olay akışı (SSE), yönetim API'si
 src/sources/tiktok.js  TikTok LIVE bağlantısı ve olay dönüştürme
 overlay/               Yayında görünen ekran
-admin/                 Yönetim paneli ve simülatör
+admin/                 Yönetim ve test paneli
 config/default.json    Varsayılan ayarlar
 tests/                 Testler (npm test)
-docs/KONSEPT.md        Konsept notları
+docs/                  Kurulum kılavuzu, mimari, konsept, ekran görüntüleri
+baslat.bat             Windows'ta çift tıklayarak başlatma
+CHANGELOG.md           Değişiklik günlüğü
 ```
+
+Ayrıntılı açıklama: [Nasıl çalışır?](docs/MIMARI.md)
 
 ## Yol haritası
 

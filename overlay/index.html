@@ -72,17 +72,19 @@
   #muhtar, #top { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #top { text-align: right; flex: 1 1 auto; min-width: 0; }
   #muhtar { flex: 0 0 auto; max-width: 55%; }
-  .bars { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 16px; }
-  .bar-label { font-size: 24px; font-weight: 800; color: var(--muted); display: flex; justify-content: space-between; gap: 12px; white-space: nowrap; }
+  .bars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 16px; }
+  .bar-label { font-size: 22px; font-weight: 800; color: var(--muted); display: flex; justify-content: space-between; gap: 12px; white-space: nowrap; }
   .bar-label span:last-child { color: var(--text); }
   .bar { height: 16px; background: rgba(255, 255, 255, .14); border-radius: 99px; overflow: hidden; margin-top: 8px; }
   .bar > div { height: 100%; width: 0; border-radius: 99px; transition: width .6s cubic-bezier(.2, .8, .2, 1); }
   #goal-fill { background: linear-gradient(90deg, #ff8a4c, #ff4f8b); box-shadow: 0 0 18px rgba(255, 90, 120, .65); }
   #crop-fill { background: linear-gradient(90deg, #7fdc5a, #f5d34a); box-shadow: 0 0 18px rgba(200, 230, 80, .55); }
+  #quest-fill { background: linear-gradient(90deg, #4cc9f0, #8b5cf6); box-shadow: 0 0 18px rgba(110, 140, 255, .6); }
+  .bar-label span:first-child { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
-  #help { position: absolute; left: 20px; right: 20px; display: flex; gap: 12px; justify-content: center; }
+  #help { position: absolute; left: 16px; right: 16px; display: flex; gap: 8px; justify-content: center; }
   .chip {
-    border-radius: 99px; padding: 9px 20px; font-size: 25px; font-weight: 800; white-space: nowrap;
+    border-radius: 99px; padding: 8px 15px; font-size: 22px; font-weight: 800; white-space: nowrap;
     background: rgba(16, 22, 36, .48); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
     border: 1px solid rgba(255, 255, 255, .16); box-shadow: 0 8px 22px rgba(8, 14, 24, .22);
   }
@@ -117,6 +119,29 @@
   #banner.show { opacity: 1; transform: translateY(-50%) scale(1); }
   #banner small { display: block; font-size: 32px; font-weight: 700; margin-top: 12px; opacity: .92; }
 
+  #summary {
+    position: absolute; left: 44px; right: 44px; top: 535px; border-radius: 44px; padding: 28px 32px 26px;
+    background: rgba(16, 22, 36, .82); text-align: center;
+    opacity: 0; transform: translateY(30px) scale(.94); pointer-events: none;
+    transition: opacity .45s, transform .55s cubic-bezier(.2, 1.4, .4, 1);
+  }
+  #summary.show { opacity: 1; transform: none; }
+  #summary .s-title { font-size: 30px; font-weight: 800; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; }
+  #summary .s-name {
+    font-size: 56px; font-weight: 900; line-height: 1.1; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    background: linear-gradient(92deg, #fff, #ffd36b); -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  #summary .s-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 18px; }
+  #summary .stat { background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .12); border-radius: 24px; padding: 10px 6px 10px; display: grid; gap: 0; }
+  #summary .stat .i { font-size: 32px; }
+  #summary .stat b { font-size: 34px; font-weight: 900; }
+  #summary .stat small { font-size: 21px; font-weight: 700; color: var(--muted); }
+  #summary .s-top { margin-top: 16px; display: grid; gap: 4px; font-size: 30px; font-weight: 700; }
+  #summary .top-h { font-size: 24px; color: var(--muted); font-weight: 800; text-transform: uppercase; letter-spacing: 1.5px; }
+  #summary .top-r b { color: var(--gold); }
+  #summary .s-foot { margin-top: 16px; font-size: 27px; font-weight: 800; color: #fff; }
+  #summary .s-foot span { color: var(--muted); font-weight: 700; font-size: 24px; display: block; margin-top: 4px; }
+
   .guide { position: absolute; left: 0; right: 0; background: rgba(200, 30, 30, .28); border: 3px dashed rgba(255,255,255,.8);
     color: #fff; font: 700 30px system-ui, sans-serif; display: none; align-items: center; justify-content: center; text-shadow: 0 2px 6px #000; }
   body.guides .guide { display: flex; }
@@ -148,8 +173,12 @@
         <div class="bar"><div id="goal-fill"></div></div>
       </div>
       <div>
-        <div class="bar-label"><span>Ekin</span><span id="crop-count">0 hasat</span></div>
+        <div class="bar-label"><span>🌾 Ekin</span><span id="crop-count">0 hasat</span></div>
         <div class="bar"><div id="crop-fill"></div></div>
+      </div>
+      <div id="quest">
+        <div class="bar-label"><span id="quest-label">🤝 Görev</span><span id="quest-count">%0</span></div>
+        <div class="bar"><div id="quest-fill"></div></div>
       </div>
     </div>
   </header>
@@ -158,10 +187,19 @@
     <span class="chip">💬 Yaz: köye taşın</span>
     <span class="chip">❤️ Beğen: ekin büyür</span>
     <span class="chip">🎁 Hediye: adına ev</span>
+    <span class="chip">🏠 !evim</span>
   </div>
 
   <div id="feed"></div>
   <div id="banner"></div>
+
+  <div id="summary" class="glass">
+    <div class="s-title">Yayın özeti</div>
+    <div class="s-name" id="sum-name">Sanal Memleket</div>
+    <div class="s-grid" id="sum-grid"></div>
+    <div class="s-top" id="sum-top"></div>
+    <div class="s-foot">Teşekkürler, yine bekleriz! 🏡<span>Evin köyde seni bekliyor · gelince !evim yaz</span></div>
+  </div>
 
   <div class="guide" id="guide-top">TikTok üst çubuğu (kapalı alan)</div>
   <div class="guide" id="guide-bottom">TikTok yorumları ve hediye butonu (kapalı alan)</div>

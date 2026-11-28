@@ -14,7 +14,8 @@
   "chat": {
     "joinKeywords": [],
     "renameCommand": "!isim",
-    "maxVillageNameLength": 24
+    "maxVillageNameLength": 24,
+    "homeCommand": "!evim"
   },
   "likes": {
     "likesPerCropStep": 50,
@@ -22,17 +23,69 @@
   },
   "gifts": {
     "tiers": [
-      { "id": "kucuk", "minDiamonds": 1,   "decor": true, "buildings": ["agac", "cit", "tavuk"] },
-      { "id": "orta",  "minDiamonds": 10,  "buildings": ["ev", "ev", "cesme", "ev", "firin", "ev", "kahvehane"] },
-      { "id": "buyuk", "minDiamonds": 100, "buildings": ["meydan", "kopru", "dugun_salonu"] }
+      {
+        "id": "kucuk",
+        "minDiamonds": 1,
+        "decor": true,
+        "buildings": [
+          "agac",
+          "cit",
+          "tavuk"
+        ]
+      },
+      {
+        "id": "orta",
+        "minDiamonds": 10,
+        "buildings": [
+          "ev",
+          "ev",
+          "cesme",
+          "ev",
+          "firin",
+          "ev",
+          "kahvehane"
+        ]
+      },
+      {
+        "id": "buyuk",
+        "minDiamonds": 100,
+        "buildings": [
+          "meydan",
+          "kopru",
+          "dugun_salonu"
+        ]
+      }
     ],
-    "uniqueBuildings": ["meydan"]
+    "uniqueBuildings": [
+      "meydan"
+    ]
   },
   "milestones": [
-    { "id": "ilk_ev",  "type": "houses", "count": 1,   "message": "Köyün ilk evi yapıldı!" },
-    { "id": "mahalle", "type": "houses", "count": 25,  "message": "Köy mahalle oldu: 25 ev!" },
-    { "id": "kasaba",  "type": "houses", "count": 50,  "message": "Artık bir kasabayız: 50 ev!" },
-    { "id": "dugun",   "type": "houses", "count": 100, "message": "100 ev! Köy düğünü başlıyor, herkes halaya!", "event": "dugun" }
+    {
+      "id": "ilk_ev",
+      "type": "houses",
+      "count": 1,
+      "message": "Köyün ilk evi yapıldı!"
+    },
+    {
+      "id": "mahalle",
+      "type": "houses",
+      "count": 25,
+      "message": "Köy mahalle oldu: 25 ev!"
+    },
+    {
+      "id": "kasaba",
+      "type": "houses",
+      "count": 50,
+      "message": "Artık bir kasabayız: 50 ev!"
+    },
+    {
+      "id": "dugun",
+      "type": "houses",
+      "count": 100,
+      "message": "100 ev! Köy düğünü başlıyor, herkes halaya!",
+      "event": "dugun"
+    }
   ],
   "dugun": {
     "durationSeconds": 90
@@ -41,5 +94,13 @@
     "enabled": false,
     "dayOfWeek": 0,
     "hour": 21
+  },
+  "houses": {
+    "upgrade": true,
+    "maxLevel": 3
+  },
+  "weeklyGoal": {
+    "enabled": true,
+    "likes": 20000
   }
 }

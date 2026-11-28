@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { Store } = require('./store');
 const { Game } = require('./game');
+const village = require('./village');
 const { connectTikTok } = require('./sources/tiktok');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -97,6 +98,9 @@ function createServer({ config, dataFile, logger = console }) {
     'POST /api/dugun/start': async () => game.startDugun(),
     'POST /api/muhtar/set': async (body) => game.setMuhtar(body),
     'POST /api/view/set': async (body) => game.setView(body),
+    'POST /api/session/start': async () => game.startSession(),
+    'POST /api/session/summary': async () => game.showSummary(),
+    'POST /api/session/hide': async () => game.hideSummary(),
     'POST /api/reset': async (body) => {
       if (body.confirm !== 'SIFIRLA') throw new Error('Onay için {"confirm":"SIFIRLA"} gönderin');
       game.reset();
@@ -128,6 +132,7 @@ function createServer({ config, dataFile, logger = console }) {
         return;
       }
       if (key === 'GET /api/state') return sendJson(res, 200, game.snapshot());
+      if (key === 'GET /api/session') return sendJson(res, 200, village.sessionSummary(game.state));
       if (key === 'GET /api/config') {
         return sendJson(res, 200, { gifts: config.gifts, milestones: config.milestones, chat: config.chat });
       }

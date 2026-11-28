@@ -30,7 +30,7 @@
     'ilk defa geldim 👋', 'kahvehaneye çay söyleyin ☕', 'muhtar kim?', 'ev yaptırmak istiyorum', 'karadenizden selamlar',
     'düğüne az kaldı!', 'köprü harika olmuş', 'ben de köye taşınıyorum', 'davullar çalsın 🥁', 'bu oyun çok iyi',
     'hangi ev benim?', 'çeşmeyi kim yaptırdı?', 'tarlaya beğeni atın', 'iyi yayınlar', 'akşam yine gelirim'];
-  const QUICK = ['selam köy 👋', 'benim evim nerede?', 'halay başlasın! 💃', 'muhtar kim?', 'çok güzel olmuş',
+  const QUICK = ['!evim', 'selam köy 👋', 'benim evim nerede?', 'halay başlasın! 💃', 'muhtar kim?', 'çok güzel olmuş',
     'çok uzun bir yorum: bu köyde en güzel ev benimki olacak, herkes beni bekleyecek, kahvehanenin yanına yapın'];
 
   let snap = null;
@@ -285,6 +285,13 @@
       case 'grid_full': return log('sistem', '⚠️ Köyde boş arsa kalmadı');
       case 'villagers_left': return log('sistem', `${e.uids.length} köylü uzun süre görünmediği için ekrandan çıktı`);
       case 'reset': return log('sistem', '♻️ Köy sıfırlandı');
+      case 'upgrade': return log('hediye', `⬆️ ${e.building.ownerNick} evini büyüttü (${e.level}. seviye)`);
+      case 'home': return log('yorum', `🏠 ${e.nick} evini görmek istedi, kamera evine gidiyor`);
+      case 'home_none': return log('yorum', `🏠 ${e.nick} !evim yazdı ama henüz evi yok`);
+      case 'goal_complete': return log('sistem', `🤝 Ortak görev tamamlandı: köye ${e.label} yapıldı`);
+      case 'session_start': return log('sistem', '▶ Yeni yayın başladı, sayaçlar sıfırlandı');
+      case 'summary': return log('sistem', `📋 Yayın özeti gösterildi (${e.summary.minutes} dk, ${e.summary.gifts} hediye)`);
+      case 'summary_hide': return log('sistem', 'Yayın özeti gizlendi');
       case 'view': return log('sistem', `🌗 Görünüm: ${MODE_TEXT[e.view.timeMode]}${e.view.timeMode === 'fixed' ? ` ${fmtHour(e.view.hour)}` : ''}${e.view.timeMode === 'cycle' ? ` (${e.view.cycleMinutes} dk)` : ''} · gece karanlığı %${Math.round(e.view.nightDarkness * 100)}`);
       default: return undefined;
     }
@@ -302,6 +309,12 @@
     $('s-crop-bar').style.width = `${Math.round(s.crop * 100)}%`;
     $('s-villagers').textContent = s.villagers.length;
     $('s-dugun').textContent = s.dugun.active ? 'Devam ediyor' : `${s.dugun.count} kez yapıldı`;
+    if (s.goal) {
+      $('s-goal').textContent = s.goal.enabled
+        ? `${s.goal.rewardLabel}: ${s.goal.current.toLocaleString('tr-TR')} / ${s.goal.target.toLocaleString('tr-TR')} beğeni${s.goal.done ? ' ✅' : ''}`
+        : 'kapalı';
+      $('s-goal-bar').style.width = `${Math.min(100, (s.goal.current / s.goal.target) * 100)}%`;
+    }
     const board = $('board');
     board.replaceChildren();
     for (const r of s.leaderboard) {
@@ -433,6 +446,39 @@
           }
           if (snap.houses >= goal) status(`Hedefe ulaşıldı: ${goal} ev`);
         }
+      } else if (name === 'quest') {
+        const vs = ensure(5);
+        let i = 0;
+        if (!snap.goal || !snap.goal.enabled || snap.goal.done) {
+          status('Bu haftanın ortak görevi zaten tamam (ya da kapalı).');
+        } else {
+          while (alive() && !snap.goal.done && i < 400) {
+            await post('/api/sim/like', { ...pick(vs), count: Math.ceil(snap.goal.target / 60) });
+            i++;
+            status(`Ortak görev %${Math.floor((snap.goal.current / snap.goal.target) * 100)}`);
+            await sleep(60);
+          }
+          if (snap.goal.done) status(`Görev tamam: ${snap.goal.rewardLabel} yapıldı 🤝`);
+        }
+      } else if (name === 'upgrade') {
+        const v = selected || ensure(1)[0];
+        for (let i = 0; i < 3 && alive(); i++) {
+          await gift(v, medium, 1);
+          status(`${v.nick}: ${i + 1}. orta hediye`);
+          await sleep(900);
+        }
+        await comment(v, '!evim');
+        status(`${v.nick} evini konağa çevirdi ve !evim yazdı`);
+      } else if (name === 'home') {
+        const owners = [...new Set(snap.buildings.filter((b) => b.type === 'ev').map((b) => b.owner))];
+        if (!owners.length) {
+          status('Köyde henüz ev yok.');
+        } else {
+          const uid = pick(owners);
+          const b = snap.buildings.find((x) => x.owner === uid);
+          await comment({ uid, nick: b.ownerNick }, '!evim');
+          status(`${b.ownerNick} !evim yazdı`);
+        }
       } else if (name === 'harvest') {
         const vs = ensure(5);
         let i = 0;
@@ -512,7 +558,7 @@
     });
 
     $('guides').addEventListener('change', () => {
-      $('preview').src = `/overlay/${$('guides').checked ? '?guides=1' : ''}`;
+      $('preview').src = `/overlay/?sessiz=1${$('guides').checked ? '&guides=1' : ''}`;
     });
     $('reload-preview').addEventListener('click', () => { $('preview').src = $('preview').src; });
 
@@ -594,6 +640,8 @@
   function renderView(v) {
     if (!v) return;
     for (const b of document.querySelectorAll('#time-mode button')) b.classList.toggle('on', b.dataset.mode === v.timeMode);
+    for (const b of document.querySelectorAll('#season button')) b.classList.toggle('on', b.dataset.season === (v.season || 'auto'));
+    for (const b of document.querySelectorAll('#weather button')) b.classList.toggle('on', b.dataset.weather === (v.weather || 'acik'));
     $('sub-fixed').classList.toggle('show', v.timeMode === 'fixed');
     $('sub-cycle').classList.toggle('show', v.timeMode === 'cycle');
     // Kullanıcı kaydırıcıyı sürüklerken sunucudan gelen değer onu geri itmesin.
@@ -602,7 +650,12 @@
       $('r-cycle').value = v.cycleMinutes;
       $('r-dark').value = Math.round(v.nightDarkness * 100);
       for (const c of document.querySelectorAll('[data-fx]')) c.checked = v.effects[c.dataset.fx] !== false;
+      const snd = v.sound || {};
+      $('snd-on').checked = snd.enabled !== false;
+      $('snd-music').checked = snd.music !== false;
+      $('r-vol').value = Math.round((snd.volume === undefined ? 0.6 : snd.volume) * 100);
     }
+    $('o-vol').textContent = `%${$('r-vol').value}`;
     $('o-hour').textContent = fmtHour(Number($('r-hour').value));
     $('hour-mark').style.left = `${(Number($('r-hour').value) / 24) * 100}%`;
     $('o-cycle').textContent = `${$('r-cycle').value} dk`;
@@ -647,7 +700,41 @@
     for (const c of document.querySelectorAll('[data-fx]')) {
       c.addEventListener('change', () => sendView({ effects: { [c.dataset.fx]: c.checked } }, `fx-${c.dataset.fx}`));
     }
+    for (const b of document.querySelectorAll('#season button')) b.addEventListener('click', () => sendView({ season: b.dataset.season }));
+    for (const b of document.querySelectorAll('#weather button')) b.addEventListener('click', () => sendView({ weather: b.dataset.weather }));
+    $('snd-on').addEventListener('change', () => sendView({ sound: { enabled: $('snd-on').checked } }, 'snd-on'));
+    $('snd-music').addEventListener('change', () => sendView({ sound: { music: $('snd-music').checked } }, 'snd-music'));
+    $('r-vol').addEventListener('input', () => {
+      sendView({ sound: { volume: Number($('r-vol').value) / 100 } }, 'vol', 150);
+      renderView(snap && snap.view);
+    });
     setInterval(renderViewClock, 1000);
+
+    // Yayın oturumu
+    $('btn-session-start').addEventListener('click', () => {
+      if (confirm('Bu yayının sayaçları (yorum, beğeni, hediye) sıfırlansın mı? Köy etkilenmez.')) post('/api/session/start').then(refreshSession);
+    });
+    $('btn-summary').addEventListener('click', () => post('/api/session/summary'));
+    $('btn-summary-hide').addEventListener('click', () => post('/api/session/hide'));
+    refreshSession();
+    setInterval(refreshSession, 5000);
+  }
+
+  async function refreshSession() {
+    try {
+      const s = await (await fetch('/api/session')).json();
+      const n = (x) => Number(x || 0).toLocaleString('tr-TR');
+      $('session-stats').innerHTML = '';
+      $('session-stats').append(
+        'Bu yayın (', String(s.minutes), ' dk): ',
+        Object.assign(document.createElement('b'), { textContent: n(s.comments) }), ' yorum · ',
+        Object.assign(document.createElement('b'), { textContent: n(s.likes) }), ' beğeni · ',
+        Object.assign(document.createElement('b'), { textContent: n(s.gifts) }), ' hediye · ',
+        Object.assign(document.createElement('b'), { textContent: n(s.buildings) }), ' bina',
+      );
+    } catch {
+      /* sunucu kapalı olabilir */
+    }
   }
 
   function connect() {

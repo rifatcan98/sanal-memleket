@@ -45,7 +45,14 @@ flowchart LR
     (`grow` olayı). `maxGridWidth`/`maxGridHeight`'e ulaşılınca `grid_full`.
 - **Hafta** → haftalık destekçi toplamları tutulur. `closeWeek` en çok elmas göndereni muhtar yapar
   ve tabloyu sıfırlar. Muhtar `!isim Yeni Ad` yazarak köyün adını değiştirebilir.
-- **Kilometre taşları** (`milestones`) → `houses` (ev sayısı), `buildings` veya `harvests` türünde.
+- **Ev seviyeleri** → evi olan izleyici orta hediye gönderirse en düşük seviyeli evi bir seviye
+  büyür (`upgrade`, en fazla `houses.maxLevel`). Her seviye bir hane sayılır.
+- **`!evim`** (`chat.homeCommand`) → kişinin evi varsa `home` (kamera o eve gider), yoksa `home_none`.
+- **Haftalık ortak görev** (`weeklyGoal.likes`) → tüm beğeniler birlikte sayılır; dolunca köye
+  sırayla yel değirmeni, okul, hamam yapılır (`goal_complete`, sahibi "Köy"). Hafta kapanınca sıfırlanır.
+- **Yayın oturumu** (`state.session`) → yorum, beğeni, hediye, bina ve destekçi sayaçları;
+  `startSession` sıfırlar, `sessionSummary` özet kartının verisini üretir.
+- **Kilometre taşları** (`milestones`) → `houses` (hane sayısı: ev seviyeleri toplamı), `buildings` veya `harvests` türünde.
   `"event": "dugun"` olan hedef düğünü başlatır (`dugun.durationSeconds` sürer).
 
 ## Olaylar
@@ -64,6 +71,11 @@ Sunucu her değişiklikte `/events` akışına `{ events: [...], snapshot: {...}
 | `dugun_start`, `dugun_end` | Düğün başladı / bitti |
 | `muhtar`, `week_closed_empty`, `rename` | Hafta kapanışı ve köy adı |
 | `villagers_left` | Uzun süre görünmeyen köylüler ekrandan çıktı |
+| `upgrade` | Bir ev büyüdü (`level`) |
+| `home`, `home_none` | `!evim` yazıldı (kamera eve gider / evi yok) |
+| `goal_complete` | Haftalık ortak görev tamamlandı |
+| `view` | Görünüm ayarları değişti |
+| `session_start`, `summary`, `summary_hide` | Yayın oturumu sıfırlandı / özet gösterildi / gizlendi |
 | `reset` | Köy sıfırlandı |
 
 ## API
@@ -83,7 +95,11 @@ göndermesini engeller.
 | `POST /api/sim/gift` | `{ uid, nick, diamonds, giftName }` (diamonds = toplam elmas) |
 | `POST /api/week/close` | Haftayı kapatır, muhtarı seçer |
 | `POST /api/muhtar/set` | `{ uid, nick }` test için muhtar atar |
-| `POST /api/view/set` | `{ timeMode: "auto" \| "fixed" \| "cycle", hour, cycleMinutes, nightDarkness (0–1), effects: { clouds, smoke, fireflies, sway } }` görünüm ayarları; verilmeyen alanlar değişmez |
+| `POST /api/view/set` | `{ timeMode: "auto" \| "fixed" \| "cycle", hour, cycleMinutes, nightDarkness (0–1), effects: { clouds, smoke, fireflies, sway }, season: "auto" \| "ilkbahar" \| "yaz" \| "sonbahar" \| "kis", weather: "acik" \| "yagmur" \| "kar", sound: { enabled, music, volume (0–1) } }` görünüm ayarları; verilmeyen alanlar değişmez |
+| `GET /api/session` | Bu yayının özet verisi |
+| `POST /api/session/start` | Yayın sayaçlarını sıfırlar |
+| `POST /api/session/summary` | Overlay'de yayın sonu özetini gösterir |
+| `POST /api/session/hide` | Özeti gizler |
 | `POST /api/dugun/start` | Düğünü başlatır |
 | `POST /api/reset` | `{ "confirm": "SIFIRLA" }` köyü sıfırlar |
 

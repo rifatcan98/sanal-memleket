@@ -21,7 +21,13 @@ const BUILDING_INFO = {
   meydan:       { label: 'köy meydanı',  emoji: '🏛️' },
   kopru:        { label: 'köprü',        emoji: '🌉' },
   dugun_salonu: { label: 'düğün salonu', emoji: '💒' },
+  degirmen:     { label: 'yel değirmeni', emoji: '🌬️' },
+  okul:         { label: 'köy okulu',    emoji: '🏫' },
+  hamam:        { label: 'hamam',        emoji: '♨️' },
 };
+
+/** Haftalık ortak görevin ödülü olan binalar (sırayla verilir). */
+const GOAL_REWARDS = ['degirmen', 'okul', 'hamam'];
 
 /** Overlay'in görünüm ayarları (yönetim panelinden değişir, kayıtta saklanır). */
 function defaultView() {
@@ -33,8 +39,14 @@ function defaultView() {
     cycleStartHour: 6,
     nightDarkness: 1, // 0: gece de aydınlık, 1: tam karanlık
     effects: { clouds: true, smoke: true, fireflies: true, sway: true },
+    season: 'auto', // auto (takvime göre), ilkbahar, yaz, sonbahar, kis
+    weather: 'acik', // acik, yagmur, kar
+    sound: { enabled: true, volume: 0.6, music: true },
   };
 }
+
+const SEASONS = ['auto', 'ilkbahar', 'yaz', 'sonbahar', 'kis'];
+const WEATHERS = ['acik', 'yagmur', 'kar'];
 
 const TIME_MODES = ['auto', 'fixed', 'cycle'];
 const num = (v, min, max, fallback) => {
@@ -53,6 +65,20 @@ function setView(state, patch = {}, now = Date.now()) {
   if (patch.hour !== undefined) next.hour = num(patch.hour, 0, 24, cur.hour) % 24;
   if (patch.cycleMinutes !== undefined) next.cycleMinutes = num(patch.cycleMinutes, 1, 240, cur.cycleMinutes);
   if (patch.nightDarkness !== undefined) next.nightDarkness = num(patch.nightDarkness, 0, 1, cur.nightDarkness);
+  if (patch.season !== undefined) {
+    if (!SEASONS.includes(patch.season)) throw new Error(`season şunlardan biri olmalı: ${SEASONS.join(', ')}`);
+    next.season = patch.season;
+  }
+  if (patch.weather !== undefined) {
+    if (!WEATHERS.includes(patch.weather)) throw new Error(`weather şunlardan biri olmalı: ${WEATHERS.join(', ')}`);
+    next.weather = patch.weather;
+  }
+  next.sound = { ...defaultView().sound, ...(cur.sound || {}) };
+  if (patch.sound && typeof patch.sound === 'object') {
+    if (patch.sound.enabled !== undefined) next.sound.enabled = Boolean(patch.sound.enabled);
+    if (patch.sound.music !== undefined) next.sound.music = Boolean(patch.sound.music);
+    if (patch.sound.volume !== undefined) next.sound.volume = num(patch.sound.volume, 0, 1, next.sound.volume);
+  }
   if (patch.effects && typeof patch.effects === 'object') {
     for (const key of Object.keys(next.effects)) {
       if (patch.effects[key] !== undefined) next.effects[key] = Boolean(patch.effects[key]);
@@ -98,7 +124,43 @@ function createState(config, now = Date.now()) {
     dugun: { active: false, endsAt: 0, count: 0 },
     totals: { gifts: 0, diamonds: 0, comments: 0 },
     view: defaultView(),
+    goal: { likes: 0, completed: 0, doneWeek: 0 },
+    session: newSession(now),
   };
+}
+
+/** Yayın istatistikleri: yayın başlayınca sıfırlanır, bitince özet olarak gösterilir. */
+function newSession(now = Date.now()) {
+  return {
+    startedAt: now, comments: 0, likes: 0, gifts: 0, diamonds: 0,
+    buildings: 0, upgrades: 0, decor: 0, joined: 0, supporters: {},
+  };
+}
+
+function startSession(state, now = Date.now()) {
+  state.session = newSession(now);
+  return [{ type: 'session_start', startedAt: now }];
+}
+
+/** Yayın sonu özeti (overlay'de kart olarak gösterilir). */
+function sessionSummary(state, now = Date.now()) {
+  const s = state.session || newSession(now);
+  const top = Object.entries(s.supporters)
+    .map(([uid, x]) => ({ uid, nick: x.nick, diamonds: x.diamonds }))
+    .sort((a, b) => b.diamonds - a.diamonds)
+    .slice(0, 3);
+  return {
+    villageName: state.name,
+    minutes: Math.max(0, Math.round((now - s.startedAt) / 60000)),
+    comments: s.comments, likes: s.likes, gifts: s.gifts, diamonds: s.diamonds,
+    buildings: s.buildings, upgrades: s.upgrades, decor: s.decor, joined: s.joined,
+    houses: houseCount(state), top,
+  };
+}
+
+/** Bir evin kaç hane olduğu: her kat (seviye) bir hane sayılır. */
+function houseCount(state) {
+  return state.buildings.filter((b) => b.type === 'ev').reduce((n, b) => n + (b.level || 1), 0);
 }
 
 /** Kullanıcı adlarını ekranda güvenli ve kısa tutar. */
@@ -240,7 +302,7 @@ function addDecor(state, config, villager, tier, giftName, now) {
 }
 
 function countForMilestone(state, milestone) {
-  if (milestone.type === 'houses') return state.buildings.filter((b) => b.type === 'ev').length;
+  if (milestone.type === 'houses') return houseCount(state);
   if (milestone.type === 'buildings') return state.buildings.length;
   if (milestone.type === 'harvests') return state.likes.harvests;
   return 0;
@@ -284,16 +346,32 @@ function handleChat(state, config, { uid, nick, text }, now = Date.now()) {
   const wantsJoin = keywords.length === 0 || keywords.some((k) => lower.includes(k));
 
   state.totals.comments += 1;
+  if (state.session) state.session.comments += 1;
 
   if (alreadyIn || wantsJoin) {
     const touched = touchVillager(state, uid, nick, now);
     if (touched && touched.isNew) {
       events.push({ type: 'villager_join', uid: touched.villager.uid, nick: touched.villager.nick });
+      if (state.session) state.session.joined += 1;
     }
     // Köylünün başında konuşma balonu olarak gösterilir.
     const said = cleanName(comment, config.chat.bubbleMaxLength || 40);
     if (touched && said) {
       events.push({ type: 'say', uid: touched.villager.uid, nick: touched.villager.nick, text: said });
+    }
+  }
+
+  const home = (config.chat.homeCommand || '!evim').toLocaleLowerCase('tr');
+  if (lower === home || lower.startsWith(home + ' ')) {
+    const id = String(uid || '').trim();
+    const nickName = cleanName(nick || id) || 'Köylü';
+    const own = state.buildings
+      .filter((b) => b.owner === id)
+      .sort((a, b) => (b.type === 'ev') - (a.type === 'ev') || (b.level || 1) - (a.level || 1) || b.id - a.id);
+    if (own.length) {
+      events.push({ type: 'home', uid: id, nick: nickName, buildingId: own[0].id, count: own.length });
+    } else {
+      events.push({ type: 'home_none', uid: id, nick: nickName });
     }
   }
 
@@ -318,6 +396,8 @@ function handleLike(state, config, { uid, nick, count }, now = Date.now()) {
 
   state.likes.total += n;
   state.likes.carry += n;
+  if (state.session) state.session.likes += n;
+  events.push(...advanceGoal(state, config, n, now));
   const per = config.likes.likesPerCropStep;
   while (state.likes.carry >= per) {
     state.likes.carry -= per;
@@ -331,6 +411,64 @@ function handleLike(state, config, { uid, nick, count }, now = Date.now()) {
   events.push({ type: 'crop', progress: cropProgress(state, config) });
   events.push(...checkMilestones(state, config, now));
   return events;
+}
+
+/** Haftalık ortak görev: tüm izleyicilerin beğenileri birlikte bir ödül binasını kazandırır. */
+function goalTarget(config) {
+  return (config.weeklyGoal && config.weeklyGoal.likes) || 20000;
+}
+
+function goalReward(state) {
+  return GOAL_REWARDS[state.goal.completed % GOAL_REWARDS.length];
+}
+
+function advanceGoal(state, config, n, now) {
+  const events = [];
+  if (config.weeklyGoal && config.weeklyGoal.enabled === false) return events;
+  if (state.goal.doneWeek === state.week.number) return events;
+  state.goal.likes += n;
+  if (state.goal.likes < goalTarget(config)) return events;
+  const type = goalReward(state);
+  state.goal.likes = goalTarget(config);
+  state.goal.doneWeek = state.week.number;
+  state.goal.completed += 1;
+  const tile = placeTile(state, config, type, events);
+  if (!tile) return events;
+  const building = {
+    id: nextBuildingId(state), type, x: tile.x, y: tile.y, level: 1,
+    owner: '__koy', ownerNick: 'Köy', giftName: null, createdAt: now, reward: true,
+  };
+  state.buildings.push(building);
+  if (state.session) state.session.buildings += 1;
+  events.push({ type: 'goal_complete', building, label: BUILDING_INFO[type].label });
+  events.push({ type: 'building', building, label: BUILDING_INFO[type].label, tier: 'gorev' });
+  return events;
+}
+
+function goalStatus(state, config) {
+  const target = goalTarget(config);
+  const done = state.goal.doneWeek === state.week.number;
+  const type = done ? GOAL_REWARDS[(state.goal.completed - 1 + GOAL_REWARDS.length) % GOAL_REWARDS.length] : goalReward(state);
+  return {
+    enabled: !(config.weeklyGoal && config.weeklyGoal.enabled === false),
+    current: Math.min(target, state.goal.likes), target, done, reward: type,
+    rewardLabel: BUILDING_INFO[type].label,
+  };
+}
+
+function nextBuildingId(state) {
+  return state.buildings.reduce((m, b) => Math.max(m, b.id), 0) + 1;
+}
+
+/** Boş kare bulur; yoksa köyü büyütür. Bulamazsa grid_full olayı ekler. */
+function placeTile(state, config, type, events, villager) {
+  let tile = findFreeTile(state, config, type);
+  if (!tile && growGrid(state, config)) {
+    events.push({ type: 'grow', grid: { ...state.grid } });
+    tile = findFreeTile(state, config, type);
+  }
+  if (!tile) events.push({ type: 'grid_full', uid: villager && villager.uid, nick: villager && villager.nick });
+  return tile;
 }
 
 function cropProgress(state, config) {
@@ -354,6 +492,16 @@ function handleGift(state, config, { uid, nick, diamonds, giftName }, now = Date
 
   state.totals.gifts += 1;
   state.totals.diamonds += value;
+  if (state.session) {
+    const ss = state.session;
+    ss.gifts += 1;
+    ss.diamonds += value;
+    if (isNew) ss.joined += 1;
+    const sup = ss.supporters[villager.uid] || { nick: villager.nick, diamonds: 0 };
+    sup.nick = villager.nick;
+    sup.diamonds += value;
+    ss.supporters[villager.uid] = sup;
+  }
 
   const supporters = state.week.supporters;
   const entry = supporters[villager.uid] || { nick: villager.nick, diamonds: 0 };
@@ -367,23 +515,38 @@ function handleGift(state, config, { uid, nick, diamonds, giftName }, now = Date
   if (tier.decor) {
     const item = addDecor(state, config, villager, tier, giftName, now);
     events.push({ type: 'decor', decor: item, label: BUILDING_INFO[item.type]?.label || item.type });
+    if (state.session) state.session.decor += 1;
     return events;
+  }
+
+  // Evi olan biri orta hediye gönderirse yeni ev yerine kendi evi büyür (kat, bahçe).
+  const maxLevel = (config.houses && config.houses.maxLevel) || 3;
+  if (tier.id === 'orta' && !(config.houses && config.houses.upgrade === false)) {
+    const mine = state.buildings
+      .filter((b) => b.owner === villager.uid && b.type === 'ev' && (b.level || 1) < maxLevel)
+      .sort((a, b) => (a.level || 1) - (b.level || 1) || a.id - b.id)[0];
+    if (mine) {
+      mine.level = (mine.level || 1) + 1;
+      mine.ownerNick = villager.nick;
+      if (state.session) state.session.upgrades += 1;
+      events.push({ type: 'upgrade', building: mine, level: mine.level, maxLevel });
+      events.push(...checkMilestones(state, config, now));
+      return events;
+    }
   }
 
   const type = pickBuilding(state, config, tier);
-  let tile = type ? findFreeTile(state, config, type) : null;
-  if (type && !tile && growGrid(state, config)) {
-    events.push({ type: 'grow', grid: { ...state.grid } });
-    tile = findFreeTile(state, config, type);
-  }
-  if (!type || !tile) {
+  if (!type) {
     events.push({ type: 'grid_full', uid: villager.uid, nick: villager.nick });
     return events;
   }
+  const tile = placeTile(state, config, type, events, villager);
+  if (!tile) return events;
 
   const building = {
-    id: state.buildings.length + 1,
+    id: nextBuildingId(state),
     type,
+    level: 1,
     x: tile.x,
     y: tile.y,
     owner: villager.uid,
@@ -392,6 +555,7 @@ function handleGift(state, config, { uid, nick, diamonds, giftName }, now = Date
     createdAt: now,
   };
   state.buildings.push(building);
+  if (state.session) state.session.buildings += 1;
   events.push({
     type: 'building',
     building,
@@ -421,6 +585,7 @@ function closeWeek(state, now = Date.now()) {
     events.push({ type: 'week_closed_empty', week: state.week.number });
   }
   state.week = { number: state.week.number + 1, startedAt: now, supporters: {} };
+  state.goal.likes = 0;
   return events;
 }
 
@@ -443,7 +608,8 @@ function snapshot(state, config) {
       : null,
     dugun: state.dugun,
     view: state.view,
-    houses: state.buildings.filter((b) => b.type === 'ev').length,
+    goal: goalStatus(state, config),
+    houses: houseCount(state),
   };
 }
 
@@ -463,7 +629,10 @@ function migrate(saved, config, now = Date.now()) {
       ...fresh.view,
       ...(saved.view || {}),
       effects: { ...fresh.view.effects, ...((saved.view && saved.view.effects) || {}) },
+      sound: { ...fresh.view.sound, ...((saved.view && saved.view.sound) || {}) },
     },
+    goal: { ...fresh.goal, ...(saved.goal || {}) },
+    session: { ...fresh.session, ...(saved.session || {}) },
     version: STATE_VERSION,
   };
 }
@@ -487,5 +656,9 @@ module.exports = {
   growGrid,
   defaultView,
   setView,
+  startSession,
+  sessionSummary,
+  houseCount,
+  goalStatus,
   viewHours,
 };

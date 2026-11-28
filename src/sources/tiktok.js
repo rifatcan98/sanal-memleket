@@ -110,7 +110,10 @@ async function connectTikTok({ username, game, logger = console, sessionId }) {
       if (g) game.gift(g);
     });
     c.on('disconnected', () => scheduleRetry('Bağlantı koptu'));
-    c.on(names.end, () => logger.log('[tiktok] Yayın sona erdi.'));
+    c.on(names.end, () => {
+      logger.log('[tiktok] Yayın sona erdi; özet gösteriliyor.');
+      if (game.showSummary) game.showSummary();
+    });
     c.on('error', (err) => logger.error('[tiktok] Hata:', err && err.message ? err.message : err));
   };
 

@@ -18,9 +18,15 @@ izleyicinin evi ertesi gün de yerinde durur.
 | Beğeni gönderir | Ekin büyür; dolunca hasat kutlaması yapılır |
 | Küçük hediye (1–9 elmas, örn. gül) | Köye ağaç, çit ya da tavuk eklenir |
 | Orta hediye (10–99 elmas) | Adına ev, çeşme, fırın veya kahvehane yapılır |
+| Evi olan tekrar orta hediye gönderir | Yeni ev yerine **evi büyür**: 2 katlı ev, sonra balkonlu ve bahçeli konak |
+| `!evim` yazar | Kamera o kişinin evine yaklaşır, ev parlar ve adı görünür |
 | Büyük hediye (100+ elmas) | Köy meydanı, köprü veya düğün salonu yapılır |
 | Haftanın en çok destek vereni olur | **Muhtar** seçilir, `!isim Yeni Ad` yazarak köyün adını değiştirebilir |
-| Köy 25 / 50 / 100 eve ulaşır | Kutlama; 100 evde **köy düğünü** başlar, muhtar halay başı olur |
+| Herkes birlikte beğeni gönderir | **Haftalık ortak görev** dolar; köye yel değirmeni, okul ya da hamam yapılır |
+| Köy 25 / 50 / 100 haneye ulaşır | Kutlama; 100 hanede **köy düğünü** başlar, muhtar halay başı olur |
+
+Her ev katı bir hane sayılır: 2 katlı ev 2, konak 3 hane. Köylüler saate göre iş yapar:
+sabah tarla ve çeşme, gündüz tarla ve meydan, akşam kahvehane, gece evinin önü.
 
 Köyde yer kalmayınca köy kendiliğinden büyür, yeni arsalar açılır. Küçük hediyeler
 arsa kaplamaz; bu sayede en sık gönderilen gül, köyü tek yayında doldurmaz.
@@ -108,6 +114,9 @@ Işık bilgisayarın saatine göre değişir: sabah ve akşamüstü sıcak tonla
 yanan pencereler, fenerler ve ateş böcekleri. Bacalardan duman çıkar, ağaçlar ve başaklar
 rüzgârda sallanır, çeşme akar, bayrak dalgalanır, köyün üstünden bulut gölgeleri geçer.
 
+Mevsim (takvime göre ya da elle: ilkbahar çiçekleri, sonbahar yaprakları, kışın karlı çatılar)
+ve hava (açık, yağmur, kar) da panelden seçilir.
+
 Saat, gece karanlığı ve hareketli ayrıntılar yönetim panelindeki **Görünüm: gece-gündüz**
 bölümünden ayarlanır ve OBS / LIVE Studio'daki overlay dahil tüm açık overlay'lere hemen uygulanır.
 Ayar köy kaydında saklanır; sunucu yeniden başlasa da korunur.
@@ -151,6 +160,12 @@ ilan etmek ve düğünü elle başlatmak buradan yapılır.
 - **Görünüm: gece-gündüz:** Gerçek saat, sabit saat (sabah / öğle / akşamüstü / gece hazır
   ayarları ya da kaydırıcı) veya hızlı döngü (bir gün 1–60 dakikada geçer). Gece karanlığının
   oranı ve bulut gölgesi, baca dumanı, ateş böcekleri, rüzgâr efektleri buradan açılıp kapanır.
+- **Mevsim, hava ve ses:** Mevsim, yağmur / kar, ses efektleri, düğünde davul-zurna ve ses seviyesi.
+  Sesler tarayıcıda üretilir (ses dosyası yok); OBS / LIVE Studio'daki overlay'den çıkar,
+  paneldeki önizleme sessizdir.
+- **Yayın oturumu:** "Yayına başla" bu yayının sayaçlarını sıfırlar; "Yayın sonu özetini göster"
+  overlay'de süre, yorum, beğeni, hediye, yeni bina ve en büyük destekçileri gösteren bir kart açar.
+  TikTok yayını bitince özet kendiliğinden gösterilir.
 - **Kaydı indir:** Köyün o anki kaydını JSON olarak indirir.
 
 Panelin hediye listesindeki elmas değerleri yaklaşıktır; TikTok zaman zaman değiştirir.
@@ -198,6 +213,9 @@ Varsayılanlar `config/default.json` içindedir. Değiştirmek istediğiniz alan
 | `milestones` | Kutlama hedefleri; `"event": "dugun"` olan hedef düğünü başlatır |
 | `chat.joinKeywords` | Boşsa her yorum köye katılır; `["KÖY"]` yazılırsa sadece bu kelimeyle |
 | `weeklyClose` | Haftayı otomatik kapatma (0 = pazar, saat 21'den sonra) |
+| `weeklyGoal` | Haftalık ortak görev: `likes` hedef beğeni sayısı, `enabled: false` kapatır |
+| `houses` | `upgrade: false` ev büyütmeyi kapatır, `maxLevel` en yüksek ev seviyesi |
+| `chat.homeCommand` | Evini gösterme komutu (varsayılan `!evim`) |
 | `village.villagerTimeoutMinutes` | Bu kadar dakika görünmeyen köylü ekrandan çıkar (binası kalır) |
 
 Köy `data/koy.json` dosyasında saklanır, her gün `data/yedekler/` klasörüne bir yedek alınır.
@@ -237,11 +255,9 @@ Ayrıntılı açıklama: [Nasıl çalışır?](docs/MIMARI.md)
 ## Yol haritası
 
 - [ ] Gerçek canlı yayında TikTok bağlantısının denenmesi
-- [ ] Emoji yerine özgün çizim seti (binalar, köylüler, mevsimler)
-- [ ] Davul-zurna ve köy sesleri (telifsiz veya kendi kaydınız)
+- [ ] Gerçek kayıt davul-zurna ve köy sesleri (şu an tarayıcıda üretilen sesler var)
 - [ ] Haftalık timelapse kaydı (kısa video için)
 - [ ] "Komşu köy kapışması": iki yayıncının köyleri arasında rekabet
-- [ ] Mevsimler ve gece-gündüz döngüsü
 
 ## Lisans
 

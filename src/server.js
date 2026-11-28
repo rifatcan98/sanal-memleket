@@ -80,6 +80,25 @@ function serveStatic(req, res, urlPath) {
   return false;
 }
 
+const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
+
+/**
+ * İstek internetten mi geliyor? (Cloudflare Tunnel gibi bir tünel ya da ters vekil üzerinden.)
+ * Tüneller kendi başlıklarını ekler ve Host olarak dış alan adını iletir.
+ */
+function isRemote(req) {
+  const h = req.headers;
+  if (h['cf-connecting-ip'] || h['cf-ray'] || h['x-forwarded-for'] || h['x-forwarded-host'] || h.forwarded) return true;
+  const host = String(h.host || '').toLowerCase().replace(/:\d+$/, '');
+  return host !== '' && !LOCAL_HOSTS.has(host);
+}
+
+/** İnternetten yalnızca overlay ve canlı olay akışı açılabilir; panel ve API kapalıdır. */
+function isPublicPath(method, pathname) {
+  if (method !== 'GET' && method !== 'HEAD') return false;
+  return pathname === '/' || pathname === '/events' || pathname.startsWith('/overlay/');
+}
+
 function createServer({ config, dataFile, logger = console }) {
   const clients = new Set();
   const broadcast = (message) => {
@@ -114,6 +133,10 @@ function createServer({ config, dataFile, logger = console }) {
     const key = `${req.method} ${url.pathname}`;
 
     try {
+      if (isRemote(req) && !isPublicPath(req.method, url.pathname)) {
+        // Yönetim paneli ve API yalnızca yayıncının bilgisayarından kullanılabilir.
+        return sendJson(res, 403, { ok: false, error: 'Bu sayfa yalnızca yayıncının bilgisayarından açılabilir.' });
+      }
       if (key === 'GET /') {
         res.writeHead(302, { Location: '/overlay/' });
         return res.end();
@@ -223,4 +246,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createServer, loadConfig };
+module.exports = { createServer, loadConfig, isRemote, isPublicPath };

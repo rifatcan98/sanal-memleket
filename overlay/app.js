@@ -41,6 +41,8 @@
   const SKINS = ['#f3cfa8', '#e5b388', '#c99067', '#f6dcc2'];
   const HAIR = ['#3a2a1f', '#6b4a2f', '#1f1a17', '#a5652e', '#d9b36a'];
   const SCARVES = ['#d94b5b', '#f0a63a', '#5a9bd6', '#7cc46a', '#b35fc4'];
+  const PANTS = ['#3b3f4f', '#4a5a7a', '#5b4636', '#2f3a33'];
+  const HATS = ['#5d5f66', '#6b4a35', '#3c4a63', '#7a6a55'];
   const WALLS = ['#f6f1e7', '#f4e3c6', '#e8eef3', '#f7e1d6', '#eaf0df'];
   const ROOFS = ['#c75b3b', '#b84a3c', '#5b7393', '#d27b3a', '#4f8a6b'];
   const CONFETTI = ['#ff5d73', '#ffd166', '#06d6a0', '#4cc9f0', '#b388eb', '#ff9f1c'];
@@ -1373,6 +1375,7 @@
       const w = walkers.get(v.uid);
       if (w) {
         w.nick = v.nick;
+        applyLook(w, v);
         continue;
       }
       const p = randomPoint();
@@ -1382,9 +1385,18 @@
         uid: v.uid, nick: v.nick, gx: p.gx, gy: p.gy, tgx: t.gx, tgy: t.gy, pause: 0,
         phase: Math.random() * 6, moving: false,
         shirt: hashColor(v.uid, SHIRTS), skin: SKINS[(hv >>> 3) % SKINS.length],
-        hair: HAIR[(hv >>> 6) % HAIR.length], scarf: (hv >>> 9) % 10 < 3 ? SCARVES[(hv >>> 12) % SCARVES.length] : null,
+        hair: HAIR[(hv >>> 6) % HAIR.length], scarf: SCARVES[(hv >>> 12) % SCARVES.length],
+        pants: PANTS[(hv >>> 20) % PANTS.length], hat: HATS[(hv >>> 23) % HATS.length],
       });
+      applyLook(walkers.get(v.uid), v);
     }
+  }
+
+  /** Kadın/erkek ve model: izleyici seçtiyse o, yoksa kullanıcı adından sabit bir seçim. */
+  function applyLook(w, v) {
+    const hv = hash(v.uid);
+    w.gender = v.gender === 'k' || v.gender === 'e' ? v.gender : (hv >>> 15) % 2 ? 'k' : 'e';
+    w.model = v.model >= 1 && v.model <= 6 ? v.model : ((hv >>> 17) % 6) + 1;
   }
 
   /**
@@ -1508,7 +1520,7 @@
   }
 
   function villagerScale() {
-    return Math.max(6, L.tw * 0.13);
+    return Math.max(7, L.tw * 0.145);
   }
 
   function drawVillager(w, now, lead) {
@@ -1520,46 +1532,183 @@
     const swing = w.moving ? Math.sin(t) * r * 0.35 : 0;
     const x = p.x;
     const y = p.y - bob;
+    const female = w.gender === 'k';
+    const m = w.model;
+    const elder = (female && m === 6) || (!female && m === 3);
     ctx.globalAlpha = 0.22;
     ellipse(p.x, p.y, r * 0.75, r * 0.3, '#1d3312');
     ctx.globalAlpha = 1;
-    // Bacaklar
-    ctx.strokeStyle = tint('#3b3f4f');
-    ctx.lineWidth = r * 0.32;
     ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(x - r * 0.22, y - r * 0.95);
-    ctx.lineTo(x - r * 0.22 + swing, y - r * 0.1);
-    ctx.moveTo(x + r * 0.22, y - r * 0.95);
-    ctx.lineTo(x + r * 0.22 - swing, y - r * 0.1);
-    ctx.stroke();
-    // Gövde
-    ctx.fillStyle = tint(w.shirt);
-    roundRect(x - r * 0.6, y - r * 2.15, r * 1.2, r * 1.35, r * 0.5);
-    ctx.fill();
-    ctx.fillStyle = tint(shade(w.shirt, 0.18));
-    roundRect(x - r * 0.45, y - r * 2.05, r * 0.4, r * 0.9, r * 0.2);
-    ctx.fill();
-    // Baş
-    const hy = y - r * 2.62;
-    ellipse(x, hy, r * 0.55, r * 0.55, w.skin);
-    if (w.scarf) {
+
+    if (female) {
+      // Kısa görünen bacaklar ve etek / elbise
+      ctx.strokeStyle = tint(elder ? '#4a4038' : '#7a5a4a');
+      ctx.lineWidth = r * 0.26;
       ctx.beginPath();
-      ctx.arc(x, hy, r * 0.62, Math.PI * 1.02, Math.PI * 1.98);
-      ctx.lineTo(x + r * 0.62, hy + r * 0.25);
-      ctx.lineTo(x - r * 0.62, hy + r * 0.25);
-      ctx.closePath();
-      ctx.fillStyle = tint(w.scarf);
+      ctx.moveTo(x - r * 0.18, y - r * 0.6);
+      ctx.lineTo(x - r * 0.18 + swing * 0.6, y - r * 0.08);
+      ctx.moveTo(x + r * 0.18, y - r * 0.6);
+      ctx.lineTo(x + r * 0.18 - swing * 0.6, y - r * 0.08);
+      ctx.stroke();
+      const skirt = elder ? '#5a4a6a' : shade(w.shirt, -0.12);
+      const hem = elder ? r * 0.25 : r * 0.5;
+      poly([[x - r * 0.45, y - r * 1.5], [x + r * 0.45, y - r * 1.5], [x + r * 0.78, y - hem], [x - r * 0.78, y - hem]], skirt);
+      if ((m === 6 || m === 1) && !dancing) {
+        // Önlük
+        poly([[x - r * 0.25, y - r * 1.45], [x + r * 0.25, y - r * 1.45], [x + r * 0.35, y - hem - r * 0.05], [x - r * 0.35, y - hem - r * 0.05]], '#f4efe4');
+      }
+      ctx.fillStyle = tint(elder ? '#6d5a7a' : w.shirt);
+      roundRect(x - r * 0.5, y - r * 2.15, r * 1.0, r * 0.75, r * 0.4);
       ctx.fill();
-      ellipse(x - r * 0.2, hy - r * 0.35, r * 0.07, r * 0.07, '#ffffff');
-      ellipse(x + r * 0.2, hy - r * 0.3, r * 0.07, r * 0.07, '#ffffff');
     } else {
+      ctx.strokeStyle = tint(w.pants);
+      ctx.lineWidth = r * 0.32;
       ctx.beginPath();
-      ctx.arc(x, hy - r * 0.05, r * 0.58, Math.PI * 1.05, Math.PI * 1.95);
-      ctx.closePath();
-      ctx.fillStyle = tint(w.hair);
+      ctx.moveTo(x - r * 0.22, y - r * 0.95);
+      ctx.lineTo(x - r * 0.22 + swing, y - r * 0.1);
+      ctx.moveTo(x + r * 0.22, y - r * 0.95);
+      ctx.lineTo(x + r * 0.22 - swing, y - r * 0.1);
+      ctx.stroke();
+      ctx.fillStyle = tint(w.shirt);
+      roundRect(x - r * 0.6, y - r * 2.15, r * 1.2, r * 1.35, r * 0.5);
+      ctx.fill();
+      if (m === 1 || m === 3) {
+        // Yelek
+        ctx.fillStyle = tint(m === 3 ? '#4b3a2e' : '#2f3540');
+        roundRect(x - r * 0.6, y - r * 2.1, r * 0.42, r * 1.25, r * 0.3);
+        ctx.fill();
+        roundRect(x + r * 0.18, y - r * 2.1, r * 0.42, r * 1.25, r * 0.3);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = tint(shade(w.shirt, 0.18));
+        roundRect(x - r * 0.45, y - r * 2.05, r * 0.4, r * 0.9, r * 0.2);
+        ctx.fill();
+      }
+    }
+
+    const hy = y - r * 2.62;
+    const hair = elder ? '#e6e3de' : w.hair;
+    // Başın arkasında kalan saç (uzun saç, örgüler)
+    if (female && m === 2) {
+      ctx.fillStyle = tint(hair);
+      roundRect(x - r * 0.66, hy - r * 0.45, r * 1.32, r * 1.35, r * 0.5);
       ctx.fill();
     }
+    ellipse(x, hy, r * 0.55, r * 0.55, w.skin);
+    // Yüz: iki göz ve yanaklar (kalabalıkta da sevimli görünsün)
+    ellipse(x - r * 0.18, hy + r * 0.02, r * 0.06, r * 0.07, '#2a2330');
+    ellipse(x + r * 0.18, hy + r * 0.02, r * 0.06, r * 0.07, '#2a2330');
+    if (female) {
+      ctx.globalAlpha = 0.45;
+      ellipse(x - r * 0.3, hy + r * 0.2, r * 0.09, r * 0.06, '#f07a7a');
+      ellipse(x + r * 0.3, hy + r * 0.2, r * 0.09, r * 0.06, '#f07a7a');
+      ctx.globalAlpha = 1;
+    }
+    const cap = (color) => {
+      ctx.beginPath();
+      ctx.arc(x, hy - r * 0.05, r * 0.6, Math.PI * 1.02, Math.PI * 1.98);
+      ctx.closePath();
+      ctx.fillStyle = tint(color);
+      ctx.fill();
+    };
+    const scarf = (color, dots) => {
+      ctx.beginPath();
+      ctx.arc(x, hy, r * 0.64, Math.PI * 0.98, Math.PI * 2.02);
+      ctx.lineTo(x + r * 0.66, hy + r * 0.32);
+      ctx.quadraticCurveTo(x, hy + r * 0.7, x - r * 0.66, hy + r * 0.32);
+      ctx.closePath();
+      ctx.fillStyle = tint(color);
+      ctx.fill();
+      // Yüz açıklığı
+      ellipse(x, hy + r * 0.08, r * 0.4, r * 0.42, w.skin);
+      ellipse(x - r * 0.16, hy + r * 0.06, r * 0.055, r * 0.065, '#2a2330');
+      ellipse(x + r * 0.16, hy + r * 0.06, r * 0.055, r * 0.065, '#2a2330');
+      if (dots) {
+        for (const [dx, dy] of [[-0.35, -0.3], [0.05, -0.48], [0.38, -0.25], [-0.5, 0.15], [0.52, 0.12]]) {
+          ellipse(x + r * dx, hy + r * dy, r * 0.065, r * 0.065, '#ffffff');
+        }
+      }
+    };
+
+    if (female) {
+      if (m === 1) scarf(w.scarf, true);
+      else if (m === 6) scarf('#f4f1ea', false);
+      else if (m === 2) cap(hair);
+      else if (m === 3) {
+        cap(hair);
+        ellipse(x, hy - r * 0.62, r * 0.28, r * 0.24, hair);
+      } else if (m === 4) {
+        cap(hair);
+        for (const side of [-1, 1]) {
+          for (let k = 0; k < 3; k++) ellipse(x + side * r * 0.56, hy + r * (0.15 + k * 0.28), r * 0.13, r * 0.15, hair);
+          ellipse(x + side * r * 0.56, hy + r * 0.98, r * 0.09, r * 0.06, w.scarf);
+        }
+      } else {
+        // Kısa (küt) saç: yanlar çeneye kadar
+        cap(hair);
+        ctx.fillStyle = tint(hair);
+        roundRect(x - r * 0.66, hy - r * 0.2, r * 0.26, r * 0.62, r * 0.12);
+        ctx.fill();
+        roundRect(x + r * 0.4, hy - r * 0.2, r * 0.26, r * 0.62, r * 0.12);
+        ctx.fill();
+      }
+    } else {
+      const mustache = (color) => {
+        ctx.beginPath();
+        ctx.ellipse(x - r * 0.13, hy + r * 0.27, r * 0.16, r * 0.07, 0.25, 0, Math.PI * 2);
+        ctx.ellipse(x + r * 0.13, hy + r * 0.27, r * 0.16, r * 0.07, -0.25, 0, Math.PI * 2);
+        ctx.fillStyle = tint(color);
+        ctx.fill();
+      };
+      const beard = (color) => {
+        ctx.beginPath();
+        ctx.arc(x, hy + r * 0.1, r * 0.52, Math.PI * 0.05, Math.PI * 0.95);
+        ctx.quadraticCurveTo(x, hy + r * 0.95, x + r * 0.52, hy + r * 0.12);
+        ctx.fillStyle = tint(color);
+        ctx.fill();
+      };
+      if (m === 1) {
+        // Kasket ve bıyık
+        cap(hair);
+        ctx.beginPath();
+        ctx.ellipse(x, hy - r * 0.32, r * 0.66, r * 0.3, 0, Math.PI, Math.PI * 2);
+        ctx.fillStyle = tint(w.hat);
+        ctx.fill();
+        ellipse(x + r * 0.15, hy - r * 0.3, r * 0.55, r * 0.12, shade(w.hat, -0.2));
+        mustache('#3a2a1f');
+      } else if (m === 2) {
+        cap(hair);
+        ellipse(x + r * 0.25, hy - r * 0.42, r * 0.25, r * 0.14, hair);
+      } else if (m === 3) {
+        // Dede: kel, yanlarda ak saç, ak sakal
+        ellipse(x - r * 0.52, hy - r * 0.05, r * 0.14, r * 0.2, hair);
+        ellipse(x + r * 0.52, hy - r * 0.05, r * 0.14, r * 0.2, hair);
+        beard('#eeeae3');
+        mustache('#dedad2');
+      } else if (m === 4) {
+        // Bere ve ponpon
+        ctx.beginPath();
+        ctx.arc(x, hy - r * 0.08, r * 0.62, Math.PI, Math.PI * 2);
+        ctx.closePath();
+        ctx.fillStyle = tint(w.scarf);
+        ctx.fill();
+        ellipse(x, hy - r * 0.1, r * 0.64, r * 0.1, shade(w.scarf, -0.2));
+        ellipse(x, hy - r * 0.72, r * 0.17, r * 0.17, '#f4f1ea');
+      } else if (m === 5) {
+        cap(hair);
+        beard(hair);
+      } else {
+        // Fötr şapka
+        cap(hair);
+        ellipse(x, hy - r * 0.38, r * 0.85, r * 0.18, w.hat);
+        ctx.fillStyle = tint(w.hat);
+        roundRect(x - r * 0.45, hy - r * 0.92, r * 0.9, r * 0.56, r * 0.18);
+        ctx.fill();
+        ctx.fillStyle = tint('#c0453a');
+        ctx.fillRect(x - r * 0.45, hy - r * 0.5, r * 0.9, r * 0.1);
+      }
+    }
+
     if (w.uid === lead) {
       // Halay başı elindeki kırmızı mendili sallar.
       const hx = x + r * 0.9;
@@ -2017,6 +2166,21 @@
     drawOverlays(placeOverlays(labels));
   }
 
+  /** Görünüm değişince köylünün etrafında kısa bir parıltı. */
+  function sparkleAt(uid) {
+    const w = walkers.get(uid);
+    if (!w || !L) return;
+    const c = iso(w.gx, w.gy, villagerScale() * 2);
+    for (let i = 0; i < 14; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = L.tw * (0.8 + Math.random());
+      particles.push({
+        x: c.x, y: c.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - L.tw * 0.5, life: 0.8,
+        rot: Math.random() * 6, vr: (Math.random() - 0.5) * 10, color: i % 2 ? '#ffffff' : '#ffd36b',
+      });
+    }
+  }
+
   function sparkle(b) {
     if (!L) return;
     const c = iso(b.x + 0.5, b.y + 0.5, L.tw * 0.4);
@@ -2403,6 +2567,18 @@
         markActive(e.uid);
         requestHome(e);
         break;
+      case 'look': {
+        markActive(e.uid);
+        const w = walkers.get(e.uid);
+        if (w) applyLook(w, e);
+        sparkleAt(e.uid);
+        if (e.gender) toast([{ b: e.nick }, ` görünümünü değiştirdi: ${e.label}`], false, e.gender === 'k' ? '👩' : '👨');
+        Sound.play('soft');
+        break;
+      }
+      case 'house_max':
+        toast([{ b: e.nick }, ' en büyük eve zaten sahip! 🏡'], false, '⭐');
+        break;
       case 'home_none':
         markActive(e.uid);
         toast([{ b: e.nick }, ', henüz evin yok. Orta hediyeyle ev yaptırabilirsin!'], false, '🏠');
@@ -2414,7 +2590,8 @@
         born.set(b.id, performance.now());
         sparkle(b);
         const what = e.level >= 3 ? 'bahçeli konağa çevirdi' : `${e.level} katlı yaptı`;
-        toast([{ b: b.ownerNick }, ` evini ${what}`], e.level >= 3, e.level >= 3 ? '🏡' : '⬆️');
+        if (e.free) toast(['Yayıncıdan hediye: ', { b: b.ownerNick }, e.level >= 3 ? ' artık konakta!' : ` evi ${e.level} katlı oldu!`], true, '🎁');
+        else toast([{ b: b.ownerNick }, ` evini ${what}`], e.level >= 3, e.level >= 3 ? '🏡' : '⬆️');
         Sound.play('upgrade');
         break;
       }
@@ -2436,7 +2613,10 @@
         markActive(e.building.owner);
         born.set(e.building.id, performance.now());
         sparkle(e.building);
-        if (e.tier !== 'gorev') {
+        if (e.free) {
+          toast(['Yayıncıdan hediye: ', { b: e.building.ownerNick }, ' artık ev sahibi!'], true, '🎁');
+          Sound.play('building');
+        } else if (e.tier !== 'gorev') {
           toast([{ b: e.building.ownerNick }, ` ${LABEL[e.building.type] || e.label} yaptırdı`], BIG.has(e.building.type), EMOJI[e.building.type] || '🏠');
           Sound.play(BIG.has(e.building.type) ? 'fanfare' : 'building');
         }
@@ -2518,6 +2698,16 @@
     es.onerror = () => { $('offline').style.display = 'block'; };
     es.onmessage = (m) => apply(JSON.parse(m.data));
   }
+
+  // Son yardım baloncuğu sırayla komutları hatırlatır.
+  const TIPS = ['🏠 !evim', '👩 !kadın · 👨 !erkek'];
+  let tip = 0;
+  setInterval(() => {
+    const el = $('tip-chip');
+    if (!el) return;
+    tip = (tip + 1) % TIPS.length;
+    el.textContent = TIPS[tip];
+  }, 7000);
 
   window.addEventListener('resize', () => {
     fitStage();

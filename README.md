@@ -20,10 +20,15 @@ izleyicinin evi ertesi gün de yerinde durur.
 | Orta hediye (10–99 elmas) | Adına ev, çeşme, fırın veya kahvehane yapılır |
 | Evi olan tekrar orta hediye gönderir | Yeni ev yerine **evi büyür**: 2 katlı ev, sonra balkonlu ve bahçeli konak |
 | `!evim` yazar | Kamera o kişinin evine yaklaşır, ev parlar ve adı görünür |
+| `!kadın` / `!erkek` yazar (ör. `!kadın 3`) | Köylüsü kadın ya da erkek olur; numara 6 modelden birini seçer |
 | Büyük hediye (100+ elmas) | Köy meydanı, köprü veya düğün salonu yapılır |
 | Haftanın en çok destek vereni olur | **Muhtar** seçilir, `!isim Yeni Ad` yazarak köyün adını değiştirebilir |
 | Herkes birlikte beğeni gönderir | **Haftalık ortak görev** dolar; köye yel değirmeni, okul ya da hamam yapılır |
 | Köy 25 / 50 / 100 haneye ulaşır | Kutlama; 100 hanede **köy düğünü** başlar, muhtar halay başı olur |
+
+Köylü modelleri — erkek: 1 kasketli amca, 2 genç, 3 dede, 4 bereli, 5 sakallı, 6 şapkalı;
+kadın: 1 yazmalı, 2 uzun saçlı, 3 topuzlu, 4 örgülü, 5 kısa saçlı, 6 nine. Seçim yapmayan izleyiciye
+kullanıcı adına göre sabit bir model verilir. Seçim kayıtta saklanır.
 
 Her ev katı bir hane sayılır: 2 katlı ev 2, konak 3 hane. Köylüler saate göre iş yapar:
 sabah tarla ve çeşme, gündüz tarla ve meydan, akşam kahvehane, gece evinin önü.
@@ -160,6 +165,9 @@ ilan etmek ve düğünü elle başlatmak buradan yapılır.
 - **Görünüm: gece-gündüz:** Gerçek saat, sabit saat (sabah / öğle / akşamüstü / gece hazır
   ayarları ya da kaydırıcı) veya hızlı döngü (bir gün 1–60 dakikada geçer). Gece karanlığının
   oranı ve bulut gölgesi, baca dumanı, ateş böcekleri, rüzgâr efektleri buradan açılıp kapanır.
+- **Yayıncı hediyesi:** Seçili izleyiciye (canlı yayından gelenler listede 🏠 ile görünür) ödeme
+  olmadan ev verir ya da evini büyütür. Haftalık sıralamaya ve muhtarlığa elmas eklemez.
+- **Köylü görünümü:** Seçili izleyicinin köylüsünü otomatik / erkek / kadın yapar ve 6 modelden birini seçer.
 - **Mevsim, hava ve ses:** Mevsim, yağmur / kar, ses efektleri, düğünde davul-zurna ve ses seviyesi.
   Sesler tarayıcıda üretilir (ses dosyası yok); OBS / LIVE Studio'daki overlay'den çıkar,
   paneldeki önizleme sessizdir.
@@ -216,6 +224,7 @@ Varsayılanlar `config/default.json` içindedir. Değiştirmek istediğiniz alan
 | `weeklyGoal` | Haftalık ortak görev: `likes` hedef beğeni sayısı, `enabled: false` kapatır |
 | `houses` | `upgrade: false` ev büyütmeyi kapatır, `maxLevel` en yüksek ev seviyesi |
 | `chat.homeCommand` | Evini gösterme komutu (varsayılan `!evim`) |
+| `chat.femaleCommands`, `chat.maleCommands` | Görünüm komutları (varsayılan `!kadın`, `!kız`, `!erkek`, `!adam`) |
 | `village.villagerTimeoutMinutes` | Bu kadar dakika görünmeyen köylü ekrandan çıkar (binası kalır) |
 
 Köy `data/koy.json` dosyasında saklanır, her gün `data/yedekler/` klasörüne bir yedek alınır.

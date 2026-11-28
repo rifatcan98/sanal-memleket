@@ -26,6 +26,13 @@ const BUILDING_INFO = {
   hamam:        { label: 'hamam',        emoji: '♨️' },
 };
 
+/** Köylü modelleri: izleyici !kadın / !erkek (ve isterse numara) yazarak seçer. */
+const LOOKS = {
+  e: ['Kasketli amca', 'Genç', 'Dede', 'Bereli', 'Sakallı', 'Şapkalı'],
+  k: ['Yazmalı', 'Uzun saçlı', 'Topuzlu', 'Örgülü', 'Kısa saçlı', 'Nine'],
+};
+const GENDER_LABEL = { e: 'erkek', k: 'kadın' };
+
 /** Haftalık ortak görevin ödülü olan binalar (sırayla verilir). */
 const GOAL_REWARDS = ['degirmen', 'okul', 'hamam'];
 
@@ -126,7 +133,94 @@ function createState(config, now = Date.now()) {
     view: defaultView(),
     goal: { likes: 0, completed: 0, doneWeek: 0 },
     session: newSession(now),
+    profiles: {}, // uid → { gender: 'e' | 'k', model: 1–6 } (köylü ekrandan çıksa da kalır)
   };
+}
+
+/**
+ * Köylünün görünümünü değiştirir. gender: 'e' | 'k' | null (otomatik); model: 1–6, boşsa
+ * mevcut model korunur ya da kullanıcı adına göre seçilir.
+ */
+function setLook(state, { uid, nick, gender, model }, now = Date.now()) {
+  const events = [];
+  const touched = touchVillager(state, uid, nick, now);
+  if (!touched) return events;
+  const { villager, isNew } = touched;
+  if (isNew) {
+    events.push({ type: 'villager_join', uid: villager.uid, nick: villager.nick });
+    if (state.session) state.session.joined += 1;
+  }
+  const g = gender === 'e' || gender === 'k' ? gender : null;
+  const cur = state.profiles[villager.uid] || {};
+  if (!g) {
+    delete state.profiles[villager.uid];
+  } else {
+    const count = LOOKS[g].length;
+    let m = Math.floor(Number(model));
+    if (!(m >= 1 && m <= count)) m = cur.gender === g && cur.model ? cur.model : (hashString(villager.uid) % count) + 1;
+    state.profiles[villager.uid] = { gender: g, model: m };
+  }
+  const p = state.profiles[villager.uid] || null;
+  events.push({
+    type: 'look', uid: villager.uid, nick: villager.nick,
+    gender: p ? p.gender : null, model: p ? p.model : null,
+    label: p ? `${GENDER_LABEL[p.gender]} · ${LOOKS[p.gender][p.model - 1]}` : 'otomatik',
+  });
+  return events;
+}
+
+function hashString(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/**
+ * Yayıncı hediyesi: izleyiciye ödeme olmadan ev verir ya da evini büyütür.
+ * Haftalık destekçi tablosuna ve muhtarlığa elmas eklemez.
+ */
+function giveHouse(state, config, { uid, nick, upgrade = false }, now = Date.now()) {
+  const events = [];
+  const touched = touchVillager(state, uid, nick, now);
+  if (!touched) return events;
+  const { villager, isNew } = touched;
+  if (isNew) {
+    events.push({ type: 'villager_join', uid: villager.uid, nick: villager.nick });
+    if (state.session) state.session.joined += 1;
+  }
+  const maxLevel = (config.houses && config.houses.maxLevel) || 3;
+  if (upgrade) {
+    const mine = state.buildings
+      .filter((b) => b.owner === villager.uid && b.type === 'ev' && (b.level || 1) < maxLevel)
+      .sort((a, b) => (a.level || 1) - (b.level || 1) || a.id - b.id)[0];
+    if (mine) {
+      mine.level = (mine.level || 1) + 1;
+      mine.ownerNick = villager.nick;
+      if (state.session) state.session.upgrades += 1;
+      events.push({ type: 'upgrade', building: mine, level: mine.level, maxLevel, free: true });
+      events.push(...checkMilestones(state, config, now));
+      return events;
+    }
+    if (state.buildings.some((b) => b.owner === villager.uid && b.type === 'ev')) {
+      events.push({ type: 'house_max', uid: villager.uid, nick: villager.nick });
+      return events;
+    }
+    // Evi yoksa büyütmek yerine yeni ev verilir.
+  }
+  const tile = placeTile(state, config, 'ev', events, villager);
+  if (!tile) return events;
+  const building = {
+    id: nextBuildingId(state), type: 'ev', level: 1, x: tile.x, y: tile.y,
+    owner: villager.uid, ownerNick: villager.nick, giftName: null, createdAt: now, free: true,
+  };
+  state.buildings.push(building);
+  if (state.session) state.session.buildings += 1;
+  events.push({ type: 'building', building, label: BUILDING_INFO.ev.label, tier: 'yayinci', free: true });
+  events.push(...checkMilestones(state, config, now));
+  return events;
 }
 
 /** Yayın istatistikleri: yayın başlayınca sıfırlanır, bitince özet olarak gösterilir. */
@@ -359,6 +453,13 @@ function handleChat(state, config, { uid, nick, text }, now = Date.now()) {
     if (touched && said) {
       events.push({ type: 'say', uid: touched.villager.uid, nick: touched.villager.nick, text: said });
     }
+  }
+
+  const female = (config.chat.femaleCommands || ['!kadın', '!kadin', '!kız', '!kiz']).map((c) => c.toLocaleLowerCase('tr'));
+  const male = (config.chat.maleCommands || ['!erkek', '!adam']).map((c) => c.toLocaleLowerCase('tr'));
+  const [word, arg] = lower.split(/\s+/);
+  if (female.includes(word) || male.includes(word)) {
+    events.push(...setLook(state, { uid, nick, gender: female.includes(word) ? 'k' : 'e', model: arg }, now));
   }
 
   const home = (config.chat.homeCommand || '!evim').toLocaleLowerCase('tr');
@@ -597,7 +698,10 @@ function snapshot(state, config) {
     grid: { ...state.grid },
     buildings: state.buildings,
     decor: state.decor,
-    villagers: activeVillagers(state, config).map((v) => ({ uid: v.uid, nick: v.nick })),
+    villagers: activeVillagers(state, config).map((v) => {
+      const p = state.profiles && state.profiles[v.uid];
+      return p ? { uid: v.uid, nick: v.nick, gender: p.gender, model: p.model } : { uid: v.uid, nick: v.nick };
+    }),
     crop: cropProgress(state, config),
     harvests: state.likes.harvests,
     muhtar: state.muhtar,
@@ -632,6 +736,7 @@ function migrate(saved, config, now = Date.now()) {
       sound: { ...fresh.view.sound, ...((saved.view && saved.view.sound) || {}) },
     },
     goal: { ...fresh.goal, ...(saved.goal || {}) },
+    profiles: { ...(saved.profiles || {}) },
     session: { ...fresh.session, ...(saved.session || {}) },
     version: STATE_VERSION,
   };
@@ -654,6 +759,9 @@ module.exports = {
   pickTier,
   findFreeTile,
   growGrid,
+  LOOKS,
+  setLook,
+  giveHouse,
   defaultView,
   setView,
   startSession,

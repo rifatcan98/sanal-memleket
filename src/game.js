@@ -73,6 +73,16 @@ class Game {
     return this.state.view;
   }
 
+  /** Yayıncı hediyesi: ödeme olmadan ev verir ya da evi büyütür. */
+  giveHouse(payload) {
+    this.emit(village.giveHouse(this.state, this.config, payload));
+  }
+
+  /** Köylünün kadın/erkek modelini değiştirir. */
+  setLook(payload) {
+    this.emit(village.setLook(this.state, payload));
+  }
+
   /** Yayın istatistiklerini sıfırlar (yayına başlarken). */
   startSession() {
     this.emit(village.startSession(this.state));

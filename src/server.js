@@ -98,6 +98,8 @@ function createServer({ config, dataFile, logger = console }) {
     'POST /api/dugun/start': async () => game.startDugun(),
     'POST /api/muhtar/set': async (body) => game.setMuhtar(body),
     'POST /api/view/set': async (body) => game.setView(body),
+    'POST /api/house/give': async (body) => game.giveHouse(body),
+    'POST /api/villager/look': async (body) => game.setLook(body),
     'POST /api/session/start': async () => game.startSession(),
     'POST /api/session/summary': async () => game.showSummary(),
     'POST /api/session/hide': async () => game.hideSummary(),
@@ -134,7 +136,7 @@ function createServer({ config, dataFile, logger = console }) {
       if (key === 'GET /api/state') return sendJson(res, 200, game.snapshot());
       if (key === 'GET /api/session') return sendJson(res, 200, village.sessionSummary(game.state));
       if (key === 'GET /api/config') {
-        return sendJson(res, 200, { gifts: config.gifts, milestones: config.milestones, chat: config.chat });
+        return sendJson(res, 200, { gifts: config.gifts, milestones: config.milestones, chat: config.chat, looks: village.LOOKS });
       }
       if (key === 'GET /api/export') {
         const day = new Date().toISOString().slice(0, 10);

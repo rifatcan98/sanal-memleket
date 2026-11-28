@@ -1,5 +1,18 @@
 # Değişiklik günlüğü
 
+## 0.8.0 — 2026-11-28 · Yayıncı hediyesi ve köylü modelleri
+
+- **Yayıncı hediyesi:** Panelden seçili izleyiciye (canlı yayından gelenler dahil) ödeme olmadan
+  ev verme ya da evini büyütme. Overlay'de "Yayıncıdan hediye" bildirimi çıkar; haftalık sıralamaya
+  ve muhtarlığa elmas eklenmez.
+- **Kadın / erkek:** İzleyiciler `!kadın` / `!erkek` (ya da `!kız` / `!adam`) yazarak köylüsünü değiştirir;
+  numara eklerse modeli seçer (`!kadın 3`). Panelden de değiştirilebilir. Seçim kayıtta saklanır.
+- **12 köylü modeli:** Erkek: kasketli amca (bıyık, yelek), genç, dede (ak sakal), bereli, sakallı, şapkalı.
+  Kadın: yazmalı (önlük), uzun saçlı, topuzlu, örgülü, kısa saçlı, nine. Kadınlar etek/elbiseyle çizilir;
+  köylülerin yüzü (gözler) eklendi, boyları biraz büyüdü.
+- Overlay'deki son yardım baloncuğu sırayla `!evim` ve `!kadın · !erkek` komutlarını hatırlatır.
+- Yeni uçlar: `POST /api/house/give`, `POST /api/villager/look`.
+
 ## 0.7.0 — 2026-11-28 · Ev seviyeleri, !evim, mevsimler, ses ve yayın özeti
 
 - **`!evim`:** Yorumda `!evim` yazan izleyicinin evine kamera yaklaşır, ev parlar ve adı görünür.

@@ -248,3 +248,37 @@ test('yayın özeti yorum, beğeni, hediye ve en büyük destekçileri sayar', (
   assert.equal(sum.joined, 3);
   assert.equal(sum.top[0].nick, 'B');
 });
+
+test('!kadın / !erkek görünümü değiştirir, numara modeli seçer, profil kalıcıdır', () => {
+  const s = fresh();
+  const e = v.handleChat(s, config, { uid: 'ayse', nick: 'Ayşe', text: '!Kadın 4' }, T0);
+  const look = e.find((x) => x.type === 'look');
+  assert.equal(look.gender, 'k');
+  assert.equal(look.model, 4);
+  assert.deepEqual(v.snapshot(s, config).villagers.find((x) => x.uid === 'ayse'), { uid: 'ayse', nick: 'Ayşe', gender: 'k', model: 4 });
+  v.handleChat(s, config, { uid: 'ayse', nick: 'Ayşe', text: '!erkek 99' }, T0);
+  const p = s.profiles.ayse;
+  assert.equal(p.gender, 'e');
+  assert.ok(p.model >= 1 && p.model <= v.LOOKS.e.length);
+  // Köylü ekrandan çıkıp dönse de görünüm korunur.
+  v.pruneVillagers(s, config, T0 + 10 * 24 * 3600 * 1000);
+  v.handleChat(s, config, { uid: 'ayse', nick: 'Ayşe', text: 'selam' }, T0 + 10 * 24 * 3600 * 1000);
+  assert.equal(v.snapshot(s, config).villagers[0].gender, 'e');
+  v.setLook(s, { uid: 'ayse', nick: 'Ayşe', gender: null }, T0);
+  assert.equal(s.profiles.ayse, undefined);
+});
+
+test('yayıncı ödeme olmadan ev verir ve büyütür; destekçi tablosuna elmas eklenmez', () => {
+  const s = fresh();
+  const e = v.giveHouse(s, config, { uid: 'ali', nick: 'Ali' }, T0);
+  const b = e.find((x) => x.type === 'building').building;
+  assert.equal(b.type, 'ev');
+  assert.equal(b.free, true);
+  assert.equal(Object.keys(s.week.supporters).length, 0);
+  assert.equal(v.giveHouse(s, config, { uid: 'ali', nick: 'Ali', upgrade: true }, T0).find((x) => x.type === 'upgrade').level, 2);
+  v.giveHouse(s, config, { uid: 'ali', nick: 'Ali', upgrade: true }, T0);
+  assert.ok(v.giveHouse(s, config, { uid: 'ali', nick: 'Ali', upgrade: true }, T0).some((x) => x.type === 'house_max'));
+  // Evi olmayana "büyüt" denirse yeni ev verilir.
+  assert.ok(v.giveHouse(s, config, { uid: 'veli', nick: 'Veli', upgrade: true }, T0).some((x) => x.type === 'building'));
+  assert.equal(v.houseCount(s), 4);
+});

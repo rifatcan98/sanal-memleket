@@ -98,6 +98,7 @@
         const e = map.get(v.uid);
         if (e) e.inVillage = true;
         else map.set(v.uid, { uid: v.uid, nick: v.nick, inVillage: true });
+        map.get(v.uid).gender = v.gender;
       }
       for (const l of snap.leaderboard) {
         const e = map.get(l.uid);
@@ -131,7 +132,7 @@
       name.append(document.createElement('br'), uid);
       const badge = document.createElement('span');
       badge.className = 'badge';
-      badge.textContent = [v.inVillage ? '🏠' : '', v.diamonds ? `${v.diamonds}💎` : ''].filter(Boolean).join(' ');
+      badge.textContent = [v.gender === 'k' ? '👩' : v.gender === 'e' ? '👨' : '', v.inVillage ? '🏠' : '', v.diamonds ? `${v.diamonds}💎` : ''].filter(Boolean).join(' ');
       row.append(name, badge);
       if (v.local) {
         const x = document.createElement('button');
@@ -181,6 +182,8 @@
       box.append(n, u);
       who.append(av, box);
     }
+    lookUi = null;
+    renderLook();
     renderViewers();
   }
 
@@ -196,6 +199,58 @@
       return pick(all);
     }
     return selected;
+  }
+
+  // ---------- köylü görünümü ----------
+  const LOOKS_FALLBACK = {
+    e: ['Kasketli amca', 'Genç', 'Dede', 'Bereli', 'Sakallı', 'Şapkalı'],
+    k: ['Yazmalı', 'Uzun saçlı', 'Topuzlu', 'Örgülü', 'Kısa saçlı', 'Nine'],
+  };
+  const looks = () => (config && config.looks) || LOOKS_FALLBACK;
+  let lookUi = null; // Panelde seçilen cinsiyet (sunucudan gelen ayarı beklemeden modelleri göstermek için)
+
+  function currentLook() {
+    const v = selected && snap && snap.villagers.find((x) => x.uid === selected.uid);
+    return v && v.gender ? { gender: v.gender, model: v.model } : null;
+  }
+
+  function renderLook() {
+    const cur = currentLook();
+    const g = lookUi !== null ? lookUi : cur ? cur.gender : '';
+    for (const b of document.querySelectorAll('#look-gender button')) b.classList.toggle('on', b.dataset.gender === g);
+    $('look-now').textContent = cur ? `şu an: ${cur.gender === 'k' ? 'kadın' : 'erkek'} · ${looks()[cur.gender][cur.model - 1]}` : selected ? 'şu an: otomatik' : '';
+    const box = $('look-models');
+    box.replaceChildren();
+    if (!g) return;
+    looks()[g].forEach((name, i) => {
+      const b = document.createElement('button');
+      b.textContent = `${i + 1}. ${name}`;
+      b.classList.toggle('on', Boolean(cur && cur.gender === g && cur.model === i + 1));
+      b.addEventListener('click', () => {
+        if (!selected) return alert('Önce bir izleyici seçin.');
+        post('/api/villager/look', { ...selected, gender: g, model: i + 1 });
+      });
+      box.append(b);
+    });
+  }
+
+  function bindLook() {
+    for (const b of document.querySelectorAll('#look-gender button')) {
+      b.addEventListener('click', () => {
+        if (!selected) return alert('Önce bir izleyici seçin.');
+        lookUi = b.dataset.gender;
+        post('/api/villager/look', { ...selected, gender: b.dataset.gender || null });
+        renderLook();
+      });
+    }
+    $('free-house').addEventListener('click', () => {
+      if (!selected) return alert('Önce bir izleyici seçin.');
+      post('/api/house/give', { ...selected });
+    });
+    $('free-upgrade').addEventListener('click', () => {
+      if (!selected) return alert('Önce bir izleyici seçin.');
+      post('/api/house/give', { ...selected, upgrade: true });
+    });
   }
 
   // ---------- işlemler ----------
@@ -272,7 +327,8 @@
     switch (e.type) {
       case 'say': return log('yorum', `💬 ${e.nick}: ${e.text}`);
       case 'villager_join': return log('yorum', `👋 ${e.nick} köye taşındı`);
-      case 'building': return log('hediye', `🏗️ ${e.building.ownerNick} adına ${e.label} yapıldı (${e.building.x},${e.building.y})`);
+      case 'building': if (e.free) return log('sistem', `🎁 Yayıncı hediyesi: ${e.building.ownerNick} adına ücretsiz ev yapıldı`);
+        return log('hediye', `🏗️ ${e.building.ownerNick} adına ${e.label} yapıldı (${e.building.x},${e.building.y})`);
       case 'decor': return log('hediye', `🌳 ${e.decor.ownerNick} köye ${e.label} ekledi`);
       case 'harvest': return log('sistem', `🌾 ${e.harvests}. hasat`);
       case 'milestone': return log('sistem', `🏁 ${e.message}`);
@@ -285,7 +341,10 @@
       case 'grid_full': return log('sistem', '⚠️ Köyde boş arsa kalmadı');
       case 'villagers_left': return log('sistem', `${e.uids.length} köylü uzun süre görünmediği için ekrandan çıktı`);
       case 'reset': return log('sistem', '♻️ Köy sıfırlandı');
-      case 'upgrade': return log('hediye', `⬆️ ${e.building.ownerNick} evini büyüttü (${e.level}. seviye)`);
+      case 'look': return log('yorum', `${e.gender === 'k' ? '👩' : e.gender === 'e' ? '👨' : '🎲'} ${e.nick} görünümü: ${e.label}`);
+      case 'house_max': return log('sistem', `⭐ ${e.nick} zaten en büyük eve sahip`);
+      case 'upgrade': if (e.free) return log('sistem', `🎁 Yayıncı hediyesi: ${e.building.ownerNick} evi ${e.level}. seviye`);
+        return log('hediye', `⬆️ ${e.building.ownerNick} evini büyüttü (${e.level}. seviye)`);
       case 'home': return log('yorum', `🏠 ${e.nick} evini görmek istedi, kamera evine gidiyor`);
       case 'home_none': return log('yorum', `🏠 ${e.nick} !evim yazdı ama henüz evi yok`);
       case 'goal_complete': return log('sistem', `🤝 Ortak görev tamamlandı: köye ${e.label} yapıldı`);
@@ -747,6 +806,7 @@
       snap = snapshot;
       renderState(snapshot);
       renderView(snapshot.view);
+      renderLook();
       const key = snapshot.villagers.map((v) => v.uid).join('|') + snapshot.leaderboard.map((l) => l.diamonds).join('|');
       if (key !== lastViewerKey) {
         lastViewerKey = key;
@@ -765,6 +825,7 @@
     if (roster.length === 0) for (let i = 0; i < 6; i++) randomViewer();
     bind();
     bindView();
+    bindLook();
     renderGifts();
     select(roster[0] || null);
     connect();

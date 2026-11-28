@@ -48,6 +48,9 @@ flowchart LR
 - **Ev seviyeleri** → evi olan izleyici orta hediye gönderirse en düşük seviyeli evi bir seviye
   büyür (`upgrade`, en fazla `houses.maxLevel`). Her seviye bir hane sayılır.
 - **`!evim`** (`chat.homeCommand`) → kişinin evi varsa `home` (kamera o eve gider), yoksa `home_none`.
+- **Görünüm** (`!kadın`, `!erkek`, isteğe bağlı numara 1–6) → `state.profiles[uid] = { gender, model }`;
+  köylü ekrandan çıksa da saklanır, snapshot'taki köylülere eklenir (`look` olayı).
+- **Yayıncı hediyesi** (`giveHouse`) → elmas ve destekçi kaydı olmadan ev verir ya da büyütür (`free: true`).
 - **Haftalık ortak görev** (`weeklyGoal.likes`) → tüm beğeniler birlikte sayılır; dolunca köye
   sırayla yel değirmeni, okul, hamam yapılır (`goal_complete`, sahibi "Köy"). Hafta kapanınca sıfırlanır.
 - **Yayın oturumu** (`state.session`) → yorum, beğeni, hediye, bina ve destekçi sayaçları;
@@ -71,7 +74,9 @@ Sunucu her değişiklikte `/events` akışına `{ events: [...], snapshot: {...}
 | `dugun_start`, `dugun_end` | Düğün başladı / bitti |
 | `muhtar`, `week_closed_empty`, `rename` | Hafta kapanışı ve köy adı |
 | `villagers_left` | Uzun süre görünmeyen köylüler ekrandan çıktı |
-| `upgrade` | Bir ev büyüdü (`level`) |
+| `upgrade` | Bir ev büyüdü (`level`; yayıncı hediyesiyse `free: true`) |
+| `look` | Köylünün görünümü değişti (`gender`, `model`) |
+| `house_max` | Yayıncı büyütmek istedi ama ev zaten en üst seviyede |
 | `home`, `home_none` | `!evim` yazıldı (kamera eve gider / evi yok) |
 | `goal_complete` | Haftalık ortak görev tamamlandı |
 | `view` | Görünüm ayarları değişti |
@@ -97,6 +102,8 @@ göndermesini engeller.
 | `POST /api/muhtar/set` | `{ uid, nick }` test için muhtar atar |
 | `POST /api/view/set` | `{ timeMode: "auto" \| "fixed" \| "cycle", hour, cycleMinutes, nightDarkness (0–1), effects: { clouds, smoke, fireflies, sway }, season: "auto" \| "ilkbahar" \| "yaz" \| "sonbahar" \| "kis", weather: "acik" \| "yagmur" \| "kar", sound: { enabled, music, volume (0–1) } }` görünüm ayarları; verilmeyen alanlar değişmez |
 | `GET /api/session` | Bu yayının özet verisi |
+| `POST /api/house/give` | `{ uid, nick, upgrade }` yayıncı hediyesi: ücretsiz ev ya da ev büyütme |
+| `POST /api/villager/look` | `{ uid, nick, gender: "e" \| "k" \| null, model: 1–6 }` köylü görünümü |
 | `POST /api/session/start` | Yayın sayaçlarını sıfırlar |
 | `POST /api/session/summary` | Overlay'de yayın sonu özetini gösterir |
 | `POST /api/session/hide` | Özeti gizler |

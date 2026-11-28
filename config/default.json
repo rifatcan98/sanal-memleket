@@ -15,7 +15,17 @@
     "joinKeywords": [],
     "renameCommand": "!isim",
     "maxVillageNameLength": 24,
-    "homeCommand": "!evim"
+    "homeCommand": "!evim",
+    "femaleCommands": [
+      "!kadın",
+      "!kadin",
+      "!kız",
+      "!kiz"
+    ],
+    "maleCommands": [
+      "!erkek",
+      "!adam"
+    ]
   },
   "likes": {
     "likesPerCropStep": 50,

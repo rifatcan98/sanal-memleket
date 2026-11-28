@@ -1,5 +1,14 @@
 # Değişiklik günlüğü
 
+## 0.8.1 — 2026-11-28 · Kalabalıkta sade görünüm
+
+- Köylü isimleri artık 60 sn değil, yazdıktan sonra 10 sn görünür; aynı anda en fazla 5 isim
+  (en son yazanlar). Konuşma balonu en fazla 2, yeni bina sahibinin adı 8 sn.
+- Yazan kişinin köylüsünün altında parlayan halka ve başının üstünde zıplayan ok (en son 5 kişi).
+- **`!ben`** (ya da `!neredeyim`): kamera yazan kişinin köylüsüne yaklaşır ve onu takip eder.
+- Köylüler biraz büyütüldü.
+- Overlay'deki yardım baloncuğu `!evim`, `!ben`, `!kadın · !erkek` arasında döner.
+
 ## 0.8.0 — 2026-11-28 · Yayıncı hediyesi ve köylü modelleri
 
 - **Yayıncı hediyesi:** Panelden seçili izleyiciye (canlı yayından gelenler dahil) ödeme olmadan

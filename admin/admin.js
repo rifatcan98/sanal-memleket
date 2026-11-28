@@ -30,7 +30,7 @@
     'ilk defa geldim 👋', 'kahvehaneye çay söyleyin ☕', 'muhtar kim?', 'ev yaptırmak istiyorum', 'karadenizden selamlar',
     'düğüne az kaldı!', 'köprü harika olmuş', 'ben de köye taşınıyorum', 'davullar çalsın 🥁', 'bu oyun çok iyi',
     'hangi ev benim?', 'çeşmeyi kim yaptırdı?', 'tarlaya beğeni atın', 'iyi yayınlar', 'akşam yine gelirim'];
-  const QUICK = ['!evim', 'selam köy 👋', 'benim evim nerede?', 'halay başlasın! 💃', 'muhtar kim?', 'çok güzel olmuş',
+  const QUICK = ['!evim', '!ben', 'selam köy 👋', 'benim evim nerede?', 'halay başlasın! 💃', 'muhtar kim?', 'çok güzel olmuş',
     'çok uzun bir yorum: bu köyde en güzel ev benimki olacak, herkes beni bekleyecek, kahvehanenin yanına yapın'];
 
   let snap = null;
@@ -341,6 +341,7 @@
       case 'grid_full': return log('sistem', '⚠️ Köyde boş arsa kalmadı');
       case 'villagers_left': return log('sistem', `${e.uids.length} köylü uzun süre görünmediği için ekrandan çıktı`);
       case 'reset': return log('sistem', '♻️ Köy sıfırlandı');
+      case 'find': return log('yorum', `👋 ${e.nick} !ben yazdı, kamera köylüsüne gidiyor`);
       case 'look': return log('yorum', `${e.gender === 'k' ? '👩' : e.gender === 'e' ? '👨' : '🎲'} ${e.nick} görünümü: ${e.label}`);
       case 'house_max': return log('sistem', `⭐ ${e.nick} zaten en büyük eve sahip`);
       case 'upgrade': if (e.free) return log('sistem', `🎁 Yayıncı hediyesi: ${e.building.ownerNick} evi ${e.level}. seviye`);

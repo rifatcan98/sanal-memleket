@@ -132,6 +132,30 @@ ilan etmek ve düğünü elle başlatmak buradan yapılır.
 
 Panelin hediye listesindeki elmas değerleri yaklaşıktır; TikTok zaman zaman değiştirir.
 
+## Testler
+
+```bash
+npm test               # Oyun kuralları ve TikTok olay dönüştürme birim testleri
+npm run test:overlay   # Overlay duman testi (gerçek tarayıcıda)
+```
+
+`npm run test:overlay` sunucuyu boş bir portta, geçici bir kayıt dosyasıyla
+(`DATA_FILE`) başlatır; `/overlay/?saat=12` ve `/overlay/?saat=22` sayfalarını
+Chromium'da açar, `/api/sim/chat` ve `/api/sim/gift` ile birkaç sahte olay gönderir
+ve sayfada JavaScript hatası (`pageerror` ya da `console.error`) çıkmadığını kontrol
+eder. Gerçek `data/koy.json` dosyanıza dokunmaz.
+
+Bu test [Playwright](https://playwright.dev/) gerektirir; Playwright projenin
+bağımlılıklarında yoktur. Kurulu değilse test bir uyarı yazıp atlanır. Kurmak için:
+
+```bash
+npm install --no-save playwright
+```
+
+```bash
+npx playwright install chromium
+```
+
 ## Ayarlar
 
 Varsayılanlar `config/default.json` içindedir. Değiştirmek istediğiniz alanları
@@ -179,7 +203,7 @@ src/sources/tiktok.js  TikTok LIVE bağlantısı ve olay dönüştürme
 overlay/               Yayında görünen ekran
 admin/                 Yönetim ve test paneli
 config/default.json    Varsayılan ayarlar
-tests/                 Testler (npm test)
+tests/                 Testler (npm test, npm run test:overlay)
 docs/                  Kurulum kılavuzu, mimari, konsept, ekran görüntüleri
 baslat.bat             Windows'ta çift tıklayarak başlatma
 CHANGELOG.md           Değişiklik günlüğü

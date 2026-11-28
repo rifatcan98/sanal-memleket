@@ -1,5 +1,13 @@
 # Değişiklik günlüğü
 
+## 0.8.2 — 2026-11-28 · İnternete açma
+
+- [Overlay'i internete açma](docs/INTERNET.md) kılavuzu: TikTok LIVE Studio yerel adresi kabul
+  etmezse Cloudflare Tunnel ile `https://` adres (hızlı deneme ya da kendi alan adınızla).
+- Güvenlik: tünelden / ters vekilden gelen istekler yalnızca overlay'i (`/overlay/`, `/events`)
+  görebilir; yönetim paneli ve API'ye 403 döner.
+- `.env` içindeki `PORT` değerinde boşluk ve tırnaklar yok sayılır; geçersizse açık bir hata verilir.
+
 ## 0.8.1 — 2026-11-28 · Kalabalıkta sade görünüm
 
 - Köylü isimleri artık 60 sn değil, yazdıktan sonra 10 sn görünür; aynı anda en fazla 5 isim

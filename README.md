@@ -46,6 +46,7 @@ böyle tutun.
 | Belge | İçerik |
 | --- | --- |
 | [Kurulum ve kullanım kılavuzu](docs/KURULUM.md) | Windows'ta sıfırdan kurulum, test, TikTok bağlama, TikTok LIVE Studio / OBS'e ekleme, her yayında yapılacaklar, güncelleme, yedekler, sorun giderme |
+| [Overlay'i internete açma](docs/INTERNET.md) | LIVE Studio yerel adresi kabul etmezse Cloudflare Tunnel ile `https://` adres |
 | [Nasıl çalışır?](docs/MIMARI.md) | Sistem şeması, dosyalar, oyun kuralları, olaylar, API, yeni bina / hediye ekleme |
 | [Konsept notları](docs/KONSEPT.md) | Neden bu oyun, haftalık yayın akışı önerisi |
 | [Değişiklik günlüğü](CHANGELOG.md) | Hangi sürümde ne yapıldı |
@@ -243,6 +244,8 @@ Köy `data/koy.json` dosyasında saklanır, her gün `data/yedekler/` klasörün
 - TikTok, etkileşimli oyun kullanan yayınlarda hediyeleri kısıtlayabilir. Özgün içerik,
   konuşan bir yayıncı ve şans içermeyen mekanikler bu riski azaltır; garantisi yoktur.
 - Sunucu varsayılan olarak yalnızca bu bilgisayardan erişilebilir (`127.0.0.1`).
+  Cloudflare Tunnel gibi bir tünelle internete açılırsa dışarıdan yalnızca overlay görünür;
+  yönetim paneli ve API tünelden gelen isteklere kapalıdır ([ayrıntılar](docs/INTERNET.md)).
   Yönetim API'si yalnızca JSON isteklerini ve aynı kaynaktan gelenleri kabul eder.
 
 ## Proje yapısı

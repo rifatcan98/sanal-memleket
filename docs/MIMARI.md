@@ -83,6 +83,7 @@ göndermesini engeller.
 | `POST /api/sim/gift` | `{ uid, nick, diamonds, giftName }` (diamonds = toplam elmas) |
 | `POST /api/week/close` | Haftayı kapatır, muhtarı seçer |
 | `POST /api/muhtar/set` | `{ uid, nick }` test için muhtar atar |
+| `POST /api/view/set` | `{ timeMode: "auto" \| "fixed" \| "cycle", hour, cycleMinutes, nightDarkness (0–1), effects: { clouds, smoke, fireflies, sway } }` görünüm ayarları; verilmeyen alanlar değişmez |
 | `POST /api/dugun/start` | Düğünü başlatır |
 | `POST /api/reset` | `{ "confirm": "SIFIRLA" }` köyü sıfırlar |
 

@@ -108,7 +108,11 @@ Işık bilgisayarın saatine göre değişir: sabah ve akşamüstü sıcak tonla
 yanan pencereler, fenerler ve ateş böcekleri. Bacalardan duman çıkar, ağaçlar ve başaklar
 rüzgârda sallanır, çeşme akar, bayrak dalgalanır, köyün üstünden bulut gölgeleri geçer.
 
-Denemek için saati sabitleyebilirsiniz:
+Saat, gece karanlığı ve hareketli ayrıntılar yönetim panelindeki **Görünüm: gece-gündüz**
+bölümünden ayarlanır ve OBS / LIVE Studio'daki overlay dahil tüm açık overlay'lere hemen uygulanır.
+Ayar köy kaydında saklanır; sunucu yeniden başlasa da korunur.
+
+Sadece tek bir sayfada denemek için adrese saat de yazabilirsiniz (panel ayarını o sayfa için geçersiz kılar):
 
 - Gece: `http://127.0.0.1:3000/overlay/?saat=22`
 - Akşamüstü: `http://127.0.0.1:3000/overlay/?saat=19`
@@ -144,6 +148,9 @@ ilan etmek ve düğünü elle başlatmak buradan yapılır.
 - **Hazır senaryolar:** 10 kişi katılsın, sohbet dalgası, gül yağmuru, büyük hediye yağmuru,
   sonraki hedefe / düğüne kadar doldur, hasat getir.
 - **Olay günlüğü:** Yorum, beğeni, hediye ve sistem olayları filtrelenebilir.
+- **Görünüm: gece-gündüz:** Gerçek saat, sabit saat (sabah / öğle / akşamüstü / gece hazır
+  ayarları ya da kaydırıcı) veya hızlı döngü (bir gün 1–60 dakikada geçer). Gece karanlığının
+  oranı ve bulut gölgesi, baca dumanı, ateş böcekleri, rüzgâr efektleri buradan açılıp kapanır.
 - **Kaydı indir:** Köyün o anki kaydını JSON olarak indirir.
 
 Panelin hediye listesindeki elmas değerleri yaklaşıktır; TikTok zaman zaman değiştirir.

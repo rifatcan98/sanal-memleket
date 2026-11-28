@@ -165,3 +165,25 @@ test('eksik kayıt dosyası güncel şemaya tamamlanır', () => {
   assert.equal(s.likes.total, 0);
   assert.equal(s.week.number, 1);
 });
+
+test('görünüm ayarları doğrulanır, kayıtta saklanır ve döngü saati ilerler', () => {
+  const s = fresh();
+  assert.equal(s.view.timeMode, 'auto');
+  v.setView(s, { timeMode: 'fixed', hour: 22, nightDarkness: 5, effects: { clouds: false } }, T0);
+  assert.equal(s.view.hour, 22);
+  assert.equal(s.view.nightDarkness, 1);
+  assert.equal(s.view.effects.clouds, false);
+  assert.equal(s.view.effects.smoke, true);
+  assert.equal(v.viewHours(s.view, T0), 22);
+  assert.throws(() => v.setView(s, { timeMode: 'gece' }));
+
+  // Döngü sabit saatten devam eder: 24 dakikalık günde 6 dakika = 6 saat.
+  v.setView(s, { timeMode: 'cycle', cycleMinutes: 24 }, T0);
+  assert.equal(v.viewHours(s.view, T0), 22);
+  assert.equal(Math.round(v.viewHours(s.view, T0 + 6 * 60000)), 4);
+
+  const migrated = v.migrate({ ...s, view: { timeMode: 'fixed' } }, config, T0);
+  assert.equal(migrated.view.timeMode, 'fixed');
+  assert.equal(migrated.view.effects.fireflies, true);
+  assert.equal(v.snapshot(migrated, config).view.timeMode, 'fixed');
+});

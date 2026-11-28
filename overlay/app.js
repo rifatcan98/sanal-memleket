@@ -15,6 +15,9 @@
  *   ?guides=1        TikTok arayüzünün kapattığı alanları kırmızıyla gösterir
  *   ?saat=22         saati sabitler (ör. 6, 12, 19:30, 22); gece görünümünü denemek için
  *   ?saat=dongu      bir gün 90 saniyede geçer (gece-gündüz döngüsünü izlemek için)
+ *
+ * Normalde saat modu, gece karanlığı ve efektler yönetim panelinden ayarlanır
+ * (snapshot.view). Adresteki ?saat bu ayarı yalnızca o sayfa için geçersiz kılar.
  */
 (() => {
   const STAGE_W = 1080;
@@ -112,7 +115,13 @@
   }
 
   // ---------- gece-gündüz ----------
-  const sky = { light: 1, night: 0, warm: 0, hours: 12 };
+  const sky = { light: 1, night: 0, dark: 0, warm: 0, hours: 12 };
+  const DEFAULT_EFFECTS = { clouds: true, smoke: true, fireflies: true, sway: true };
+  const view = () => (snap && snap.view) || {};
+  const fx = (name) => {
+    const e = view().effects || DEFAULT_EFFECTS;
+    return e[name] !== false;
+  };
   let tintKey = '';
   const tintCache = new Map();
 
@@ -120,6 +129,12 @@
     if (saatParam === 'dongu') return (12 + (performance.now() / 1000 / 90) * 24) % 24;
     const m = /^(\d{1,2})(?::(\d{2}))?$/.exec(saatParam);
     if (m) return (Number(m[1]) % 24) + Number(m[2] || 0) / 60;
+    const v = view();
+    if (v.timeMode === 'fixed') return Number(v.hour) || 0;
+    if (v.timeMode === 'cycle' && v.cycleMinutes > 0) {
+      const elapsed = (Date.now() - (v.cycleStartedAt || 0)) / 60000;
+      return ((((v.cycleStartHour || 0) + (elapsed / v.cycleMinutes) * 24) % 24) + 24) % 24;
+    }
     const d = new Date();
     return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
   }
@@ -129,11 +144,14 @@
     const light = h < 12 ? smooth(5, 7.5, h) : 1 - smooth(18.5, 21, h);
     const warm = Math.min(1, Math.max(0, 1 - Math.abs(h - 7) / 1.6) + Math.max(0, 1 - Math.abs(h - 19.3) / 1.6));
     // Renk önbelleği boşa dolmasın diye ışık değerleri kademelendirilir.
+    const darkness = view().nightDarkness === undefined ? 1 : Number(view().nightDarkness);
     sky.night = Math.round((1 - light) * 40) / 40;
     sky.light = 1 - sky.night;
+    // Renkler "dark" kadar kararır; ışıklar (pencere, fener) yine de "night"a göre yanar.
+    sky.dark = Math.round(sky.night * Math.max(0, Math.min(1, darkness)) * 40) / 40;
     sky.warm = Math.round(warm * 20) / 20;
     sky.hours = h;
-    const key = `${sky.night}|${sky.warm}`;
+    const key = `${sky.dark}|${sky.warm}`;
     if (key !== tintKey) {
       tintKey = key;
       tintCache.clear();
@@ -145,7 +163,7 @@
     let c = tintCache.get(hex);
     if (c) return c;
     let [r, g, b] = parseHex(hex);
-    const n = sky.night;
+    const n = sky.dark;
     const w = sky.warm * (1 - n * 0.6);
     r *= 1 + 0.1 * w; g *= 1 + 0.01 * w; b *= 1 - 0.18 * w;
     r = r * (1 - 0.64 * n) + 14 * n;
@@ -378,6 +396,7 @@
 
   /** Bacadan yükselen duman (durumsuz, zamana bağlı). */
   function smoke(x, y, seed, now, strength = 1) {
+    if (!fx('smoke')) return;
     const u = L.tw;
     for (let k = 0; k < 3; k++) {
       const t = ((now / 3200) + seed + k / 3) % 1;
@@ -568,12 +587,13 @@
     const heads = new Path2D();
     const { gap, start } = fieldLines();
     const sp = 48;
+    const swayOn = fx('sway');
     let row = 0;
     for (let c = start; c < STAGE_H + gap; c += gap, row++) {
       for (let x = (row % 2) * (sp / 2) - 10; x < STAGE_W + 20; x += sp) {
         const y = c + x * 0.5 + gap / 2 - 10;
         if (y < top + 22 || y > STAGE_H + 40) continue;
-        const sway = Math.sin(now / 850 + x * 0.03 + y * 0.02) * 5 * grow;
+        const sway = swayOn ? Math.sin(now / 850 + x * 0.03 + y * 0.02) * 5 * grow : 0;
         const hgt = 38 * grow;
         for (const k of [-7, 0, 7]) {
           const tipX = x + k + sway;
@@ -601,7 +621,7 @@
     }
   }
   function drawCloudShadows(dt) {
-    const a = 0.22 * sky.light;
+    const a = fx('clouds') ? 0.22 * sky.light : 0;
     for (const c of clouds) {
       c.x += c.v * dt;
       c.y += c.v * dt * 0.35;
@@ -620,7 +640,7 @@
 
   function drawFireflies(now) {
     const n = sky.night;
-    if (n < 0.3 || !L) return;
+    if (n < 0.3 || !L || !fx('fireflies')) return;
     for (let i = 0; i < 26; i++) {
       const gx = L.vx + rand01(i * 2.3) * L.gw + Math.sin(now / 2300 + i) * 0.8;
       const gy = L.vy + rand01(i * 5.1) * L.gh + Math.cos(now / 2900 + i * 1.7) * 0.8;
@@ -979,7 +999,7 @@
     ellipse(o.x + u * 0.06, o.y + u * 0.02, u * 0.17, u * 0.07, '#1d3312');
     ctx.globalAlpha = 1;
     box(o, { a: 0.03, b: 0.03, h: u * 0.22 }, '#8b5e3c');
-    const sway = Math.sin(now / 1200 + (v % 100)) * u * 0.018;
+    const sway = fx('sway') ? Math.sin(now / 1200 + (v % 100)) * u * 0.018 : 0;
     const greens = [['#5fae4a', '#7cc95c'], ['#4f9c49', '#6dbb57'], ['#78b844', '#97d15a'], ['#3f8f52', '#5aaa66']];
     const [dark, light] = greens[v % greens.length];
     if (v % 5 === 0) {

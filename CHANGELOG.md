@@ -1,5 +1,14 @@
 # Değişiklik günlüğü
 
+## 0.6.0 — 2026-11-28 · Panelden gece-gündüz ayarı
+
+- Yönetim panelinde **Görünüm: gece-gündüz** bölümü: gerçek saat, sabit saat (sabah, öğle,
+  akşamüstü, gece hazır ayarları ve kaydırıcı) ya da hızlı döngü (bir gün 1–60 dakikada geçer).
+- Gece karanlığı ayarı: gece telefonda çok koyu görünürse azaltılır; pencereler ve fenerler yine yanar.
+- Bulut gölgesi, baca dumanı, ateş böcekleri ve rüzgâr efektleri tek tek açılıp kapanır.
+- Ayarlar tüm açık overlay'lere (OBS / LIVE Studio dahil) anında uygulanır ve köy kaydında saklanır.
+- Yeni uç: `POST /api/view/set`.
+
 ## 0.5.0 — 2026-11-28 · Modern görünüm
 
 - Köy izometrik (2.5D) çiziliyor: emoji yerine kodla çizilmiş evler, çeşme, fırın, kahvehane,

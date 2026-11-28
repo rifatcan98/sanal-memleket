@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <title>Sanal Memleket · Overlay</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <style>
   /*
    * Sahne her zaman 1080×1920 (telefon, 9:16) tasarlanır ve pencereye sığacak
@@ -14,68 +17,105 @@
    *   üst   0–200 px  : yayıncı adı, izleyici sayısı, sıralama
    *   alt 1300–1920 px : yorumlar, yorum kutusu, hediye butonu
    * Önemli her şey 200–1300 arasında durur. ?guides=1 ile bu alanlar görünür.
+   *
+   * İnternet yoksa Nunito yazı tipi yüklenmez; sistem yazı tipi kullanılır.
    */
   :root {
-    --ink: #2b1d12;
-    --paper: #fbf3e4;
-    --accent: #c8572b;
-    --gold: #e7b13b;
-    --shadow: 0 8px 22px rgba(30, 18, 8, .38);
+    --glass: rgba(16, 22, 36, .56);
+    --glass-strong: rgba(16, 22, 36, .74);
+    --glass-border: rgba(255, 255, 255, .18);
+    --text: #ffffff;
+    --muted: rgba(255, 255, 255, .72);
+    --gold: #ffd36b;
+    --shadow: 0 18px 44px rgba(8, 14, 24, .30);
+    --font: "Nunito", "Segoe UI", system-ui, -apple-system, sans-serif;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1410; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0f1420; }
   body.transparent { background: transparent; }
-  body { font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif; color: var(--ink); }
+  body { font-family: var(--font); color: var(--text); -webkit-font-smoothing: antialiased; }
 
   #stage {
     position: absolute; left: 0; top: 0; width: 1080px; height: 1920px;
-    transform-origin: 0 0; overflow: hidden; background: #8fb35a;
+    transform-origin: 0 0; overflow: hidden; background: #6fae52;
   }
   body.transparent #stage { background: transparent; }
   #map { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; }
 
-  header {
-    position: absolute; top: 210px; left: 36px; right: 36px;
-    background: var(--paper); border-radius: 28px; box-shadow: var(--shadow);
-    padding: 20px 34px 24px; border: 4px solid #e3cfa8;
+  .glass {
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(22px) saturate(1.5);
+    backdrop-filter: blur(22px) saturate(1.5);
+    border: 1.5px solid var(--glass-border);
+    box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, .14);
   }
-  .row { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; }
-  #village-name { font-size: 66px; font-weight: 800; line-height: 1.05; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #week { font-size: 30px; font-weight: 700; color: #7b6650; white-space: nowrap; }
-  .meta { margin-top: 8px; font-size: 31px; color: #5c4632; }
-  .meta b { color: var(--ink); }
+
+  header {
+    position: absolute; top: 210px; left: 32px; right: 32px;
+    border-radius: 40px; padding: 24px 34px 28px;
+  }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+  #village-name {
+    font-size: 62px; font-weight: 900; line-height: 1.08; letter-spacing: -.5px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+    background: linear-gradient(92deg, #ffffff 0%, #ffe7b8 60%, #ffc98a 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  #week {
+    flex: 0 0 auto; font-size: 25px; font-weight: 800; white-space: nowrap;
+    padding: 8px 18px; border-radius: 99px; background: rgba(255, 255, 255, .14);
+    border: 1px solid rgba(255, 255, 255, .16);
+  }
+  .meta { margin-top: 10px; font-size: 28px; font-weight: 700; color: var(--muted); }
+  .meta b { color: var(--text); font-weight: 900; }
+  .meta .k { color: var(--muted); }
   #muhtar, #top { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #top { text-align: right; flex: 1 1 auto; min-width: 0; }
   #muhtar { flex: 0 0 auto; max-width: 55%; }
-  .bars { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 14px; }
-  .bar-label { font-size: 27px; font-weight: 700; color: #6b563f; display: flex; justify-content: space-between; gap: 12px; white-space: nowrap; }
-  .bar { height: 22px; background: #eadcc2; border-radius: 99px; overflow: hidden; margin-top: 6px; }
-  .bar > div { height: 100%; width: 0; border-radius: 99px; transition: width .6s ease; }
-  #goal-fill { background: linear-gradient(90deg, var(--accent), var(--gold)); }
-  #crop-fill { background: linear-gradient(90deg, #7fae3f, #c9d84a); }
+  .bars { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 16px; }
+  .bar-label { font-size: 24px; font-weight: 800; color: var(--muted); display: flex; justify-content: space-between; gap: 12px; white-space: nowrap; }
+  .bar-label span:last-child { color: var(--text); }
+  .bar { height: 16px; background: rgba(255, 255, 255, .14); border-radius: 99px; overflow: hidden; margin-top: 8px; }
+  .bar > div { height: 100%; width: 0; border-radius: 99px; transition: width .6s cubic-bezier(.2, .8, .2, 1); }
+  #goal-fill { background: linear-gradient(90deg, #ff8a4c, #ff4f8b); box-shadow: 0 0 18px rgba(255, 90, 120, .65); }
+  #crop-fill { background: linear-gradient(90deg, #7fdc5a, #f5d34a); box-shadow: 0 0 18px rgba(200, 230, 80, .55); }
 
-  #help { position: absolute; left: 20px; right: 20px; display: flex; gap: 14px; justify-content: center; }
-  .chip { background: rgba(251, 243, 228, .95); border-radius: 99px; padding: 8px 20px; font-size: 27px; font-weight: 700; box-shadow: var(--shadow); white-space: nowrap; }
+  #help { position: absolute; left: 20px; right: 20px; display: flex; gap: 12px; justify-content: center; }
+  .chip {
+    border-radius: 99px; padding: 9px 20px; font-size: 25px; font-weight: 800; white-space: nowrap;
+    background: rgba(16, 22, 36, .48); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, .16); box-shadow: 0 8px 22px rgba(8, 14, 24, .22);
+  }
 
   #feed { position: absolute; left: 60px; right: 60px; display: flex; flex-direction: column; align-items: center; gap: 12px; pointer-events: none; }
   .toast {
-    max-width: 100%; background: rgba(251, 243, 228, .97); border-left: 10px solid var(--gold); border-radius: 18px;
-    padding: 14px 28px; font-size: 34px; line-height: 1.2; box-shadow: var(--shadow);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    animation: dropIn .35s ease-out, fadeOut .6s ease-in 4.4s forwards;
+    max-width: 100%; display: flex; align-items: center; gap: 16px;
+    background: var(--glass-strong); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+    border: 1.5px solid var(--glass-border); border-radius: 99px;
+    padding: 10px 30px 10px 10px; font-size: 32px; font-weight: 700; line-height: 1.2; box-shadow: var(--shadow);
+    animation: dropIn .4s cubic-bezier(.2, 1.4, .4, 1), fadeOut .6s ease-in 4.4s forwards;
   }
-  .toast b { color: var(--accent); }
-  .toast.big { border-left-color: var(--accent); }
+  .toast .ico {
+    flex: 0 0 auto; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 30px; background: rgba(255, 255, 255, .14);
+  }
+  .toast .txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .toast b { color: var(--gold); font-weight: 900; }
+  .toast.big { background: linear-gradient(120deg, rgba(255, 122, 69, .92), rgba(255, 63, 127, .92)); border-color: rgba(255, 255, 255, .35); }
+  .toast.big b { color: #fff; }
+  .toast.big .ico { background: rgba(255, 255, 255, .25); }
 
   #banner {
-    position: absolute; left: 70px; right: 70px; top: 800px; transform: translateY(-50%) scale(.6);
-    background: var(--accent); color: #fff8ec; text-align: center; border-radius: 32px;
-    padding: 36px 40px; font-size: 56px; font-weight: 800; line-height: 1.15;
-    box-shadow: 0 14px 40px rgba(0,0,0,.45); border: 6px solid var(--gold);
-    opacity: 0; pointer-events: none; transition: opacity .35s, transform .35s cubic-bezier(.2,1.6,.4,1);
+    position: absolute; left: 64px; right: 64px; top: 800px; transform: translateY(-50%) scale(.6);
+    background: linear-gradient(135deg, #ff7a45 0%, #ff3f7f 55%, #8b5cf6 100%);
+    color: #fff; text-align: center; border-radius: 44px;
+    padding: 40px 44px; font-size: 56px; font-weight: 900; line-height: 1.15; letter-spacing: -.3px;
+    box-shadow: 0 24px 70px rgba(255, 70, 120, .45), inset 0 2px 0 rgba(255, 255, 255, .35);
+    border: 2px solid rgba(255, 255, 255, .35);
+    opacity: 0; pointer-events: none; transition: opacity .35s, transform .45s cubic-bezier(.2, 1.6, .4, 1);
   }
   #banner.show { opacity: 1; transform: translateY(-50%) scale(1); }
-  #banner small { display: block; font-size: 34px; font-weight: 600; margin-top: 10px; opacity: .92; }
+  #banner small { display: block; font-size: 32px; font-weight: 700; margin-top: 12px; opacity: .92; }
 
   .guide { position: absolute; left: 0; right: 0; background: rgba(200, 30, 30, .28); border: 3px dashed rgba(255,255,255,.8);
     color: #fff; font: 700 30px system-ui, sans-serif; display: none; align-items: center; justify-content: center; text-shadow: 0 2px 6px #000; }
@@ -83,23 +123,23 @@
   #guide-top { top: 0; height: 200px; }
   #guide-bottom { top: 1300px; bottom: 0; }
 
-  #offline { position: absolute; top: 12px; right: 12px; font-size: 22px; color: #fff; background: #a33; padding: 4px 12px; border-radius: 8px; display: none; }
+  #offline { position: absolute; top: 12px; right: 12px; font-size: 22px; color: #fff; background: #d33; padding: 6px 14px; border-radius: 10px; display: none; }
 
-  @keyframes dropIn { from { transform: translateY(-20px); opacity: 0; } to { transform: none; opacity: 1; } }
-  @keyframes fadeOut { to { opacity: 0; transform: translateY(-8px); } }
+  @keyframes dropIn { from { transform: translateY(-24px) scale(.92); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes fadeOut { to { opacity: 0; transform: translateY(-10px); } }
 </style>
 </head>
 <body>
 <div id="stage">
   <canvas id="map"></canvas>
 
-  <header id="hud">
+  <header id="hud" class="glass">
     <div class="row">
       <div id="village-name">Sanal Memleket</div>
       <div id="week">1. hafta</div>
     </div>
     <div class="row meta">
-      <div id="muhtar">🎖️ Muhtar: <b>henüz yok</b></div>
+      <div id="muhtar"><span class="k">🎖️ Muhtar</span> <b>henüz yok</b></div>
       <div id="top"></div>
     </div>
     <div class="bars">

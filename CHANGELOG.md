@@ -1,5 +1,17 @@
 # Değişiklik günlüğü
 
+## 0.5.0 — 2026-11-28 · Modern görünüm
+
+- Köy izometrik (2.5D) çiziliyor: emoji yerine kodla çizilmiş evler, çeşme, fırın, kahvehane,
+  saat kuleli meydan, köprü ve düğün salonu; ağaç, çit ve tavuklar; yürüyen köylüler.
+- Kamera köyün dolu kısmına odaklanır, köy büyüdükçe uzaklaşır.
+- Gece-gündüz döngüsü bilgisayarın saatine göre: gece pencereler ve fenerler yanar,
+  ateş böcekleri uçar. Denemek için `?saat=22` veya `?saat=dongu`.
+- Hareketli ayrıntılar: baca dumanı, sallanan ağaçlar ve başaklar, akan çeşme ve dere,
+  dalgalanan bayrak, bulut gölgeleri, konfeti.
+- Düğünde köy kararır, halay alanı ve oyuncular öne çıkar; halay başı kırmızı mendil sallar.
+- Modern arayüz: cam efektli başlık, bildirimler ve etiketler; Nunito yazı tipi.
+
 ## 0.4.0 — 2026-11-28
 
 - Ayrıntılı belgeler: [Kurulum ve kullanım kılavuzu](docs/KURULUM.md),

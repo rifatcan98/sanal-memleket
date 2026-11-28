@@ -29,12 +29,14 @@
   const EMOJI = {
     agac: '🌳', cit: '🪵', tavuk: '🐔', ev: '🏠', cesme: '⛲', firin: '🍞',
     kahvehane: '☕', meydan: '🏛️', kopru: '🌉', dugun_salonu: '💒',
+    degirmen: '🌬️', okul: '🏫', hamam: '♨️',
   };
   const LABEL = {
     agac: 'ağaç', cit: 'çit', tavuk: 'tavuk', ev: 'ev', cesme: 'çeşme', firin: 'fırın',
     kahvehane: 'kahvehane', meydan: 'köy meydanı', kopru: 'köprü', dugun_salonu: 'düğün salonu',
+    degirmen: 'yel değirmeni', okul: 'köy okulu', hamam: 'hamam',
   };
-  const BIG = new Set(['meydan', 'kopru', 'dugun_salonu']);
+  const BIG = new Set(['meydan', 'kopru', 'dugun_salonu', 'degirmen', 'okul', 'hamam']);
   const SHIRTS = ['#e0663f', '#3f86c9', '#8a5cc2', '#2f9e78', '#e3a22a', '#d24d7e', '#4f68d6', '#6aa84f'];
   const SKINS = ['#f3cfa8', '#e5b388', '#c99067', '#f6dcc2'];
   const HAIR = ['#3a2a1f', '#6b4a2f', '#1f1a17', '#a5652e', '#d9b36a'];
@@ -50,6 +52,7 @@
   if (transparent) document.body.classList.add('transparent');
   if (params.get('guides') === '1') document.body.classList.add('guides');
   const saatParam = (params.get('saat') || '').trim();
+  const muted = params.get('sessiz') === '1'; // Yönetim panelindeki önizleme ses çıkarmaz.
 
   const $ = (id) => document.getElementById(id);
   const stage = $('stage');
@@ -115,7 +118,7 @@
   }
 
   // ---------- gece-gündüz ----------
-  const sky = { light: 1, night: 0, dark: 0, warm: 0, hours: 12 };
+  const sky = { light: 1, night: 0, dark: 0, warm: 0, hours: 12, over: 0 };
   const DEFAULT_EFFECTS = { clouds: true, smoke: true, fireflies: true, sway: true };
   const view = () => (snap && snap.view) || {};
   const fx = (name) => {
@@ -151,7 +154,11 @@
     sky.dark = Math.round(sky.night * Math.max(0, Math.min(1, darkness)) * 40) / 40;
     sky.warm = Math.round(warm * 20) / 20;
     sky.hours = h;
-    const key = `${sky.dark}|${sky.warm}`;
+    // Yağmurlu ya da karlı havada güneş kapanır: renkler grileşir.
+    const weather = view().weather || 'acik';
+    sky.over = weather === 'yagmur' ? 0.35 : weather === 'kar' ? 0.2 : 0;
+    if (sky.over) sky.warm = 0;
+    const key = `${sky.dark}|${sky.warm}|${sky.over}`;
     if (key !== tintKey) {
       tintKey = key;
       tintCache.clear();
@@ -166,6 +173,13 @@
     const n = sky.dark;
     const w = sky.warm * (1 - n * 0.6);
     r *= 1 + 0.1 * w; g *= 1 + 0.01 * w; b *= 1 - 0.18 * w;
+    if (sky.over) {
+      const o = sky.over;
+      const lum = r * 0.3 + g * 0.55 + b * 0.15;
+      r = (r + (lum - r) * o * 0.8) * (1 - o * 0.25);
+      g = (g + (lum - g) * o * 0.8) * (1 - o * 0.25);
+      b = (b + (lum - b) * o * 0.8) * (1 - o * 0.2);
+    }
     r = r * (1 - 0.64 * n) + 14 * n;
     g = g * (1 - 0.56 * n) + 20 * n;
     b = b * (1 - 0.32 * n) + 44 * n;
@@ -173,6 +187,44 @@
     tintCache.set(hex, c);
     return c;
   }
+
+  // ---------- mevsimler ----------
+  function currentSeason() {
+    const v = view().season || 'auto';
+    if (v !== 'auto') return v;
+    const m = new Date().getMonth() + 1;
+    if (m >= 3 && m <= 5) return 'ilkbahar';
+    if (m >= 6 && m <= 8) return 'yaz';
+    if (m >= 9 && m <= 11) return 'sonbahar';
+    return 'kis';
+  }
+  const PALETTES = {
+    yaz: {
+      meadow: ['#86bf5e', '#5f9d46'], meadowTuft: '#5a9140', top: '#a3d168', check: '#9ac661', tuft: '#7fb04c',
+      lipL: '#6ea443', lipR: '#5a8c37', path: '#e6d3a3', pathEdge: '#cdb27c',
+      soil: '#8f6a40', furrow: '#73522f', flowers: 90,
+      trees: [['#5fae4a', '#7cc95c'], ['#4f9c49', '#6dbb57'], ['#78b844', '#97d15a'], ['#3f8f52', '#5aaa66']],
+    },
+    ilkbahar: {
+      meadow: ['#93cc66', '#69a84c'], meadowTuft: '#63a046', top: '#aedb70', check: '#a4d267', tuft: '#88bd52',
+      lipL: '#74ad47', lipR: '#5f933a', path: '#e8d6a8', pathEdge: '#cfb582',
+      soil: '#8f6a40', furrow: '#73522f', flowers: 220, blossom: true,
+      trees: [['#66b84e', '#86d264'], ['#f2a7c3', '#fbc9dc'], ['#7cc04c', '#9ad95f'], ['#f6c1d4', '#fde0ea']],
+    },
+    sonbahar: {
+      meadow: ['#b7b35c', '#8d8a42'], meadowTuft: '#8a8236', top: '#c7c46c', check: '#bdba63', tuft: '#a39f4d',
+      lipL: '#9a9844', lipR: '#837f37', path: '#e2cc98', pathEdge: '#c6a873',
+      soil: '#8f6a40', furrow: '#73522f', flowers: 25, leaves: true,
+      trees: [['#d9822b', '#f0a43a'], ['#c0532b', '#e07a3a'], ['#d9b02b', '#f0cf4a'], ['#a8662c', '#cf8a3c']],
+    },
+    kis: {
+      meadow: ['#eef3f7', '#d6dfe8'], meadowTuft: '#c9d4de', top: '#f1f5f9', check: '#e7edf3', tuft: '#d3dde6',
+      lipL: '#f4f7fa', lipR: '#dfe7ee', path: '#ddd6c8', pathEdge: '#c9c0ae',
+      soil: '#e3e9ef', furrow: '#cbd5de', flowers: 0, snow: true,
+      trees: [['#4f8a5f', '#e9f0f5'], ['#4a7f58', '#f1f5f8'], ['#5a9468', '#e4ecf2'], ['#3f7a52', '#eef3f7']],
+    },
+  };
+  const pal = () => PALETTES[currentSeason()] || PALETTES.yaz;
 
   // Işık hâlesi ve bulut gölgesi için önceden çizilmiş küçük resimler.
   function makeSprite(w, h, paint) {
@@ -349,6 +401,13 @@
     poly([pt(o, cx - wa, B1, zw), pt(o, cx + wa, B1, zw), pt(o, cx, B1, zr)], shade(wall, -0.06));
     poly([pt(o, A0, B0, zw), pt(o, cx, B0, zr), pt(o, cx, B1, zr), pt(o, A0, B1, zw)], shade(roof, 0.1));
     poly([pt(o, cx, B0, zr), pt(o, A1, B0, zw), pt(o, A1, B1, zw), pt(o, cx, B1, zr)], shade(roof, -0.14));
+    if (pal().snow) {
+      // Çatıda kar: mahyadan saçağa doğru üst kısım beyaz.
+      const k = 0.55;
+      const za = zr - rh * k;
+      poly([pt(o, cx - a * k, B0, za), pt(o, cx, B0, zr), pt(o, cx, B1, zr), pt(o, cx - a * k, B1, za)], '#f4f8fb');
+      poly([pt(o, cx, B0, zr), pt(o, cx + a * k, B0, za), pt(o, cx + a * k, B1, za), pt(o, cx, B1, zr)], '#dfe8f0');
+    }
     // Saçak çizgisi
     ctx.strokeStyle = tint(shade(roof, -0.35));
     ctx.lineWidth = Math.max(1, L.tw * 0.025);
@@ -370,6 +429,13 @@
     poly([c00, c01, apex], shade(roof, 0.05));
     poly([c01, c11, apex], shade(roof, -0.02));
     poly([c10, c11, apex], shade(roof, -0.18));
+    if (pal().snow) {
+      const k = 0.5;
+      const m = (p) => [apex[0] + (p[0] - apex[0]) * k, apex[1] + (p[1] - apex[1]) * k];
+      poly([m(c01), m(c11), apex], '#f4f8fb');
+      poly([m(c10), m(c11), apex], '#dfe8f0');
+      poly([m(c00), m(c01), apex], '#eef3f7');
+    }
   }
 
   const faceB = (o, B, u0, u1, z0, z1, cx = 0) => [pt(o, cx + u0, B, z0), pt(o, cx + u1, B, z0), pt(o, cx + u1, B, z1), pt(o, cx + u0, B, z1)];
@@ -413,7 +479,7 @@
   const groundCv = document.createElement('canvas');
 
   function renderGround() {
-    const key = `${L.viewKey}|${L.tw.toFixed(2)}|${tintKey}|${pixelRatio}|${JSON.stringify(plazaGrid())}|${transparent}`;
+    const key = `${L.viewKey}|${L.tw.toFixed(2)}|${tintKey}|${pixelRatio}|${JSON.stringify(plazaGrid())}|${transparent}|${currentSeason()}`;
     if (key === groundKey) return;
     groundKey = key;
     groundCv.width = canvas.width;
@@ -432,13 +498,14 @@
   }
 
   function drawMeadow() {
+    const P = pal();
     const grad = ctx.createLinearGradient(0, 0, 0, STAGE_H);
-    grad.addColorStop(0, tint('#86bf5e'));
-    grad.addColorStop(1, tint('#5f9d46'));
+    grad.addColorStop(0, tint(P.meadow[0]));
+    grad.addColorStop(1, tint(P.meadow[1]));
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, STAGE_W, STAGE_H);
     // Çimen öbekleri ve kır çiçekleri
-    ctx.strokeStyle = tint('#5a9140');
+    ctx.strokeStyle = tint(P.meadowTuft);
     ctx.lineWidth = 3;
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -452,8 +519,8 @@
       ctx.lineTo(x + 1, y - 12);
     }
     ctx.stroke();
-    const flowers = ['#ffffff', '#ffe066', '#ff9ec7', '#c9a7ff'];
-    for (let i = 0; i < 90; i++) {
+    const flowers = P.leaves ? ['#d9822b', '#c0532b', '#e0b13a'] : ['#ffffff', '#ffe066', '#ff9ec7', '#c9a7ff'];
+    for (let i = 0; i < P.flowers; i++) {
       const x = rand01(i * 5.3 + 2) * STAGE_W;
       const y = rand01(i * 2.9 + 3) * STAGE_H;
       ellipse(x, y, 4, 3, flowers[i % flowers.length]);
@@ -469,14 +536,15 @@
   function drawFieldSoil() {
     const top = L.fieldTop;
     if (top > STAGE_H) return;
-    ctx.fillStyle = tint('#8f6a40');
+    const P = pal();
+    ctx.fillStyle = tint(P.soil);
     ctx.fillRect(0, top, STAGE_W, STAGE_H - top);
     const { gap, start } = fieldLines();
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, top, STAGE_W, STAGE_H - top);
     ctx.clip();
-    ctx.strokeStyle = tint('#73522f');
+    ctx.strokeStyle = tint(P.furrow);
     ctx.lineWidth = 14;
     ctx.beginPath();
     for (let c = start; c < STAGE_H + gap; c += gap) {
@@ -504,6 +572,7 @@
 
   function drawIsland() {
     const { gw, gh, D, tw, vx, vy } = L;
+    const P = pal();
     const n = iso(vx, vy);
     const e = iso(vx + gw, vy);
     const s = iso(vx + gw, vy + gh);
@@ -521,8 +590,8 @@
     const lip = D * 0.28;
     poly([[w.x, w.y], [s.x, s.y], [s.x, s.y + D], [w.x, w.y + D]], '#9b6c44');
     poly([[s.x, s.y], [e.x, e.y], [e.x, e.y + D], [s.x, s.y + D]], '#7d5535');
-    poly([[w.x, w.y], [s.x, s.y], [s.x, s.y + lip], [w.x, w.y + lip]], '#6ea443');
-    poly([[s.x, s.y], [e.x, e.y], [e.x, e.y + lip], [s.x, s.y + lip]], '#5a8c37');
+    poly([[w.x, w.y], [s.x, s.y], [s.x, s.y + lip], [w.x, w.y + lip]], P.lipL);
+    poly([[s.x, s.y], [e.x, e.y], [e.x, e.y + lip], [s.x, s.y + lip]], P.lipR);
     ctx.strokeStyle = tint('#86603c');
     ctx.lineWidth = Math.max(2, D * 0.08);
     ctx.beginPath();
@@ -532,8 +601,8 @@
     ctx.stroke();
 
     // Çimen üst yüzey ve hafif kareli doku
-    poly([[n.x, n.y], [e.x, e.y], [s.x, s.y], [w.x, w.y]], '#a3d168');
-    ctx.fillStyle = tint('#9ac661');
+    poly([[n.x, n.y], [e.x, e.y], [s.x, s.y], [w.x, w.y]], P.top);
+    ctx.fillStyle = tint(P.check);
     for (let ty = vy; ty < vy + gh; ty++) {
       for (let tx = vx + (ty % 2); tx < vx + gw; tx += 2) {
         const a = iso(tx, ty);
@@ -547,8 +616,8 @@
 
     // Meydandan dört yöne toprak yol ve meydan alanı
     const p = plazaGrid();
-    const path1 = '#e6d3a3';
-    const edge = '#cdb27c';
+    const path1 = P.path;
+    const edge = P.pathEdge;
     const strip = (pts) => {
       poly(pts.map(([x, y]) => [x, y + 2]), edge);
       poly(pts, path1);
@@ -562,7 +631,7 @@
     ellipse(c.x, c.y, rx, rx / 2, path1);
 
     // Çimen öbekleri
-    ctx.strokeStyle = tint('#7fb04c');
+    ctx.strokeStyle = tint(P.tuft);
     ctx.lineWidth = Math.max(1.5, tw * 0.04);
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -575,6 +644,14 @@
       ctx.lineTo(q.x + k, q.y - k * 1.2);
     }
     ctx.stroke();
+    if (P.leaves || P.blossom) {
+      const cols = P.leaves ? ['#d9822b', '#c0532b', '#e0b13a'] : ['#ffffff', '#ff9ec7', '#ffe066'];
+      const n = Math.min(260, gw * gh * 0.5);
+      for (let i = 0; i < n; i++) {
+        const q = iso(vx + rand01(i * 3.7 + 2) * gw, vy + rand01(i * 6.1 + 7) * gh);
+        ellipse(q.x, q.y, tw * 0.035, tw * 0.02, cols[i % cols.length]);
+      }
+    }
   }
 
   // ---------- canlı katmanlar: tarla, bulut gölgeleri, ateş böcekleri ----------
@@ -703,11 +780,12 @@
   function drawHouse(o, b, now) {
     const u = L.tw;
     const v = hash(b.id);
+    const level = Math.max(1, Math.min(3, b.level || 1));
     const wall = WALLS[v % WALLS.length];
     const roof = ROOFS[(v >>> 4) % ROOFS.length];
-    const two = (v >>> 8) % 4 === 0;
-    const a = 0.27;
-    const bb = 0.24;
+    const two = level >= 2;
+    const a = level >= 3 ? 0.29 : 0.27;
+    const bb = level >= 3 ? 0.25 : 0.24;
     const h = u * (two ? 0.62 : 0.4);
     const rh = u * 0.26;
     box(o, { a, b: bb, h }, wall, null);
@@ -721,14 +799,33 @@
     windowQ(faceA(o, a, -0.15, -0.03, z0, z1), (v >>> 14) % 2 === 0);
     windowQ(faceA(o, a, 0.05, 0.17, z0, z1), (v >>> 15) % 3 !== 0);
     if (two) {
-      const y0 = u * 0.4;
-      const y1 = u * 0.52;
+      // Katlar arası silme
+      poly(faceB(o, bb + 0.005, -a, a, u * 0.36, u * 0.385), shade(wall, -0.18));
+      poly(faceA(o, a + 0.005, -bb, bb, u * 0.36, u * 0.385), shade(wall, -0.3));
+      const y0 = u * 0.43;
+      const y1 = u * 0.55;
       windowQ(faceB(o, bb, -0.18, -0.06, y0, y1), (v >>> 16) % 2 === 0);
       windowQ(faceB(o, bb, 0.06, 0.18, y0, y1), (v >>> 17) % 2 === 0);
       windowQ(faceA(o, a, -0.1, 0.06, y0, y1), (v >>> 18) % 2 === 0);
     }
+    if (level >= 3) {
+      // Cumba (balkon): ön yüzde çıkıntı ve korkuluk
+      const z = u * 0.385;
+      box(o, { a: 0.13, b: 0.05, cx: 0, cy: bb + 0.05, z0: z - u * 0.03, h: u * 0.03 }, '#b98a5e');
+      ctx.strokeStyle = tint('#7a5236');
+      ctx.lineWidth = Math.max(1, u * 0.018);
+      ctx.beginPath();
+      for (let i = 0; i <= 6; i++) {
+        const ga = -0.13 + (i / 6) * 0.26;
+        ctx.moveTo(...pt(o, ga, bb + 0.1, z));
+        ctx.lineTo(...pt(o, ga, bb + 0.1, z + u * 0.08));
+      }
+      ctx.moveTo(...pt(o, -0.13, bb + 0.1, z + u * 0.08));
+      ctx.lineTo(...pt(o, 0.13, bb + 0.1, z + u * 0.08));
+      ctx.stroke();
+    }
     // Saksı çiçekleri
-    if ((v >>> 20) % 2 === 0) {
+    if ((v >>> 20) % 2 === 0 || level >= 2) {
       poly(faceB(o, bb + 0.02, 0.11, 0.23, z0 - u * 0.03, z0), '#a0583a');
       ellipse(...pt(o, 0.17, bb + 0.03, z0 + u * 0.005), u * 0.05, u * 0.022, ['#ff6b8b', '#ffd166', '#f78c6b'][(v >>> 21) % 3]);
     }
@@ -739,7 +836,69 @@
     box(o, { a: 0.04, b: 0.04, cx: ccx, cy: ccy, z0: h + rh * 0.4, h: rh * 0.9 }, '#9a7764');
     const [sx, sy] = pt(o, ccx, ccy, h + rh * 1.3);
     smoke(sx, sy, (v % 97) / 97, now);
+    if (level >= 3) drawGarden(o, v, now);
     return h + rh;
+  }
+
+  /** Bahçeli konak: önde alçak çit, çalı ve çiçekler. */
+  function drawGarden(o, v, now) {
+    const u = L.tw;
+    const wood = '#c79a68';
+    ctx.strokeStyle = tint(shade(wood, -0.15));
+    ctx.lineWidth = Math.max(1, u * 0.022);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    const e = 0.47;
+    for (const z of [0.05, 0.1]) {
+      ctx.moveTo(...pt(o, -e, e, u * z));
+      ctx.lineTo(...pt(o, e, e, u * z));
+      ctx.lineTo(...pt(o, e, -e, u * z));
+    }
+    for (let i = 0; i <= 8; i++) {
+      const t = -e + (i / 8) * 2 * e;
+      ctx.moveTo(...pt(o, t, e, 0));
+      ctx.lineTo(...pt(o, t, e, u * 0.12));
+      ctx.moveTo(...pt(o, e, t, 0));
+      ctx.lineTo(...pt(o, e, t, u * 0.12));
+    }
+    ctx.stroke();
+    const P = pal();
+    const bush = P.snow ? '#e9f0f5' : P.leaves ? '#c9822f' : '#5aa64a';
+    const [bx, by] = pt(o, 0.36, 0.33, 0);
+    ellipse(bx, by - u * 0.06, u * 0.07, u * 0.06, bush);
+    ellipse(bx + u * 0.02, by - u * 0.09, u * 0.04, u * 0.03, shade(bush, 0.2));
+    if (!P.snow) {
+      for (let i = 0; i < 5; i++) {
+        const [fx0, fy0] = pt(o, -0.38 + i * 0.12, 0.4, 0);
+        ellipse(fx0, fy0 - u * 0.02, u * 0.018, u * 0.018, ['#ff6b8b', '#ffd166', '#ffffff', '#c9a7ff'][(v + i) % 4]);
+      }
+    }
+  }
+
+  /** Dalgalanan Türk bayrağı (direğin dibi x, y). */
+  function drawFlag(x, y, pole, now) {
+    const u = L.tw;
+    ctx.strokeStyle = tint('#d9d9d9');
+    ctx.lineWidth = Math.max(1, u * 0.02);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, y - pole);
+    ctx.stroke();
+    const fw = u * 0.3;
+    const fh = u * 0.19;
+    const wave = (t) => Math.sin(now / 260 - t * 4) * u * 0.025 * t;
+    ctx.beginPath();
+    ctx.moveTo(x, y - pole);
+    for (let i = 1; i <= 8; i++) ctx.lineTo(x + (fw * i) / 8, y - pole + wave(i / 8));
+    for (let i = 8; i >= 0; i--) ctx.lineTo(x + (fw * i) / 8, y - pole + fh + wave(i / 8));
+    ctx.closePath();
+    ctx.fillStyle = tint('#e30a17');
+    ctx.fill();
+    const mx = x + fw * 0.38;
+    const my = y - pole + fh / 2 + wave(0.38);
+    ellipse(mx, my, fh * 0.26, fh * 0.26, '#ffffff');
+    ellipse(mx + fh * 0.07, my, fh * 0.21, fh * 0.21, '#e30a17');
+    ellipse(mx + fh * 0.3, my, fh * 0.07, fh * 0.07, '#ffffff');
   }
 
   function drawFountain(o, b, now) {
@@ -883,27 +1042,7 @@
     // Bayrak direği ve dalgalanan bayrak
     const [fx, fy] = pt(o, 0, 0, th + u * 0.34);
     const pole = u * 0.32;
-    ctx.strokeStyle = tint('#d9d9d9');
-    ctx.lineWidth = Math.max(1, u * 0.02);
-    ctx.beginPath();
-    ctx.moveTo(fx, fy);
-    ctx.lineTo(fx, fy - pole);
-    ctx.stroke();
-    const fw = u * 0.3;
-    const fh = u * 0.19;
-    const wave = (t) => Math.sin(now / 260 - t * 4) * u * 0.025 * t;
-    ctx.beginPath();
-    ctx.moveTo(fx, fy - pole);
-    for (let i = 1; i <= 8; i++) ctx.lineTo(fx + (fw * i) / 8, fy - pole + wave(i / 8));
-    for (let i = 8; i >= 0; i--) ctx.lineTo(fx + (fw * i) / 8, fy - pole + fh + wave(i / 8));
-    ctx.closePath();
-    ctx.fillStyle = tint('#e30a17');
-    ctx.fill();
-    const mx = fx + fw * 0.38;
-    const my = fy - pole + fh / 2 + wave(0.38);
-    ellipse(mx, my, fh * 0.26, fh * 0.26, '#ffffff');
-    ellipse(mx + fh * 0.07, my, fh * 0.21, fh * 0.21, '#e30a17');
-    ellipse(mx + fh * 0.3, my, fh * 0.07, fh * 0.07, '#ffffff');
+    drawFlag(fx, fy, pole, now);
     lamps.slice(2).forEach(drawLamp);
     return th + u * 0.34 + pole;
   }
@@ -986,9 +1125,135 @@
     return h + u * 0.32;
   }
 
+  function drawWindmill(o, b, now) {
+    const u = L.tw;
+    const stone = '#f1ece2';
+    box(o, { a: 0.24, b: 0.24, h: u * 0.08 }, '#bdb3a2');
+    // Konik gövde: üst üste daralan kutular
+    const steps = 5;
+    for (let i = 0; i < steps; i++) {
+      const k = 0.2 - i * 0.018;
+      box(o, { a: k, b: k, z0: u * (0.08 + i * 0.14), h: u * 0.14 }, stone, i === steps - 1 ? undefined : null);
+    }
+    const top = u * (0.08 + steps * 0.14);
+    poly(faceB(o, 0.2, -0.05, 0.05, u * 0.08, u * 0.3), '#6d4a35');
+    windowQ(faceB(o, 0.164, -0.04, 0.04, u * 0.45, u * 0.55), true);
+    windowQ(faceA(o, 0.146, -0.04, 0.04, u * 0.55, u * 0.65), true);
+    pyramid(o, { a: 0.15, b: 0.15, zw: top, rh: u * 0.28 }, '#6b4a35');
+    // Pervane: ön yüzde döner (rüzgâr kapalıysa yavaş).
+    const [hx, hy] = pt(o, 0, 0.19, top - u * 0.02);
+    const speed = fx('sway') ? 1 / 700 : 1 / 2600;
+    const ang = now * speed;
+    const len = u * 0.62;
+    for (let i = 0; i < 4; i++) {
+      const t = ang + (i * Math.PI) / 2;
+      const dx = Math.cos(t);
+      const dy = Math.sin(t) * 0.92;
+      const px = -dy;
+      const py = dx;
+      const w0 = u * 0.03;
+      const w1 = u * 0.1;
+      const sail = [
+        [hx + dx * len * 0.2 + px * w0, hy + dy * len * 0.2 + py * w0],
+        [hx + dx * len + px * w0, hy + dy * len + py * w0],
+        [hx + dx * len + px * w1, hy + dy * len + py * w1],
+        [hx + dx * len * 0.25 + px * w1, hy + dy * len * 0.25 + py * w1],
+      ];
+      poly(sail, '#f7f1e3');
+      ctx.strokeStyle = tint('#6b4a35');
+      ctx.lineWidth = Math.max(1.5, u * 0.025);
+      ctx.beginPath();
+      ctx.moveTo(hx, hy);
+      ctx.lineTo(hx + dx * len, hy + dy * len);
+      ctx.stroke();
+    }
+    ellipse(hx, hy, u * 0.04, u * 0.04, '#4a3324');
+    return top + u * 0.6;
+  }
+
+  function drawSchool(o, b, now) {
+    const u = L.tw;
+    const wall = '#f5e7c6';
+    const a = 0.4;
+    const bb = 0.26;
+    const h = u * 0.46;
+    box(o, { a, b: bb, h }, wall, null);
+    // Taban şeridi
+    poly(faceB(o, bb + 0.003, -a, a, 0, u * 0.06), '#c98f5a');
+    poly(faceA(o, a + 0.003, -bb, bb, 0, u * 0.06), '#a8744a');
+    poly(faceB(o, bb, -0.07, 0.07, 0, u * 0.25), '#4d6f99');
+    for (const ga of [-0.3, -0.18, 0.18, 0.3]) windowQ(faceB(o, bb, ga - 0.05, ga + 0.05, u * 0.16, u * 0.34));
+    for (const gb of [-0.14, 0, 0.14]) windowQ(faceA(o, a, gb - 0.05, gb + 0.05, u * 0.16, u * 0.34));
+    gable(o, { a: a + 0.05, b: bb + 0.04, wa: a, zw: h, rh: u * 0.22 }, '#c0453a', wall);
+    // Zil kulesi
+    box(o, { a: 0.06, b: 0.06, z0: h + u * 0.12, h: u * 0.12 }, wall, null);
+    const [bx, by] = pt(o, 0, 0.06, h + u * 0.18);
+    ellipse(bx, by, u * 0.03, u * 0.035, '#e0b13a');
+    pyramid(o, { a: 0.08, b: 0.08, zw: h + u * 0.24, rh: u * 0.12 }, '#c0453a');
+    // Bahçede bayrak direği
+    const [fx2, fy2] = pt(o, -0.42, 0.42, 0);
+    drawFlag(fx2, fy2, u * 0.75, now);
+    return h + u * 0.4;
+  }
+
+  function drawDome(x, y, r, color) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, r, r * 0.5, 0, 0, Math.PI);
+    ctx.ellipse(x, y, r, r * 0.95, 0, Math.PI, Math.PI * 2);
+    ctx.fillStyle = tint(color);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(x - r * 0.3, y - r * 0.45, r * 0.3, r * 0.22, -0.5, 0, Math.PI * 2);
+    ctx.fillStyle = tint(shade(color, 0.3));
+    ctx.fill();
+    if (pal().snow) {
+      ctx.beginPath();
+      ctx.ellipse(x, y - r * 0.55, r * 0.7, r * 0.42, 0, Math.PI, Math.PI * 2);
+      ctx.fillStyle = tint('#f4f8fb');
+      ctx.fill();
+    }
+  }
+
+  function drawHamam(o, b, now) {
+    const u = L.tw;
+    const stone = '#e9dcc5';
+    const a = 0.36;
+    const bb = 0.32;
+    const h = u * 0.3;
+    box(o, { a, b: bb, h }, stone, shade(stone, 0.05));
+    // Taş sıraları
+    ctx.strokeStyle = tint(shade(stone, -0.18));
+    ctx.lineWidth = Math.max(1, u * 0.012);
+    ctx.beginPath();
+    for (const z of [0.1, 0.2]) {
+      ctx.moveTo(...pt(o, -a, bb, u * z));
+      ctx.lineTo(...pt(o, a, bb, u * z));
+      ctx.lineTo(...pt(o, a, -bb, u * z));
+    }
+    ctx.stroke();
+    poly(faceB(o, bb, -0.07, 0.07, 0, u * 0.22), '#7a4b31');
+    poly(faceB(o, bb + 0.003, -0.09, 0.09, u * 0.22, u * 0.25), '#b98a5e');
+    for (const gb of [-0.18, 0.18]) windowQ(faceA(o, a, gb - 0.05, gb + 0.05, u * 0.1, u * 0.2), true, '#ffcf8a');
+    // Kubbeler
+    const domes = [[-0.18, -0.16, 0.13], [0.18, -0.16, 0.11], [0, 0.05, 0.2]];
+    for (const [ga, gb, r] of domes) {
+      const [x, y] = pt(o, ga, gb, h);
+      drawDome(x, y, u * r * 1.1, '#cfd6dc');
+      // Fil gözü pencereler
+      for (let i = 0; i < 3; i++) ellipse(x - u * r * 0.4 + i * u * r * 0.4, y - u * r * 0.55, u * 0.012, u * 0.01, '#fdf6d8');
+    }
+    const [tx, ty] = pt(o, 0, 0.05, h + u * 0.2);
+    ellipse(tx, ty, u * 0.02, u * 0.03, '#e0b13a');
+    // Buhar
+    smoke(tx, ty - u * 0.02, (b.id % 7) / 7, now, 1.2);
+    smoke(...pt(o, -0.18, -0.16, h + u * 0.14), (b.id % 5) / 5 + 0.3, now, 0.9);
+    return h + u * 0.25;
+  }
+
   const DRAW = {
     ev: drawHouse, cesme: drawFountain, firin: drawBakery, kahvehane: drawCoffeehouse,
     meydan: drawPlaza, kopru: drawBridge, dugun_salonu: drawWeddingHall,
+    degirmen: drawWindmill, okul: drawSchool, hamam: drawHamam,
   };
 
   // ---------- süslemeler ----------
@@ -1000,18 +1265,37 @@
     ctx.globalAlpha = 1;
     box(o, { a: 0.03, b: 0.03, h: u * 0.22 }, '#8b5e3c');
     const sway = fx('sway') ? Math.sin(now / 1200 + (v % 100)) * u * 0.018 : 0;
-    const greens = [['#5fae4a', '#7cc95c'], ['#4f9c49', '#6dbb57'], ['#78b844', '#97d15a'], ['#3f8f52', '#5aaa66']];
-    const [dark, light] = greens[v % greens.length];
+    const P = pal();
     if (v % 5 === 0) {
-      // Çam
+      // Çam: her mevsim yeşil, kışın uçları karlı.
       for (let k = 0; k < 3; k++) {
         const y = o.y - u * (0.2 + k * 0.14);
         const w = u * (0.2 - k * 0.045);
         const s = sway * (1 + k * 0.5);
-        poly([[o.x - w + s, y], [o.x + w + s, y], [o.x + s * 1.3, y - u * 0.24]], k % 2 ? light : dark);
+        poly([[o.x - w + s, y], [o.x + w + s, y], [o.x + s * 1.3, y - u * 0.24]], k % 2 ? '#4f9c49' : '#3f8f52');
+        if (P.snow) poly([[o.x - w * 0.45 + s * 1.1, y - u * 0.13], [o.x + w * 0.45 + s * 1.1, y - u * 0.13], [o.x + s * 1.3, y - u * 0.24]], '#f4f8fb');
       }
       return u * 0.7;
     }
+    if (P.snow) {
+      // Kışın yapraksız dallar, üstünde kar.
+      ctx.strokeStyle = tint('#7a5236');
+      ctx.lineWidth = Math.max(1.5, u * 0.03);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      const tx = o.x + sway;
+      const ty = o.y - u * 0.5;
+      ctx.moveTo(o.x, o.y - u * 0.2);
+      ctx.lineTo(tx, ty);
+      for (const [dx, dy] of [[-0.14, 0.38], [0.13, 0.4], [-0.08, 0.5], [0.09, 0.52]]) {
+        ctx.moveTo(o.x + sway * 0.6, o.y - u * (dy - 0.12));
+        ctx.lineTo(o.x + u * dx + sway, o.y - u * dy);
+      }
+      ctx.stroke();
+      ellipse(tx, ty, u * 0.05, u * 0.025, '#f4f8fb');
+      return u * 0.6;
+    }
+    const [dark, light] = P.trees[v % P.trees.length];
     const s = (v % 3) * 0.02 + 1;
     ellipse(o.x - u * 0.06 + sway * 0.6, o.y - u * 0.3 * s, u * 0.14, u * 0.13, dark);
     ellipse(o.x + u * 0.07 + sway * 0.6, o.y - u * 0.31 * s, u * 0.13, u * 0.12, dark);
@@ -1103,6 +1387,66 @@
     }
   }
 
+  /**
+   * Köylünün günlük işi saate göre değişir: sabah tarla ve çeşme, gündüz tarla ve meydan,
+   * akşam kahvehane, gece (evi varsa) evinin önü.
+   */
+  function pickDestination(w) {
+    const h = sky.hours;
+    const B = snap.buildings;
+    const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const of = (type) => B.filter((b) => b.type === type);
+    const home = B.find((b) => b.type === 'ev' && b.owner === w.uid);
+    let opts;
+    if (h >= 22 || h < 6) opts = [['home', 0.7], ['plaza', 0.2], ['wander', 0.1]];
+    else if (h < 9) opts = [['field', 0.4], ['fountain', 0.25], ['home', 0.1], ['wander', 0.25]];
+    else if (h < 17) opts = [['field', 0.35], ['fountain', 0.15], ['plaza', 0.2], ['wander', 0.3]];
+    else opts = [['cafe', 0.5], ['plaza', 0.25], ['home', 0.1], ['wander', 0.15]];
+    let r = Math.random();
+    let job = 'wander';
+    for (const [j, prob] of opts) {
+      if (r < prob) {
+        job = j;
+        break;
+      }
+      r -= prob;
+    }
+    let dest = null;
+    let stay = 0.5 + Math.random() * 2.5;
+    if (job === 'home' && home) {
+      dest = { gx: home.x + 0.5 + (Math.random() - 0.5) * 0.2, gy: home.y + 0.95 };
+      stay = 12 + Math.random() * 18;
+    } else if (job === 'cafe' && of('kahvehane').length) {
+      const b = pickOne(of('kahvehane'));
+      dest = { gx: b.x + 0.5 + (Math.random() < 0.5 ? -0.26 : 0.26), gy: b.y + 0.5 + 0.44 };
+      stay = 8 + Math.random() * 10;
+    } else if (job === 'fountain' && of('cesme').length) {
+      const b = pickOne(of('cesme'));
+      const a = Math.random() * Math.PI * 2;
+      dest = { gx: b.x + 0.5 + Math.cos(a) * 0.42, gy: b.y + 0.5 + Math.sin(a) * 0.42 };
+      stay = 2 + Math.random() * 4;
+    } else if (job === 'plaza') {
+      const c = plazaGrid();
+      const a = Math.random() * Math.PI * 2;
+      const rr = 0.7 + Math.random() * 0.8;
+      dest = { gx: c.gx + Math.cos(a) * rr, gy: c.gy + Math.sin(a) * rr };
+      stay = 3 + Math.random() * 6;
+    } else if (job === 'field') {
+      // Köyün ön kenarı, aşağıdaki tarlaya bakan taraf.
+      dest = Math.random() < 0.5
+        ? { gx: L.vx + L.gw - 0.35, gy: L.vy + 0.6 + Math.random() * (L.gh - 1.2) }
+        : { gx: L.vx + 0.6 + Math.random() * (L.gw - 1.2), gy: L.vy + L.gh - 0.35 };
+      stay = 5 + Math.random() * 8;
+    }
+    const inView = (q) => q.gx > L.vx + 0.15 && q.gy > L.vy + 0.15 && q.gx < L.vx + L.gw - 0.15 && q.gy < L.vy + L.gh - 0.15;
+    if (!dest || !inView(dest)) {
+      dest = randomPoint();
+      job = 'wander';
+      stay = 0.5 + Math.random() * 2.5;
+    }
+    return { ...dest, stay, job };
+  }
+
   function halayOrder() {
     // Halay başı: muhtar ekrandaysa o, yoksa haftanın en büyük destekçisi.
     const list = [...walkers.values()];
@@ -1143,10 +1487,13 @@
       const dy = w.tgy - w.gy;
       const d = Math.hypot(dx, dy);
       if (d < 0.05) {
-        const t = randomPoint();
+        // Vardığı yerde işine göre bekler (kahvehanede oturur, tarlada çalışır), sonra yeni hedef seçer.
+        w.pause = w.stay || 0.5 + Math.random() * 2.5;
+        const t = pickDestination(w);
         w.tgx = t.gx;
         w.tgy = t.gy;
-        w.pause = 0.5 + Math.random() * 2.5;
+        w.stay = t.stay;
+        w.job = t.job;
         continue;
       }
       const step = Math.min(d, speed * dt);
@@ -1450,6 +1797,11 @@
   const spot = { id: null, until: 0, idx: -1 };
 
   function updateSpotlight(now) {
+    if (cam.cur) {
+      spot.id = cam.cur.buildingId;
+      spot.until = 0;
+      return;
+    }
     if (!snap.buildings.length || snap.dugun.active) {
       spot.id = null;
       return;
@@ -1470,9 +1822,101 @@
     glow(o.x, o.y, L.tw * 0.9, 0.35 + pulse * 0.25);
   }
 
+  // ---------- kamera: !evim yazanın evine yaklaşır ----------
+  const homeQueue = [];
+  const cam = { cur: null, k: 0, px: 0, py: 0 };
+  const CAM_MS = 6500;
+  const easeIO = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+
+  function requestHome(e) {
+    if (homeQueue.length >= 4 || homeQueue.some((q) => q.uid === e.uid) || (cam.cur && cam.cur.uid === e.uid)) return;
+    homeQueue.push({ uid: e.uid, nick: e.nick, buildingId: e.buildingId });
+  }
+
+  function updateCamera(now) {
+    if (!cam.cur && homeQueue.length) {
+      cam.cur = homeQueue.shift();
+      cam.cur.t0 = now;
+      Sound.play('home');
+    }
+    if (!cam.cur) {
+      cam.k = 0;
+      return;
+    }
+    const t = now - cam.cur.t0;
+    const b = snap.buildings.find((x) => x.id === cam.cur.buildingId);
+    if (!b || t > CAM_MS) {
+      cam.cur = null;
+      cam.k = 0;
+      return;
+    }
+    cam.k = Math.min(easeIO(t / 800), easeIO((CAM_MS - t) / 800));
+    const o = iso(b.x + 0.5, b.y + 0.5, L.tw * 0.35);
+    cam.px = o.x;
+    cam.py = o.y;
+  }
+
+  function camParams() {
+    const Z = Math.max(1.4, Math.min(2.6, 220 / L.tw));
+    const z = 1 + (Z - 1) * cam.k;
+    return { z, sx: cam.px + (STAGE_W / 2 - cam.px) * cam.k, sy: cam.py + (860 - cam.py) * cam.k };
+  }
+  function applyCam() {
+    if (cam.k <= 0) return;
+    const { z, sx, sy } = camParams();
+    ctx.translate(sx, sy);
+    ctx.scale(z, z);
+    ctx.translate(-cam.px, -cam.py);
+  }
+  function camMap(x, y) {
+    if (cam.k <= 0) return [x, y];
+    const { z, sx, sy } = camParams();
+    return [(x - cam.px) * z + sx, (y - cam.py) * z + sy];
+  }
+
+  // ---------- hava: yağmur ve kar ----------
+  function drawWeather(now) {
+    const w = view().weather;
+    if (w === 'yagmur') {
+      ctx.fillStyle = 'rgba(40,52,75,.12)';
+      ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+      ctx.strokeStyle = 'rgba(210,225,255,.5)';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      const H = STAGE_H + 80;
+      const W = STAGE_W + 300;
+      for (let i = 0; i < 170; i++) {
+        const sp = 1.1 + rand01(i * 1.9) * 0.5;
+        const y = ((rand01(i * 2.3) * H + now * sp) % H) - 40;
+        const x = ((((rand01(i * 1.3) * W - y * 0.25) % W) + W) % W) - 150;
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - 7, y + 28);
+      }
+      ctx.stroke();
+    } else if (w === 'kar') {
+      ctx.fillStyle = 'rgba(255,255,255,.9)';
+      const H = STAGE_H + 20;
+      for (let i = 0; i < 170; i++) {
+        const sp = 0.04 + rand01(i * 3.1) * 0.05;
+        const y = ((rand01(i * 2.7) * H + now * sp) % H) - 10;
+        const x = rand01(i * 1.7) * STAGE_W + Math.sin(now / 1300 + i) * 18;
+        const r = 2 + rand01(i * 4.3) * 3.5;
+        ctx.globalAlpha = 0.55 + rand01(i) * 0.45;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
   // ---------- kare çizimi ----------
   function drawWorld(now, dt) {
     renderGround();
+    updateCamera(now);
+    ctx.save();
+    applyCam();
     ctx.drawImage(groundCv, 0, 0, STAGE_W, STAGE_H);
     drawField(now);
     updateSpotlight(now);
@@ -1518,7 +1962,9 @@
           top = (DRAW[b.type] || drawHouse)(o, b, now);
         }
         const anchor = { ax: o.x, ay: o.y - top * 0.6, who: b.owner };
-        if (age < 20) {
+        if (cam.cur && cam.cur.buildingId === b.id) {
+          labels.push({ key: `h${b.id}`, kind: 'label', style: 'pill', text: `🏠 ${cam.cur.nick}${b.type === 'ev' && (b.level || 1) > 1 ? ' ' + '⭐'.repeat((b.level || 1) - 1) : ''}`, x: o.x, y: o.y - top - 26, size: 26, priority: 300, ...anchor, who: `home-${b.owner}` });
+        } else if (age < 20) {
           labels.push({ key: `b${b.id}`, kind: 'label', text: b.ownerNick, x: o.x, y: o.y + L.tw * 0.45, size: 28, color: '#ffd36b', priority: 80 + (20 - age) / 20, ...anchor });
         } else if (b.id === spot.id) {
           labels.push({ key: `b${b.id}`, kind: 'label', style: 'pill', text: `${EMOJI[b.type] || '🏠'} ${b.ownerNick}`, x: o.x, y: o.y - top - 30, size: 28, priority: 70, ...anchor });
@@ -1561,7 +2007,13 @@
     if (snap.dugun.active) drawHalayChain(halayOrder().list.map((w) => halayPts.get(w.uid)).filter(Boolean));
     drawFireflies(now);
     drawParticles(dt);
-    // Yazılar en üstte ve çakışmadan yerleştirilir.
+    ctx.restore();
+    drawWeather(now);
+    // Yazılar en üstte ve çakışmadan yerleştirilir (kamera yakınlaştırınca konumları taşınır).
+    for (const l of labels) {
+      [l.x, l.y] = camMap(l.x, l.y);
+      if (l.ax !== undefined) [l.ax, l.ay] = camMap(l.ax, l.ay);
+    }
     drawOverlays(placeOverlays(labels));
   }
 
@@ -1618,6 +2070,220 @@
     requestAnimationFrame(frame);
   }
 
+  // ---------- ses ----------
+  // Tüm sesler tarayıcıda üretilir (ses dosyası yok). OBS'te kaynağın sesi açık olmalı;
+  // normal tarayıcıda sayfaya bir kez tıklamak gerekebilir. ?sessiz=1 ile sayfa ses çıkarmaz.
+  const Sound = (() => {
+    let ac = null;
+    let master = null;
+    let noiseBuf = null;
+    let nextBeat = 0;
+    let beat = 0;
+    const lastPlayed = {};
+    const settings = () => view().sound || {};
+    const enabled = () => !muted && settings().enabled !== false;
+
+    function audio() {
+      if (!enabled()) return null;
+      if (!ac) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        ac = new AC();
+        master = ac.createGain();
+        master.connect(ac.destination);
+      }
+      if (ac.state === 'suspended') ac.resume().catch(() => {});
+      const vol = settings().volume === undefined ? 0.6 : Number(settings().volume);
+      master.gain.value = Math.max(0, Math.min(1, vol)) * 0.5;
+      return ac;
+    }
+
+    function tone(freq, start, dur, { type = 'triangle', gain = 0.3, to = null, vib = 0 } = {}) {
+      const o = ac.createOscillator();
+      const g = ac.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, start);
+      if (to) o.frequency.exponentialRampToValueAtTime(to, start + dur);
+      if (vib) {
+        const lfo = ac.createOscillator();
+        const lg = ac.createGain();
+        lfo.frequency.value = 6;
+        lg.gain.value = vib;
+        lfo.connect(lg);
+        lg.connect(o.frequency);
+        lfo.start(start);
+        lfo.stop(start + dur + 0.05);
+      }
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.exponentialRampToValueAtTime(gain, start + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      o.connect(g);
+      g.connect(master);
+      o.start(start);
+      o.stop(start + dur + 0.05);
+    }
+
+    function noise(start, dur, { gain = 0.3, filter = 'bandpass', freq = 1200, q = 1 } = {}) {
+      if (!noiseBuf) {
+        noiseBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.5), ac.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      const src = ac.createBufferSource();
+      src.buffer = noiseBuf;
+      const f = ac.createBiquadFilter();
+      f.type = filter;
+      f.frequency.value = freq;
+      f.Q.value = q;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(gain, start);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      src.connect(f);
+      f.connect(g);
+      g.connect(master);
+      src.start(start);
+      src.stop(start + dur + 0.02);
+    }
+
+    const note = (n) => 440 * 2 ** ((n - 69) / 12);
+    const seq = (notes, step, opts, delay = 0) => {
+      const t = ac.currentTime + 0.02 + delay;
+      notes.forEach((n, i) => n && tone(note(n), t + i * step, step * 1.8, opts));
+    };
+
+    const SFX = {
+      join: () => tone(660, ac.currentTime + 0.01, 0.14, { type: 'sine', gain: 0.22, to: 990 }),
+      decor: () => seq([84, 88], 0.08, { type: 'sine', gain: 0.16 }),
+      building: () => {
+        const t = ac.currentTime + 0.01;
+        noise(t, 0.07, { gain: 0.6, freq: 800, q: 3 });
+        noise(t + 0.17, 0.07, { gain: 0.6, freq: 800, q: 3 });
+        seq([72, 76, 79, 84], 0.09, { gain: 0.2 }, 0.34);
+      },
+      upgrade: () => seq([72, 76, 79, 84, 88, 91], 0.07, { gain: 0.18 }),
+      fanfare: () => {
+        seq([67, 72, 76, 79, 0, 76, 79, 84], 0.12, { gain: 0.22 });
+        seq([55, 60, 64, 67, 0, 64, 67, 72], 0.12, { gain: 0.12, type: 'square' });
+      },
+      home: () => seq([79, 84, 88], 0.14, { type: 'sine', gain: 0.22 }),
+      harvest: () => seq([72, 74, 76, 79, 81, 84], 0.08, { gain: 0.2 }),
+      soft: () => seq([76], 0.1, { type: 'sine', gain: 0.15 }),
+    };
+    const MIN_GAP = { decor: 300, join: 250, soft: 400 };
+
+    function play(name) {
+      try {
+        const now = performance.now();
+        if (now - (lastPlayed[name] || 0) < (MIN_GAP[name] || 120)) return;
+        lastPlayed[name] = now;
+        if (!audio()) return;
+        (SFX[name] || (() => {}))();
+      } catch (err) {
+        /* ses çalınamazsa oyun etkilenmez */
+      }
+    }
+
+    // Düğün müziği: davul (düm-tek) ve zurna, 120 vuruş/dk.
+    const DRUM = ['D', '', 't', '', 'D', 'D', 't', ''];
+    const ZURNA = [[69, 1], [70, 1], [73, 1], [74, 2], [73, 1], [70, 1], [69, 2], [0, 1],
+      [74, 1], [73, 1], [70, 1], [69, 1], [67, 1], [69, 3]];
+    function musicTick() {
+      try {
+        const on = snap && snap.dugun && snap.dugun.active && enabled() && settings().music !== false;
+        if (!on) {
+          nextBeat = 0;
+          return;
+        }
+        if (!audio()) return;
+        const step = 60 / 120 / 2;
+        if (!nextBeat || nextBeat < ac.currentTime) nextBeat = ac.currentTime + 0.05;
+        while (nextBeat < ac.currentTime + 0.3) {
+          const d = DRUM[beat % DRUM.length];
+          if (d === 'D') {
+            tone(120, nextBeat, 0.28, { type: 'sine', gain: 0.7, to: 45 });
+            noise(nextBeat, 0.05, { gain: 0.15, filter: 'lowpass', freq: 400 });
+          } else if (d === 't') {
+            noise(nextBeat, 0.05, { gain: 0.25, filter: 'highpass', freq: 2500 });
+          }
+          if (beat % 32 === 0) {
+            let t = nextBeat;
+            for (const [n, len] of ZURNA) {
+              if (n) tone(note(n + 12), t, len * step * 0.95, { type: 'sawtooth', gain: 0.05, vib: 7 });
+              t += len * step;
+            }
+          }
+          nextBeat += step;
+          beat++;
+        }
+      } catch (err) {
+        /* yoksay */
+      }
+    }
+    setInterval(musicTick, 100);
+    // Tarayıcılar sesi ancak bir tıklamadan sonra açar.
+    window.addEventListener('pointerdown', () => audio(), { passive: true });
+    return { play };
+  })();
+
+  // ---------- yayın sonu özeti ----------
+  let summaryTimer = null;
+  const fmtNum = (n) => Number(n || 0).toLocaleString('tr-TR');
+  function showSummary(sum) {
+    const el = $('summary');
+    $('sum-name').textContent = sum.villageName;
+    const grid = $('sum-grid');
+    grid.replaceChildren();
+    const stats = [
+      ['⏱️', `${fmtNum(sum.minutes)} dk`, 'yayın'], ['👋', fmtNum(sum.joined), 'yeni köylü'],
+      ['💬', fmtNum(sum.comments), 'yorum'], ['❤️', fmtNum(sum.likes), 'beğeni'],
+      ['🎁', fmtNum(sum.gifts), 'hediye'], ['🏠', fmtNum(sum.buildings), 'yeni bina'],
+      ['⬆️', fmtNum(sum.upgrades), 'büyüyen ev'], ['🏘️', fmtNum(sum.houses), 'köydeki hane'],
+    ];
+    for (const [icon, value, label] of stats) {
+      const d = document.createElement('div');
+      d.className = 'stat';
+      const i = document.createElement('span');
+      i.className = 'i';
+      i.textContent = icon;
+      const v = document.createElement('b');
+      v.textContent = value;
+      const l = document.createElement('small');
+      l.textContent = label;
+      d.append(i, v, l);
+      grid.append(d);
+    }
+    const top = $('sum-top');
+    top.replaceChildren();
+    if (sum.top.length) {
+      const h = document.createElement('div');
+      h.className = 'top-h';
+      h.textContent = 'Bu yayının destekçileri';
+      top.append(h);
+      sum.top.forEach((t, i) => {
+        const r = document.createElement('div');
+        r.className = 'top-r';
+        const n = document.createElement('b');
+        n.textContent = t.nick;
+        r.append(['🥇', '🥈', '🥉'][i] + ' ', n, ` · ${fmtNum(t.diamonds)} 💎`);
+        top.append(r);
+      });
+    }
+    el.classList.add('show');
+    Sound.play('fanfare');
+    for (let i = 0; i < 80; i++) {
+      particles.push({
+        x: Math.random() * STAGE_W, y: 300 + Math.random() * 100, vx: (Math.random() - 0.5) * 80, vy: 60 + Math.random() * 120,
+        life: 5, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 8, color: CONFETTI[i % CONFETTI.length],
+      });
+    }
+    clearTimeout(summaryTimer);
+    summaryTimer = setTimeout(hideSummary, 60000);
+  }
+  function hideSummary() {
+    clearTimeout(summaryTimer);
+    $('summary').classList.remove('show');
+  }
+
   // ---------- başlık, bildirimler ----------
   function renderHud() {
     $('village-name').textContent = snap.name;
@@ -1657,6 +2323,15 @@
     }
     $('crop-fill').style.width = `${Math.round(snap.crop * 100)}%`;
     $('crop-count').textContent = `${snap.harvests} hasat`;
+
+    const q = snap.goal;
+    $('quest').style.display = q && q.enabled ? '' : 'none';
+    if (q && q.enabled) {
+      const short = { degirmen: 'Değirmen', okul: 'Okul', hamam: 'Hamam' }[q.reward] || q.rewardLabel;
+      $('quest-label').textContent = q.done ? `✅ ${short}` : `${EMOJI[q.reward] || '🤝'} ${short}`;
+      $('quest-count').textContent = q.done ? 'tamam' : `%${Math.floor((q.current / q.target) * 100)}`;
+      $('quest-fill').style.width = `${q.done ? 100 : Math.min(100, (q.current / q.target) * 100)}%`;
+    }
   }
 
   function toast(parts, big = false, icon = '✨') {
@@ -1724,6 +2399,35 @@
 
   function handle(e) {
     switch (e.type) {
+      case 'home':
+        markActive(e.uid);
+        requestHome(e);
+        break;
+      case 'home_none':
+        markActive(e.uid);
+        toast([{ b: e.nick }, ', henüz evin yok. Orta hediyeyle ev yaptırabilirsin!'], false, '🏠');
+        Sound.play('soft');
+        break;
+      case 'upgrade': {
+        const b = e.building;
+        markActive(b.owner);
+        born.set(b.id, performance.now());
+        sparkle(b);
+        const what = e.level >= 3 ? 'bahçeli konağa çevirdi' : `${e.level} katlı yaptı`;
+        toast([{ b: b.ownerNick }, ` evini ${what}`], e.level >= 3, e.level >= 3 ? '🏡' : '⬆️');
+        Sound.play('upgrade');
+        break;
+      }
+      case 'goal_complete':
+        banner(`Ortak görev tamam! ${EMOJI[e.building.type] || ''}`, `Beğenileriniz köye ${e.label} kazandırdı`);
+        Sound.play('fanfare');
+        break;
+      case 'summary':
+        showSummary(e.summary);
+        break;
+      case 'summary_hide':
+        hideSummary();
+        break;
       case 'say':
         markActive(e.uid);
         bubbles.set(e.uid, { text: e.text, until: performance.now() + BUBBLE_MS });
@@ -1732,15 +2436,20 @@
         markActive(e.building.owner);
         born.set(e.building.id, performance.now());
         sparkle(e.building);
-        toast([{ b: e.building.ownerNick }, ` ${LABEL[e.building.type] || e.label} yaptırdı`], BIG.has(e.building.type), EMOJI[e.building.type] || '🏠');
+        if (e.tier !== 'gorev') {
+          toast([{ b: e.building.ownerNick }, ` ${LABEL[e.building.type] || e.label} yaptırdı`], BIG.has(e.building.type), EMOJI[e.building.type] || '🏠');
+          Sound.play(BIG.has(e.building.type) ? 'fanfare' : 'building');
+        }
         break;
       case 'decor':
         markActive(e.decor.owner);
+        Sound.play('decor');
         batched('decor', e.decor.ownerNick, (first, more) =>
           toast([{ b: first }, more ? ` ve ${more} kişi köyü süsledi` : ` ${LABEL[e.decor.type] || e.label} ekledi`], false, more ? '🌳' : EMOJI[e.decor.type] || '🌿'));
         break;
       case 'villager_join':
         markActive(e.uid);
+        Sound.play('join');
         batched('join', e.nick, (first, more) =>
           toast([{ b: first }, more ? ` ve ${more} kişi köye taşındı` : ' köye taşındı'], false, '👋'));
         break;
@@ -1749,6 +2458,7 @@
         break;
       case 'milestone':
         banner(e.message);
+        Sound.play('fanfare');
         break;
       case 'dugun_start':
         banner('Köy düğünü başladı! 💃', 'Davullar çalıyor, herkes halaya!');
@@ -1757,9 +2467,11 @@
         toast(['Düğün bitti, eline sağlık köy!'], true, '🎉');
         break;
       case 'harvest':
+        Sound.play('harvest');
         banner('Hasat zamanı! 🌾', `Beğenilerinizle ${e.harvests}. hasat toplandı`);
         break;
       case 'muhtar':
+        Sound.play('fanfare');
         banner(`Haftanın muhtarı: ${e.nick} 🎖️`, '"!isim Yeni Ad" yazıp köyün adını değiştirebilir');
         break;
       case 'rename':

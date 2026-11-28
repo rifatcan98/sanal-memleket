@@ -94,7 +94,8 @@ test('en büyük boyuta gelince hata vermez, grid_full olayı döner', () => {
   const max = config.village.maxGridWidth * config.village.maxGridHeight;
   let full = 0;
   for (let i = 0; i < max + 5; i++) {
-    const e = v.handleGift(s, config, { uid: 'x', nick: 'X', diamonds: 20 }, T0);
+    // Farklı izleyiciler: aynı kişinin hediyesi yeni ev yerine evini büyütür.
+    const e = v.handleGift(s, config, { uid: `x${i}`, nick: 'X', diamonds: 20 }, T0);
     if (e.some((x) => x.type === 'grid_full')) full++;
   }
   assert.ok(full >= 5);
@@ -186,4 +187,64 @@ test('görünüm ayarları doğrulanır, kayıtta saklanır ve döngü saati ile
   assert.equal(migrated.view.timeMode, 'fixed');
   assert.equal(migrated.view.effects.fireflies, true);
   assert.equal(v.snapshot(migrated, config).view.timeMode, 'fixed');
+});
+
+test('evi olan tekrar orta hediye gönderirse evi büyür; en üst seviyeden sonra yeni ev yapılır', () => {
+  const s = fresh();
+  const gift = () => v.handleGift(s, config, { uid: 'ayse', nick: 'Ayşe', diamonds: 30 }, T0);
+  gift();
+  const up = gift().find((e) => e.type === 'upgrade');
+  assert.equal(up.level, 2);
+  gift();
+  assert.equal(s.buildings.length, 1);
+  assert.equal(s.buildings[0].level, 3);
+  assert.equal(v.houseCount(s), 3);
+  const e = gift();
+  assert.ok(e.some((x) => x.type === 'building'));
+  assert.equal(s.buildings.length, 2);
+  assert.equal(v.snapshot(s, config).houses, 4);
+});
+
+test('!evim yazan, kendi evini görür; evi yoksa bilgi olayı döner', () => {
+  const s = fresh();
+  const none = v.handleChat(s, config, { uid: 'ali', nick: 'Ali', text: '!evim' }, T0);
+  assert.ok(none.some((e) => e.type === 'home_none' && e.uid === 'ali'));
+  v.handleGift(s, config, { uid: 'ali', nick: 'Ali', diamonds: 30 }, T0);
+  const home = v.handleChat(s, config, { uid: 'ali', nick: 'Ali', text: '!Evim' }, T0).find((e) => e.type === 'home');
+  assert.equal(home.buildingId, s.buildings[0].id);
+});
+
+test('haftalık ortak görev beğenilerle dolar, ödül binası bir kez verilir ve hafta kapanınca sıfırlanır', () => {
+  const s = fresh();
+  const target = config.weeklyGoal.likes;
+  const e = v.handleLike(s, config, { uid: 'a', nick: 'A', count: target }, T0);
+  const done = e.find((x) => x.type === 'goal_complete');
+  assert.equal(done.building.type, 'degirmen');
+  assert.equal(done.building.owner, '__koy');
+  assert.ok(v.snapshot(s, config).goal.done);
+  const again = v.handleLike(s, config, { uid: 'a', nick: 'A', count: target }, T0);
+  assert.ok(!again.some((x) => x.type === 'goal_complete'));
+  v.closeWeek(s, T0);
+  const g = v.snapshot(s, config).goal;
+  assert.equal(g.done, false);
+  assert.equal(g.current, 0);
+  assert.equal(g.reward, 'okul');
+});
+
+test('yayın özeti yorum, beğeni, hediye ve en büyük destekçileri sayar', () => {
+  const s = fresh();
+  v.startSession(s, T0);
+  v.handleChat(s, config, { uid: 'a', nick: 'A', text: 'selam' }, T0);
+  v.handleLike(s, config, { uid: 'a', nick: 'A', count: 40 }, T0);
+  v.handleGift(s, config, { uid: 'b', nick: 'B', diamonds: 30 }, T0);
+  v.handleGift(s, config, { uid: 'c', nick: 'C', diamonds: 1 }, T0);
+  const sum = v.sessionSummary(s, T0 + 30 * 60000);
+  assert.equal(sum.minutes, 30);
+  assert.equal(sum.comments, 1);
+  assert.equal(sum.likes, 40);
+  assert.equal(sum.gifts, 2);
+  assert.equal(sum.diamonds, 31);
+  assert.equal(sum.buildings, 1);
+  assert.equal(sum.joined, 3);
+  assert.equal(sum.top[0].nick, 'B');
 });

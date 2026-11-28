@@ -1,5 +1,23 @@
 # Değişiklik günlüğü
 
+## 0.7.0 — 2026-11-28 · Ev seviyeleri, !evim, mevsimler, ses ve yayın özeti
+
+- **`!evim`:** Yorumda `!evim` yazan izleyicinin evine kamera yaklaşır, ev parlar ve adı görünür.
+  Evi yoksa nasıl ev yaptıracağını söyleyen bir bildirim çıkar.
+- **Ev seviyeleri:** Evi olan izleyicinin orta hediyesi yeni ev yerine evini büyütür:
+  2 katlı ev, sonra balkonlu ve bahçeli konak. Her kat bir hane sayılır (hedefler hane sayısıyla ilerler).
+- **Haftalık ortak görev:** Tüm beğeniler birlikte bir çubuğu doldurur (varsayılan 20.000);
+  dolunca köye sırayla yel değirmeni, okul ve hamam yapılır. Başlıkta üçüncü çubuk olarak görünür.
+- **Mevsimler ve hava:** İlkbahar (çiçekler, pembe ağaçlar), yaz, sonbahar (sarı-turuncu ağaçlar,
+  yapraklar), kış (kar, karlı çatılar, yapraksız ağaçlar). Yağmur ve kar yağışı. Panelden ya da takvime göre.
+- **Köylülerin işi:** Saate göre tarla, çeşme, meydan, akşam kahvehane, gece evinin önü.
+- **Ses:** Katılma, süs, bina, ev büyütme, hedef, hasat sesleri ve düğünde davul-zurna;
+  tarayıcıda üretilir. Panelden açılıp kapanır, ses seviyesi ayarlanır. Panel önizlemesi sessizdir.
+- **Yayın sonu özeti:** Süre, yeni köylü, yorum, beğeni, hediye, yeni bina, büyüyen ev,
+  hane ve en büyük 3 destekçi. Panelden ya da TikTok yayını bitince kendiliğinden gösterilir.
+- Yeni binalar: yel değirmeni (dönen pervane), köy okulu (bayrak, zil kulesi), hamam (kubbeler, buhar).
+- Panele yeni senaryolar: ortak görevi tamamla, bir evi konağa çevir, `!evim` yazdır.
+
 ## 0.6.0 — 2026-11-28 · Panelden gece-gündüz ayarı
 
 - Yönetim panelinde **Görünüm: gece-gündüz** bölümü: gerçek saat, sabit saat (sabah, öğle,

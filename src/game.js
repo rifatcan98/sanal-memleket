@@ -73,6 +73,22 @@ class Game {
     return this.state.view;
   }
 
+  /** Yayın istatistiklerini sıfırlar (yayına başlarken). */
+  startSession() {
+    this.emit(village.startSession(this.state));
+  }
+
+  /** Yayın sonu özetini overlay'de gösterir. */
+  showSummary() {
+    const summary = village.sessionSummary(this.state);
+    this.emit([{ type: 'summary', summary }]);
+    return summary;
+  }
+
+  hideSummary() {
+    this.emit([{ type: 'summary_hide' }]);
+  }
+
   /** Test için: hafta kapanmasını beklemeden birini muhtar yapar. */
   setMuhtar({ uid, nick }) {
     const id = String(uid || '').trim();

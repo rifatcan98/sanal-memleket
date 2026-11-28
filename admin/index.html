@@ -106,6 +106,10 @@
   .view-sub.show { display: block; }
   .fx { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font-size: 13px; }
   .fx label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .seg.s5 { grid-template-columns: repeat(5, 1fr); }
+  .seg.s5 button { font-size: 12px; padding: 7px 2px; }
+  #session-box { margin-top: 12px; padding: 10px 12px; background: var(--panel2); border-radius: 8px; font-size: 13px; }
+  #session-box b { color: var(--accent); }
 </style>
 </head>
 <body>
@@ -180,7 +184,7 @@
   <div class="col" id="preview-col">
     <section>
       <h2>Telefonda görünüm <small>canlı önizleme</small></h2>
-      <div class="phone"><iframe id="preview" src="/overlay/" title="Overlay önizlemesi"></iframe></div>
+      <div class="phone"><iframe id="preview" src="/overlay/?sessiz=1" title="Overlay önizlemesi"></iframe></div>
       <div class="preview-bar">
         <label class="row" style="gap:6px;color:var(--muted);font-size:12px"><input type="checkbox" id="guides"> TikTok'un kapattığı alanları göster</label>
         <button class="sm" id="reload-preview">Önizlemeyi yenile</button>
@@ -200,12 +204,22 @@
         <dt>Ekin</dt><dd><span id="s-harvest">-</span><div class="progress"><div id="s-crop-bar"></div></div></dd>
         <dt>Ekrandaki köylü</dt><dd id="s-villagers">-</dd>
         <dt>Düğün</dt><dd id="s-dugun">-</dd>
+        <dt>Ortak görev</dt><dd><span id="s-goal">-</span><div class="progress"><div id="s-goal-bar"></div></div></dd>
       </dl>
       <ol id="board"></ol>
       <div class="row" style="margin-top:10px">
         <button class="primary" id="btn-week">Haftayı kapat</button>
         <button id="btn-dugun">💃 Düğünü başlat</button>
         <a href="/api/export"><button>Kaydı indir</button></a>
+      </div>
+      <div id="session-box">
+        <div id="session-stats">Bu yayın: -</div>
+        <div class="row" style="margin-top:8px">
+          <button id="btn-session-start" title="Yorum, beğeni ve hediye sayaçlarını sıfırlar">▶ Yayına başla</button>
+          <button class="primary" id="btn-summary">📋 Yayın sonu özetini göster</button>
+          <button class="sm" id="btn-summary-hide">Gizle</button>
+        </div>
+        <p class="hint">TikTok yayını bitince özet kendiliğinden gösterilir. Yeni yayında önce "Yayına başla"ya basın.</p>
       </div>
     </section>
 
@@ -235,6 +249,20 @@
         <label class="f">Bir gün kaç dakikada geçsin? <output id="o-cycle" style="color:var(--accent)">10 dk</output></label>
         <input type="range" id="r-cycle" min="1" max="60" step="1" value="10">
       </div>
+      <label class="f">Mevsim</label>
+      <div class="seg s5" id="season">
+        <button data-season="auto" title="Takvime göre">📅 Takvim</button>
+        <button data-season="ilkbahar">🌸 İlkbahar</button>
+        <button data-season="yaz">☀️ Yaz</button>
+        <button data-season="sonbahar">🍂 Sonbahar</button>
+        <button data-season="kis">❄️ Kış</button>
+      </div>
+      <label class="f">Hava</label>
+      <div class="seg" id="weather">
+        <button data-weather="acik">🌤️ Açık</button>
+        <button data-weather="yagmur">🌧️ Yağmur</button>
+        <button data-weather="kar">🌨️ Kar</button>
+      </div>
       <label class="f">Gece karanlığı <output id="o-dark" style="color:var(--accent)">%100</output></label>
       <input type="range" id="r-dark" min="0" max="100" step="5" value="100">
       <p class="hint">Telefonda gece çok karanlık görünüyorsa düşürün. Pencereler ve fenerler yine yanar.</p>
@@ -245,6 +273,14 @@
         <label><input type="checkbox" data-fx="fireflies" checked> ✨ Ateş böcekleri</label>
         <label><input type="checkbox" data-fx="sway" checked> 🌾 Rüzgâr (ağaç, başak)</label>
       </div>
+      <label class="f">Ses <output id="o-vol" style="color:var(--accent)">%60</output></label>
+      <div class="fx">
+        <label><input type="checkbox" id="snd-on" checked> 🔊 Ses efektleri</label>
+        <label><input type="checkbox" id="snd-music" checked> 🥁 Düğünde davul-zurna</label>
+      </div>
+      <input type="range" id="r-vol" min="0" max="100" step="5" value="60" style="margin-top:6px">
+      <p class="hint">Ses, OBS / LIVE Studio'daki overlay'den çıkar (kaynağın sesini açın). Paneldeki önizleme sessizdir.
+        Overlay'i normal tarayıcıda açtıysanız sesin başlaması için sayfaya bir kez tıklayın.</p>
     </section>
 
     <section>
@@ -272,6 +308,9 @@
         <button data-scn="next">🏠 Sonraki hedefe kadar doldur</button>
         <button data-scn="wedding">💃 Düğüne kadar doldur</button>
         <button data-scn="harvest">🌾 Hasat getir</button>
+        <button data-scn="quest">🤝 Ortak görevi tamamla</button>
+        <button data-scn="upgrade">⬆️ Bir evi konağa çevir</button>
+        <button data-scn="home">🏠 !evim yazdır</button>
       </div>
       <div id="scn-status" class="hint"></div>
     </section>

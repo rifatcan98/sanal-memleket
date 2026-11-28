@@ -20,6 +20,7 @@ izleyicinin evi ertesi gün de yerinde durur.
 | Orta hediye (10–99 elmas) | Adına ev, çeşme, fırın veya kahvehane yapılır |
 | Evi olan tekrar orta hediye gönderir | Yeni ev yerine **evi büyür**: 2 katlı ev, sonra balkonlu ve bahçeli konak |
 | `!evim` yazar | Kamera o kişinin evine yaklaşır, ev parlar ve adı görünür |
+| `!ben` yazar | Kamera o kişinin köylüsüne yaklaşır, köylünün altında halka ve üstünde ok çıkar |
 | `!kadın` / `!erkek` yazar (ör. `!kadın 3`) | Köylüsü kadın ya da erkek olur; numara 6 modelden birini seçer |
 | Büyük hediye (100+ elmas) | Köy meydanı, köprü veya düğün salonu yapılır |
 | Haftanın en çok destek vereni olur | **Muhtar** seçilir, `!isim Yeni Ad` yazarak köyün adını değiştirebilir |
@@ -132,9 +133,11 @@ Sadece tek bir sayfada denemek için adrese saat de yazabilirsiniz (panel ayarı
 - Akşamüstü: `http://127.0.0.1:3000/overlay/?saat=19`
 - Bir günü 90 saniyede izlemek için: `http://127.0.0.1:3000/overlay/?saat=dongu`
 
-Telefonda kalabalık isimler okunmadığı için köylülerin adı yalnızca son bir dakikada
-yorum yazdıklarında ya da hediye gönderdiklerinde görünür; yazdıkları yorum da
-başlarının üstünde konuşma balonu olarak çıkar.
+Kalabalıkta ekran karışmasın diye köylünün adı yalnızca yorum yazdıktan ya da hediye
+gönderdikten sonraki 10 saniye görünür ve aynı anda en fazla 5 isim (en son yazanlar)
+gösterilir. Yazan kişinin köylüsünün ayağının altında parlayan bir halka, başının üstünde
+zıplayan bir ok çıkar; böylece izleyici kendini bulur. Konuşma balonu aynı anda en fazla 2 tanedir.
+Kendini bulamayan izleyici `!ben` yazar, kamera köylüsüne yaklaşır.
 
 İsimler hiçbir zaman üst üste binmez: Her yazı çizilmeden önce yer kontrolü yapılır,
 doluysa yakına kaydırılıp ince bir çizgiyle sahibine bağlanır, yer yoksa önemi düşük

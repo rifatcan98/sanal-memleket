@@ -462,6 +462,12 @@ function handleChat(state, config, { uid, nick, text }, now = Date.now()) {
     events.push(...setLook(state, { uid, nick, gender: female.includes(word) ? 'k' : 'e', model: arg }, now));
   }
 
+  const find = (config.chat.findCommands || ['!ben', '!neredeyim']).map((c) => c.toLocaleLowerCase('tr'));
+  if (find.includes(word)) {
+    const v = touchVillager(state, uid, nick, now);
+    if (v) events.push({ type: 'find', uid: v.villager.uid, nick: v.villager.nick });
+  }
+
   const home = (config.chat.homeCommand || '!evim').toLocaleLowerCase('tr');
   if (lower === home || lower.startsWith(home + ' ')) {
     const id = String(uid || '').trim();

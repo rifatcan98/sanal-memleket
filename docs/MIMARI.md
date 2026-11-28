@@ -76,6 +76,7 @@ Sunucu her değişiklikte `/events` akışına `{ events: [...], snapshot: {...}
 | `villagers_left` | Uzun süre görünmeyen köylüler ekrandan çıktı |
 | `upgrade` | Bir ev büyüdü (`level`; yayıncı hediyesiyse `free: true`) |
 | `look` | Köylünün görünümü değişti (`gender`, `model`) |
+| `find` | `!ben` yazıldı (kamera köylüye gider) |
 | `house_max` | Yayıncı büyütmek istedi ama ev zaten en üst seviyede |
 | `home`, `home_none` | `!evim` yazıldı (kamera eve gider / evi yok) |
 | `goal_complete` | Haftalık ortak görev tamamlandı |

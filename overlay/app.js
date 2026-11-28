@@ -23,8 +23,12 @@
   const STAGE_W = 1080;
   const STAGE_H = 1920;
   const MAP_BOTTOM = 1330; // Köy, TikTok'un yorum alanının (1300+) hemen üstünde biter.
-  const NAME_SHOW_MS = 60000; // Bu kadar süre içinde etkileşimde bulunan köylünün adı görünür.
-  const BUBBLE_MS = 6000;
+  // Kalabalıkta okunabilirlik: isim yalnızca kısa süre ve en fazla MAX_NAMES kişi için görünür.
+  const NAME_SHOW_MS = 10000; // Bu kadar süre içinde etkileşimde bulunan köylünün adı görünür.
+  const HIGHLIGHT_MS = 6000; // Yazan kişinin ayağının altındaki halka ve başının üstündeki ok.
+  const MAX_NAMES = 5;
+  const NEW_BUILDING_LABEL_S = 8;
+  const BUBBLE_MS = 5000;
 
   const EMOJI = {
     agac: '🌳', cit: '🪵', tavuk: '🐔', ev: '🏠', cesme: '⛲', firin: '🍞',
@@ -1520,7 +1524,7 @@
   }
 
   function villagerScale() {
-    return Math.max(7, L.tw * 0.145);
+    return Math.max(8, L.tw * 0.17);
   }
 
   function drawVillager(w, now, lead) {
@@ -1539,6 +1543,22 @@
     ellipse(p.x, p.y, r * 0.75, r * 0.3, '#1d3312');
     ctx.globalAlpha = 1;
     ctx.lineCap = 'round';
+    // Yeni yazan kişi kendini bulsun: ayağın altında parlayan halka.
+    const since = recentSet.has(w.uid) ? now - lastActive.get(w.uid) : 1e9;
+    const found = cam.cur && cam.cur.kind === 'walker' && cam.cur.uid === w.uid;
+    if (since < HIGHLIGHT_MS || found) {
+      const fade = found ? 1 : 1 - since / HIGHLIGHT_MS;
+      const pulse = 0.5 + 0.5 * Math.sin(now / 180);
+      ctx.save();
+      ctx.globalAlpha = 0.55 + 0.45 * fade;
+      ctx.strokeStyle = '#ffd36b';
+      ctx.lineWidth = Math.max(2, r * 0.22);
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, r * (1.1 + pulse * 0.25), r * (0.45 + pulse * 0.1), 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      glow(p.x, p.y, r * 2.2, 0.35 * fade);
+    }
 
     if (female) {
       // Kısa görünen bacaklar ve etek / elbise
@@ -1709,6 +1729,11 @@
       }
     }
 
+    if ((since < HIGHLIGHT_MS * 0.6 || found) && !bubbles.has(w.uid)) {
+      // Başın üstünde zıplayan ok
+      const ay = y - r * 3.75 - Math.abs(Math.sin(now / 200)) * r * 0.5;
+      poly([[x - r * 0.4, ay - r * 0.45], [x + r * 0.4, ay - r * 0.45], [x, ay]], '#ffd36b', true);
+    }
     if (w.uid === lead) {
       // Halay başı elindeki kırmızı mendili sallar.
       const hx = x + r * 0.9;
@@ -1792,7 +1817,7 @@
   // Her isim ve balon bir kutu olarak ölçülür ve önem sırasına göre yerleştirilir.
   // Yeri doluysa yakındaki konumlar denenir; hiç yer yoksa o yazı çizilmez.
   const LABEL_PAD = 6;
-  const MAX_BUBBLES = 4;
+  const MAX_BUBBLES = 2;
 
   function measureItem(item) {
     if (item.kind === 'bubble') {
@@ -1823,9 +1848,11 @@
     const placed = [];
     const shown = new Set(); // Aynı kişinin adı ekranda yalnızca bir kez görünsün.
     let count = 0;
+    let names = 0;
     items.sort((a, b) => b.priority - a.priority);
     for (const item of items) {
       if (item.kind === 'bubble' && count >= MAX_BUBBLES) continue;
+      if (item.cap === 'name' && names >= MAX_NAMES) continue;
       if (item.who && shown.has(item.who)) continue;
       const m = measureItem(item);
       const dy = m.h + 2;
@@ -1847,6 +1874,7 @@
         if (item.key) lastSlot.set(item.key, i);
         if (item.who) shown.add(item.who);
         if (item.kind === 'bubble') count++;
+        if (item.cap === 'name') names++;
         break;
       }
     }
@@ -1947,7 +1975,8 @@
 
   function updateSpotlight(now) {
     if (cam.cur) {
-      spot.id = cam.cur.buildingId;
+      // Kamera bir eve ya da köylüye odaklanmışken başka ev tanıtılmaz.
+      spot.id = cam.cur.kind === 'walker' ? null : cam.cur.buildingId;
       spot.until = 0;
       return;
     }
@@ -1977,9 +2006,9 @@
   const CAM_MS = 6500;
   const easeIO = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 
-  function requestHome(e) {
+  function requestHome(e, kind = 'home') {
     if (homeQueue.length >= 4 || homeQueue.some((q) => q.uid === e.uid) || (cam.cur && cam.cur.uid === e.uid)) return;
-    homeQueue.push({ uid: e.uid, nick: e.nick, buildingId: e.buildingId });
+    homeQueue.push({ kind, uid: e.uid, nick: e.nick, buildingId: e.buildingId });
   }
 
   function updateCamera(now) {
@@ -1993,14 +2022,21 @@
       return;
     }
     const t = now - cam.cur.t0;
-    const b = snap.buildings.find((x) => x.id === cam.cur.buildingId);
-    if (!b || t > CAM_MS) {
+    let o = null;
+    if (cam.cur.kind === 'walker') {
+      // !ben: kamera köylüyü takip eder.
+      const w = walkers.get(cam.cur.uid);
+      if (w) o = iso(w.gx, w.gy, villagerScale() * 1.6);
+    } else {
+      const b = snap.buildings.find((x) => x.id === cam.cur.buildingId);
+      if (b) o = iso(b.x + 0.5, b.y + 0.5, L.tw * 0.35);
+    }
+    if (!o || t > CAM_MS) {
       cam.cur = null;
       cam.k = 0;
       return;
     }
     cam.k = Math.min(easeIO(t / 800), easeIO((CAM_MS - t) / 800));
-    const o = iso(b.x + 0.5, b.y + 0.5, L.tw * 0.35);
     cam.px = o.x;
     cam.py = o.y;
   }
@@ -2060,9 +2096,22 @@
     }
   }
 
+  // Halka ve ok yalnızca en son yazan birkaç kişide (aynı anda çok kişi gelirse ekran dolmasın).
+  let recentSet = new Set();
+  function updateRecent(now) {
+    recentSet = new Set(
+      [...lastActive.entries()]
+        .filter(([, t]) => now - t < HIGHLIGHT_MS)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, MAX_NAMES)
+        .map(([uid]) => uid),
+    );
+  }
+
   // ---------- kare çizimi ----------
   function drawWorld(now, dt) {
     renderGround();
+    updateRecent(now);
     updateCamera(now);
     ctx.save();
     applyCam();
@@ -2111,10 +2160,10 @@
           top = (DRAW[b.type] || drawHouse)(o, b, now);
         }
         const anchor = { ax: o.x, ay: o.y - top * 0.6, who: b.owner };
-        if (cam.cur && cam.cur.buildingId === b.id) {
+        if (cam.cur && cam.cur.kind !== 'walker' && cam.cur.buildingId === b.id) {
           labels.push({ key: `h${b.id}`, kind: 'label', style: 'pill', text: `🏠 ${cam.cur.nick}${b.type === 'ev' && (b.level || 1) > 1 ? ' ' + '⭐'.repeat((b.level || 1) - 1) : ''}`, x: o.x, y: o.y - top - 26, size: 26, priority: 300, ...anchor, who: `home-${b.owner}` });
-        } else if (age < 20) {
-          labels.push({ key: `b${b.id}`, kind: 'label', text: b.ownerNick, x: o.x, y: o.y + L.tw * 0.45, size: 28, color: '#ffd36b', priority: 80 + (20 - age) / 20, ...anchor });
+        } else if (age < NEW_BUILDING_LABEL_S) {
+          labels.push({ key: `b${b.id}`, kind: 'label', text: b.ownerNick, x: o.x, y: o.y + L.tw * 0.45, size: 28, color: '#ffd36b', priority: 80 + (NEW_BUILDING_LABEL_S - age) / NEW_BUILDING_LABEL_S, ...anchor });
         } else if (b.id === spot.id) {
           labels.push({ key: `b${b.id}`, kind: 'label', style: 'pill', text: `${EMOJI[b.type] || '🏠'} ${b.ownerNick}`, x: o.x, y: o.y - top - 30, size: 28, priority: 70, ...anchor });
         } else if (b.type === 'meydan' && !snap.dugun.active) {
@@ -2129,7 +2178,11 @@
         const w = e.w;
         const pos = drawVillager(w, now, lead);
         if (snap.dugun.active) halayPts.set(w.uid, pos);
-        const bubble = bubbles.get(w.uid);
+        let bubble = bubbles.get(w.uid);
+        if (bubble && bubble.until <= now) {
+          bubbles.delete(w.uid);
+          bubble = null;
+        }
         const since = now - (lastActive.get(w.uid) || -1e9);
         const r = pos.r;
         const anchor = { key: `w${w.uid}`, ax: pos.x, ay: pos.y - r * 3.2, who: w.uid };
@@ -2138,7 +2191,10 @@
         } else if (w.uid === lead) {
           labels.push({ kind: 'label', text: `🎖️ ${w.nick}`, x: pos.x, y: pos.y - r * 4.4, size: 26, color: '#ffd36b', priority: 60, ...anchor });
         } else if (since < NAME_SHOW_MS) {
-          labels.push({ kind: 'label', text: w.nick, x: pos.x, y: pos.y - r * 4.2, size: 26, color: '#fff', priority: 50 + (1 - since / NAME_SHOW_MS), ...anchor });
+          labels.push({ kind: 'label', cap: 'name', text: w.nick, x: pos.x, y: pos.y - r * 4.2, size: 26, color: '#fff', priority: 50 + (1 - since / NAME_SHOW_MS), ...anchor });
+        }
+        if (cam.cur && cam.cur.kind === 'walker' && cam.cur.uid === w.uid) {
+          labels.push({ kind: 'label', style: 'pill', text: `👋 ${w.nick}`, x: pos.x, y: pos.y - r * 4.6, size: 28, priority: 300, ...anchor, who: `find-${w.uid}` });
         }
       }
     };
@@ -2579,6 +2635,10 @@
       case 'house_max':
         toast([{ b: e.nick }, ' en büyük eve zaten sahip! 🏡'], false, '⭐');
         break;
+      case 'find':
+        markActive(e.uid);
+        requestHome(e, 'walker');
+        break;
       case 'home_none':
         markActive(e.uid);
         toast([{ b: e.nick }, ', henüz evin yok. Orta hediyeyle ev yaptırabilirsin!'], false, '🏠');
@@ -2700,7 +2760,7 @@
   }
 
   // Son yardım baloncuğu sırayla komutları hatırlatır.
-  const TIPS = ['🏠 !evim', '👩 !kadın · 👨 !erkek'];
+  const TIPS = ['🏠 !evim', '👋 !ben', '👩 !kadın · 👨 !erkek'];
   let tip = 0;
   setInterval(() => {
     const el = $('tip-chip');

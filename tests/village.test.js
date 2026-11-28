@@ -282,3 +282,10 @@ test('yayıncı ödeme olmadan ev verir ve büyütür; destekçi tablosuna elmas
   assert.ok(v.giveHouse(s, config, { uid: 'veli', nick: 'Veli', upgrade: true }, T0).some((x) => x.type === 'building'));
   assert.equal(v.houseCount(s), 4);
 });
+
+test('!ben yazan köylüyü bulmak için find olayı döner', () => {
+  const s = fresh();
+  const e = v.handleChat(s, config, { uid: 'ali', nick: 'Ali', text: '!ben' }, T0);
+  assert.ok(e.some((x) => x.type === 'find' && x.uid === 'ali'));
+  assert.ok(s.villagers.ali);
+});

@@ -25,6 +25,10 @@
     "maleCommands": [
       "!erkek",
       "!adam"
+    ],
+    "findCommands": [
+      "!ben",
+      "!neredeyim"
     ]
   },
   "likes": {

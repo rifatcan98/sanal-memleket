@@ -285,6 +285,7 @@
       case 'grid_full': return log('sistem', '⚠️ Köyde boş arsa kalmadı');
       case 'villagers_left': return log('sistem', `${e.uids.length} köylü uzun süre görünmediği için ekrandan çıktı`);
       case 'reset': return log('sistem', '♻️ Köy sıfırlandı');
+      case 'view': return log('sistem', `🌗 Görünüm: ${MODE_TEXT[e.view.timeMode]}${e.view.timeMode === 'fixed' ? ` ${fmtHour(e.view.hour)}` : ''}${e.view.timeMode === 'cycle' ? ` (${e.view.cycleMinutes} dk)` : ''} · gece karanlığı %${Math.round(e.view.nightDarkness * 100)}`);
       default: return undefined;
     }
   }
@@ -557,6 +558,98 @@
     });
   }
 
+  // ---------- görünüm: gece-gündüz ----------
+  const fmtHour = (h) => {
+    const m = Math.round(h * 60) % (24 * 60);
+    return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  };
+  function viewHours(v) {
+    if (!v || v.timeMode === 'auto' || !v.timeMode) {
+      const d = new Date();
+      return d.getHours() + d.getMinutes() / 60;
+    }
+    if (v.timeMode === 'fixed') return v.hour;
+    const elapsed = (Date.now() - v.cycleStartedAt) / 60000;
+    return ((((v.cycleStartHour + (elapsed / v.cycleMinutes) * 24) % 24) + 24) % 24);
+  }
+  function phaseOf(h) {
+    if (h >= 5 && h < 8) return ['🌅', 'Sabah · gün doğuyor'];
+    if (h >= 8 && h < 17.5) return ['☀️', 'Gündüz'];
+    if (h >= 17.5 && h < 21) return ['🌇', 'Akşamüstü · gün batıyor'];
+    return ['🌙', 'Gece · pencereler ve fenerler yanıyor'];
+  }
+  const MODE_TEXT = { auto: 'bilgisayarın saati', fixed: 'sabit saat', cycle: 'hızlı döngü' };
+
+  function renderViewClock() {
+    const v = snap && snap.view;
+    if (!v) return;
+    const h = viewHours(v);
+    const [icon, phase] = phaseOf(h);
+    $('vn-icon').textContent = icon;
+    $('vn-clock').textContent = fmtHour(h);
+    $('vn-phase').textContent = `${phase} · ${MODE_TEXT[v.timeMode] || ''}`;
+  }
+
+  let viewSending = 0;
+  function renderView(v) {
+    if (!v) return;
+    for (const b of document.querySelectorAll('#time-mode button')) b.classList.toggle('on', b.dataset.mode === v.timeMode);
+    $('sub-fixed').classList.toggle('show', v.timeMode === 'fixed');
+    $('sub-cycle').classList.toggle('show', v.timeMode === 'cycle');
+    // Kullanıcı kaydırıcıyı sürüklerken sunucudan gelen değer onu geri itmesin.
+    if (Date.now() - viewSending > 800) {
+      $('r-hour').value = v.hour;
+      $('r-cycle').value = v.cycleMinutes;
+      $('r-dark').value = Math.round(v.nightDarkness * 100);
+      for (const c of document.querySelectorAll('[data-fx]')) c.checked = v.effects[c.dataset.fx] !== false;
+    }
+    $('o-hour').textContent = fmtHour(Number($('r-hour').value));
+    $('hour-mark').style.left = `${(Number($('r-hour').value) / 24) * 100}%`;
+    $('o-cycle').textContent = `${$('r-cycle').value} dk`;
+    $('o-dark').textContent = `%${$('r-dark').value}`;
+    renderViewClock();
+  }
+
+  const viewTimers = {};
+  function sendView(patch, key = 'x', delay = 0) {
+    viewSending = Date.now();
+    clearTimeout(viewTimers[key]);
+    viewTimers[key] = setTimeout(() => post('/api/view/set', patch), delay);
+  }
+
+  function bindView() {
+    for (const b of document.querySelectorAll('#time-mode button')) {
+      b.addEventListener('click', () => {
+        const patch = { timeMode: b.dataset.mode };
+        if (b.dataset.mode === 'fixed') patch.hour = Number($('r-hour').value);
+        sendView(patch);
+      });
+    }
+    for (const b of document.querySelectorAll('[data-hour]')) {
+      b.addEventListener('click', () => {
+        $('r-hour').value = b.dataset.hour;
+        sendView({ timeMode: 'fixed', hour: Number(b.dataset.hour) });
+        renderView(snap && snap.view);
+      });
+    }
+    $('r-hour').addEventListener('input', () => {
+      sendView({ timeMode: 'fixed', hour: Number($('r-hour').value) }, 'hour', 120);
+      renderView(snap && snap.view);
+    });
+    $('r-cycle').addEventListener('input', () => {
+      sendView({ cycleMinutes: Number($('r-cycle').value) }, 'cycle', 250);
+      renderView(snap && snap.view);
+    });
+    $('r-dark').addEventListener('input', () => {
+      sendView({ nightDarkness: Number($('r-dark').value) / 100 }, 'dark', 120);
+      renderView(snap && snap.view);
+    });
+    for (const c of document.querySelectorAll('[data-fx]')) {
+      c.addEventListener('change', () => sendView({ effects: { [c.dataset.fx]: c.checked } }, `fx-${c.dataset.fx}`));
+    }
+    setInterval(renderViewClock, 1000);
+  }
+
   function connect() {
     const es = new EventSource('/events');
     es.onopen = () => { $('conn').textContent = 'bağlı'; $('conn').classList.add('ok'); };
@@ -566,6 +659,7 @@
       const { events, snapshot } = JSON.parse(m.data);
       snap = snapshot;
       renderState(snapshot);
+      renderView(snapshot.view);
       const key = snapshot.villagers.map((v) => v.uid).join('|') + snapshot.leaderboard.map((l) => l.diamonds).join('|');
       if (key !== lastViewerKey) {
         lastViewerKey = key;
@@ -583,6 +677,7 @@
     }
     if (roster.length === 0) for (let i = 0; i < 6; i++) randomViewer();
     bind();
+    bindView();
     renderGifts();
     select(roster[0] || null);
     connect();

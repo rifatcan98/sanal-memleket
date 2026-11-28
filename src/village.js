@@ -23,6 +23,62 @@ const BUILDING_INFO = {
   dugun_salonu: { label: 'düğün salonu', emoji: '💒' },
 };
 
+/** Overlay'in görünüm ayarları (yönetim panelinden değişir, kayıtta saklanır). */
+function defaultView() {
+  return {
+    timeMode: 'auto', // auto: bilgisayar saati · fixed: sabit saat · cycle: hızlı döngü
+    hour: 12, // fixed modda gösterilen saat (0–24, ondalıklı)
+    cycleMinutes: 10, // cycle modda bir günün kaç dakikada geçtiği
+    cycleStartedAt: 0, // döngünün başladığı an (tüm overlay'ler aynı saati göstersin)
+    cycleStartHour: 6,
+    nightDarkness: 1, // 0: gece de aydınlık, 1: tam karanlık
+    effects: { clouds: true, smoke: true, fireflies: true, sway: true },
+  };
+}
+
+const TIME_MODES = ['auto', 'fixed', 'cycle'];
+const num = (v, min, max, fallback) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+};
+
+/** Görünüm ayarlarını doğrulayarak günceller. */
+function setView(state, patch = {}, now = Date.now()) {
+  const cur = { ...defaultView(), ...(state.view || {}) };
+  const next = { ...cur, effects: { ...defaultView().effects, ...(cur.effects || {}) } };
+  if (patch.timeMode !== undefined) {
+    if (!TIME_MODES.includes(patch.timeMode)) throw new Error(`timeMode şunlardan biri olmalı: ${TIME_MODES.join(', ')}`);
+    next.timeMode = patch.timeMode;
+  }
+  if (patch.hour !== undefined) next.hour = num(patch.hour, 0, 24, cur.hour) % 24;
+  if (patch.cycleMinutes !== undefined) next.cycleMinutes = num(patch.cycleMinutes, 1, 240, cur.cycleMinutes);
+  if (patch.nightDarkness !== undefined) next.nightDarkness = num(patch.nightDarkness, 0, 1, cur.nightDarkness);
+  if (patch.effects && typeof patch.effects === 'object') {
+    for (const key of Object.keys(next.effects)) {
+      if (patch.effects[key] !== undefined) next.effects[key] = Boolean(patch.effects[key]);
+    }
+  }
+  // Döngü açılınca ya da hızı değişince, o an gösterilen saatten devam eder.
+  const startCycle = next.timeMode === 'cycle' && (cur.timeMode !== 'cycle' || patch.cycleMinutes !== undefined || patch.restartCycle);
+  if (startCycle) {
+    next.cycleStartHour = patch.hour !== undefined ? next.hour : viewHours(cur, now);
+    next.cycleStartedAt = now;
+  }
+  state.view = next;
+  return [{ type: 'view', view: next }];
+}
+
+/** Görünüm ayarına göre o an gösterilecek saat (0–24). */
+function viewHours(view, now = Date.now()) {
+  if (view.timeMode === 'fixed') return view.hour;
+  if (view.timeMode === 'cycle') {
+    const elapsed = (now - view.cycleStartedAt) / 60000;
+    return (((view.cycleStartHour + (elapsed / view.cycleMinutes) * 24) % 24) + 24) % 24;
+  }
+  const d = new Date(now);
+  return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
+}
+
 function createState(config, now = Date.now()) {
   return {
     version: STATE_VERSION,
@@ -41,6 +97,7 @@ function createState(config, now = Date.now()) {
     milestonesReached: [],
     dugun: { active: false, endsAt: 0, count: 0 },
     totals: { gifts: 0, diamonds: 0, comments: 0 },
+    view: defaultView(),
   };
 }
 
@@ -385,6 +442,7 @@ function snapshot(state, config) {
       ? { id: next.id, count: next.count, current: countForMilestone(state, next), type: next.type }
       : null,
     dugun: state.dugun,
+    view: state.view,
     houses: state.buildings.filter((b) => b.type === 'ev').length,
   };
 }
@@ -401,6 +459,11 @@ function migrate(saved, config, now = Date.now()) {
     week: { ...fresh.week, ...(saved.week || {}) },
     dugun: { ...fresh.dugun, ...(saved.dugun || {}) },
     totals: { ...fresh.totals, ...(saved.totals || {}) },
+    view: {
+      ...fresh.view,
+      ...(saved.view || {}),
+      effects: { ...fresh.view.effects, ...((saved.view && saved.view.effects) || {}) },
+    },
     version: STATE_VERSION,
   };
 }
@@ -422,4 +485,7 @@ module.exports = {
   pickTier,
   findFreeTile,
   growGrid,
+  defaultView,
+  setView,
+  viewHours,
 };

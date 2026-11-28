@@ -96,6 +96,7 @@ function createServer({ config, dataFile, logger = console }) {
     'POST /api/week/close': async () => game.closeWeek(),
     'POST /api/dugun/start': async () => game.startDugun(),
     'POST /api/muhtar/set': async (body) => game.setMuhtar(body),
+    'POST /api/view/set': async (body) => game.setView(body),
     'POST /api/reset': async (body) => {
       if (body.confirm !== 'SIFIRLA') throw new Error('Onay için {"confirm":"SIFIRLA"} gönderin');
       game.reset();

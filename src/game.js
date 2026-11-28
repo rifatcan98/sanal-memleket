@@ -66,6 +66,13 @@ class Game {
     this.emit(village.startDugun(this.state, this.config));
   }
 
+  /** Overlay'in saat, gece karanlığı ve efekt ayarlarını değiştirir. */
+  setView(patch) {
+    const events = village.setView(this.state, patch);
+    this.emit(events);
+    return this.state.view;
+  }
+
   /** Test için: hafta kapanmasını beklemeden birini muhtar yapar. */
   setMuhtar({ uid, nick }) {
     const id = String(uid || '').trim();

@@ -98,6 +98,22 @@ hediye butonu) kendi arayüzüyle kapatır. Bu yüzden başlık, sıralama, bild
 köy meydanı orta alandadır; altta yalnızca beğeniyle büyüyen tarla vardır.
 Kapalı alanları görmek için: `http://127.0.0.1:3000/overlay/?guides=1`
 
+### Görünüm: izometrik köy, gece ve gündüz
+
+Köy hafif yandan bakışlı (izometrik, 2.5D) çizilir. Evler, çeşme, fırın, kahvehane, saat
+kuleli meydan, köprü ve düğün salonu kodla çizilir; resim dosyası gerekmez. Kamera köyün dolu
+kısmına odaklanır; köy büyüdükçe uzaklaşır.
+
+Işık bilgisayarın saatine göre değişir: sabah ve akşamüstü sıcak tonlar, gece karanlık bir köy,
+yanan pencereler, fenerler ve ateş böcekleri. Bacalardan duman çıkar, ağaçlar ve başaklar
+rüzgârda sallanır, çeşme akar, bayrak dalgalanır, köyün üstünden bulut gölgeleri geçer.
+
+Denemek için saati sabitleyebilirsiniz:
+
+- Gece: `http://127.0.0.1:3000/overlay/?saat=22`
+- Akşamüstü: `http://127.0.0.1:3000/overlay/?saat=19`
+- Bir günü 90 saniyede izlemek için: `http://127.0.0.1:3000/overlay/?saat=dongu`
+
 Telefonda kalabalık isimler okunmadığı için köylülerin adı yalnızca son bir dakikada
 yorum yazdıklarında ya da hediye gönderdiklerinde görünür; yazdıkları yorum da
 başlarının üstünde konuşma balonu olarak çıkar.

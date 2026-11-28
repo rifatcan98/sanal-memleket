@@ -104,7 +104,7 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:3000/api/sim/chat `
   yakın konumlar denenir ve ince bir çizgiyle sahibine bağlanır; yer yoksa gizlenir.
   Aynı kişinin adı bir kez gösterilir; yazının her karede zıplamaması için son konum hatırlanır.
 - **Ev sahibi tanıtımı:** Her 6 saniyede bir sıradaki bina parlayan halkayla öne çıkar.
-- Adres parametreleri: `?bg=transparent`, `?guides=1`.
+- Adres parametreleri: `?bg=transparent`, `?guides=1`, `?saat=22` (saati sabitler), `?saat=dongu` (90 saniyede bir gün).
 
 ## Sık yapılacak değişiklikler
 

@@ -3,7 +3,8 @@
 // hatası olmadığını kontrol eder.
 //
 // Çalıştırma: npm run test:overlay
-// Playwright kurulu değilse test atlanır (çıkış kodu 0).
+// Playwright kurulu değilse test atlanır (çıkış kodu 0). GitHub Actions'ta (CI=true) atlanmaz:
+// Playwright ya da Chromium yoksa test başarısız olur, böylece kontrol sessizce boşa geçmez.
 
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -15,6 +16,17 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PAGES = ['/overlay/?saat=12', '/overlay/?saat=22'];
+const REQUIRED = process.env.CI === 'true';
+
+/** Yerelde atla (0), CI'da başarısız ol (1). */
+function skip(reason) {
+  if (REQUIRED) {
+    console.error(`[overlay-smoke] BAŞARISIZ: ${reason} (CI'da bu test atlanamaz)`);
+    return 1;
+  }
+  console.log(`[overlay-smoke] ${reason}, test atlandı.`);
+  return 0;
+}
 
 function loadPlaywright() {
   try {
@@ -66,8 +78,7 @@ async function post(base, route, body) {
 async function main() {
   const playwright = loadPlaywright();
   if (!playwright) {
-    console.log('[overlay-smoke] Playwright bulunamadı, test atlandı. (npm install --no-save playwright)');
-    return 0;
+    return skip('Playwright bulunamadı (npm install --no-save playwright)');
   }
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sanal-memleket-smoke-'));
@@ -96,8 +107,7 @@ async function main() {
     try {
       browser = await playwright.chromium.launch();
     } catch (err) {
-      console.log(`[overlay-smoke] Chromium başlatılamadı, test atlandı: ${err.message.split('\n')[0]}`);
-      return 0;
+      return skip(`Chromium başlatılamadı: ${err.message.split('\n')[0]}`);
     }
 
     const pages = [];

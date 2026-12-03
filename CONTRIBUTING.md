@@ -29,7 +29,7 @@ Her değişiklikten sonra ikisini de çalıştırın:
 
 ```bash
 npm test               # oyun kuralları, TikTok olay dönüştürme, sunucu güvenliği
-npm run test:overlay   # overlay'i gerçek tarayıcıda açıp JS hatası arar (Playwright yoksa atlanır)
+npm run test:overlay   # overlay'i gerçek tarayıcıda açıp JS hatası arar (Playwright yoksa atlanır; GitHub'da atlanmaz)
 ```
 
 - Oyun kuralı değiştiyse `tests/village.test.js`'e test ekleyin.
@@ -92,7 +92,8 @@ Her birleştirilen değişiklikte:
   **nasıl test edildi** yazsın (çalıştırılan testler, panelde denenen senaryolar).
 - Görsel değişikliklerde ekran görüntüsü ekleyin.
 
-PR'larda GitHub Actions, `npm test` ve overlay kontrolünü çalıştırır. Kontroller başarılı
+PR'larda GitHub Actions, `npm test` ve overlay kontrolünü çalıştırır (Playwright ve Chromium
+orada otomatik kurulur; kurulamazsa overlay kontrolü atlanmaz, başarısız olur). Kontroller başarılı
 olduğunda aynı depodaki bir daldan açılmış PR otomatik birleştirmeye alınır; dış depolardan
 açılan PR'lar otomatik birleştirilmez. Birleştirme yöntemi **squash**'tır.
 

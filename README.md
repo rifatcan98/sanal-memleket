@@ -213,7 +213,8 @@ ve sayfada JavaScript hatası (`pageerror` ya da `console.error`) çıkmadığı
 eder. Gerçek `data/koy.json` dosyanıza dokunmaz.
 
 Bu test [Playwright](https://playwright.dev/) gerektirir; Playwright projenin
-bağımlılıklarında yoktur. Kurulu değilse test bir uyarı yazıp atlanır. Kurmak için:
+bağımlılıklarında yoktur. Kurulu değilse test bir uyarı yazıp atlanır (GitHub'daki PR
+kontrollerinde ise başarısız olur; orada Playwright otomatik kurulur). Kurmak için:
 
 ```bash
 npm install --no-save playwright

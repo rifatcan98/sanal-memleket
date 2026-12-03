@@ -328,7 +328,7 @@ npm.cmd run test:overlay
 | `tests/village.test.js` | Oyun kuralları: hediyeler, ev seviyeleri, komutlar, ortak görev, yayın özeti, kayıt uyumu |
 | `tests/tiktok.test.js` | TikTok olaylarının tek biçime çevrilmesi, seri hediyeler |
 | `tests/server.test.js` | Tünelden gelen isteklerin yalnızca overlay'e erişebildiği |
-| `tests/overlay.smoke.mjs` | Overlay'i gerçek tarayıcıda (Playwright) açıp JS hatası olmadığını kontrol eder; Playwright yoksa atlanır |
+| `tests/overlay.smoke.mjs` | Overlay'i gerçek tarayıcıda (Playwright) açıp JS hatası olmadığını kontrol eder; Playwright yoksa yerelde atlanır, `CI=true` iken başarısız olur |
 
 Görünüm ve panel ayrıca elle (panelin senaryolarıyla, farklı saat, mevsim ve havada) kontrol edilir.
 Katkı kuralları için [CONTRIBUTING.md](../CONTRIBUTING.md).

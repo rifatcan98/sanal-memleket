@@ -1,5 +1,13 @@
 # Değişiklik günlüğü
 
+## 0.17.1 — 2026-12-03 · Overlay kontrolü GitHub'da gerçekten çalışıyor
+
+- **Overlay kontrolü artık atlanmıyor:** GitHub'daki PR kontrolleri Playwright'ı ve Chromium'u
+  kurmadığı için `npm run test:overlay` kendini atlayıp başarılı sayılıyordu; overlay'deki bir
+  hata PR'ı durdurmuyordu. İş akışına Playwright ve Chromium kurulumu eklendi.
+- GitHub Actions'ta (`CI=true`) Playwright ya da Chromium bulunamazsa test artık başarısız olur.
+  Kendi bilgisayarınızda eskisi gibi uyarı yazıp atlanır.
+
 ## 0.17.0 — 2026-12-03 · Hayvanlar, mevsim ayrıntıları, düğün süsleri ve canlı HUD
 
 - **Köylü hareketleri:** Yürürken kollar sallanır. Ekranın üst tarafına yürüyen köylü arkadan

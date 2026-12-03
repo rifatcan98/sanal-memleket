@@ -1,5 +1,16 @@
 # Değişiklik günlüğü
 
+## 0.18.2 — 2026-12-03 · Tarla üç kat daha hızlı yenileniyor
+
+- **Başak resmi:** Tarladaki bütün başak öbekleri aynı biçimde olduğu için bir öbek artık bir kez
+  küçük bir resme çiziliyor ve tarlaya yalnızca kopyalanıyor. Eskiden ekin her büyüdüğünde
+  (50 beğenide bir) binlerce eğri ve elips baştan çiziliyordu.
+- Tarlanın yeniden çizimi gerçek tarayıcıda ölçüldü: yaklaşık 10 ms → 3,5 ms. İşlemcisi 4 kat
+  yavaş bir bilgisayar benzetiminde yaklaşık 41 ms → 14 ms; beğeni yağarken en yavaş karelerin
+  süresi 68 ms'den 25 ms civarına indi. Zayıf bilgisayarda kalan tek tük takılma da hafifledi.
+- Görünüm aynı: eski ve yeni tarla piksel piksel karşılaştırıldı; 1080×1920'de fark yok,
+  küçültülmüş önizlemede yalnızca yarım piksellik kenar farkı var.
+
 ## 0.18.1 — 2026-12-03 · Beğeni yağarken tarla takılmıyor
 
 - **Tarla takılması düzeltildi:** Alttaki tarla önbellekli çiziliyordu ama ekin oranı her

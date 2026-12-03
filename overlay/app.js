@@ -976,7 +976,7 @@
       const prev = ctx;
       ctx = fc;
       try {
-        drawFieldStems(top, g, grow);
+        drawFieldStems(top, g, grow, pr, rTop);
       } finally {
         ctx = prev;
       }
@@ -993,9 +993,53 @@
     }
   }
 
-  function drawFieldStems(top, g, grow) {
+  /*
+   * Bütün başak öbekleri aynı biçimdedir. Bu yüzden bir öbeğin sapları ve başları iki küçük
+   * resme bir kez çizilir, tarlaya yalnızca kopyalanır. Binlerce eğri ve elipsi her seferinde
+   * piksele dökmekten yaklaşık üç kat ucuz; kademe geçişindeki takılma hafifler.
+   * Kopyalar tam piksele oturtulur (bulanıklaşmasın); önce bütün saplar, sonra bütün başlar
+   * kopyalanır, eskiden olduğu gibi başlar sapların üstünde kalır.
+   */
+  const stemSprite = document.createElement('canvas');
+  const headSprite = document.createElement('canvas');
+
+  function drawFieldStems(top, g, grow, pr, rTop) {
+    const hgt = 38 * grow;
+    const rx = 3 * grow + 1.5;
+    const ry = 8 * grow + 2;
+    // Öbeğin dibi (x, y) resimde (ox, oy) cihaz pikselindedir.
+    const half = 7 + rx + 3;
+    const up = hgt + 5 + 3 + ry + 3;
+    const ox = Math.ceil(half * pr);
+    const oy = Math.ceil(up * pr);
+    const sw = ox * 2;
+    const sh = oy + Math.ceil(4 * pr);
     const stems = new Path2D();
     const heads = new Path2D();
+    for (const k of [-7, 0, 7]) {
+      const tipY = -hgt - (k === 0 ? 5 : 0);
+      stems.moveTo(k * 0.4, 0);
+      stems.quadraticCurveTo(k, -hgt * 0.5, k, tipY);
+      heads.moveTo(k + rx, tipY - 3);
+      heads.ellipse(k, tipY - 3, rx, ry, 0, 0, Math.PI * 2);
+    }
+    for (const [cv, paint] of [[stemSprite, (c) => {
+      c.lineWidth = 2.4;
+      c.lineCap = 'round';
+      c.strokeStyle = tint(lerpHex('#5f9a35', '#b8963a', g));
+      c.stroke(stems);
+    }], [headSprite, (c) => {
+      c.fillStyle = tint(lerpHex('#86c04a', '#f0c449', g));
+      c.fill(heads);
+    }]]) {
+      cv.width = sw;
+      cv.height = sh;
+      const c = cv.getContext('2d');
+      c.setTransform(pr, 0, 0, pr, ox, oy);
+      paint(c);
+    }
+
+    const spots = [];
     const { gap, start } = fieldLines();
     const sp = 48;
     let row = 0;
@@ -1003,23 +1047,15 @@
       for (let x = (row % 2) * (sp / 2) - 10; x < STAGE_W + 20; x += sp) {
         const y = c + x * 0.5 + gap / 2 - 10;
         if (y < top + 22 || y > STAGE_H + 40) continue;
-        const hgt = 38 * grow;
-        for (const k of [-7, 0, 7]) {
-          const tipX = x + k;
-          const tipY = y - hgt - (k === 0 ? 5 : 0);
-          stems.moveTo(x + k * 0.4, y);
-          stems.quadraticCurveTo(x + k, y - hgt * 0.5, tipX, tipY);
-          heads.moveTo(tipX + 3 * grow + 1.5, tipY - 3);
-          heads.ellipse(tipX, tipY - 3, 3 * grow + 1.5, 8 * grow + 2, 0, 0, Math.PI * 2);
-        }
+        spots.push(Math.round((x + FIELD_PAD) * pr) - ox, Math.round((y - rTop) * pr) - oy);
       }
     }
-    ctx.lineWidth = 2.4;
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = tint(lerpHex('#5f9a35', '#b8963a', g));
-    ctx.stroke(stems);
-    ctx.fillStyle = tint(lerpHex('#86c04a', '#f0c449', g));
-    ctx.fill(heads);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    for (const sprite of [stemSprite, headSprite]) {
+      for (let i = 0; i < spots.length; i += 2) ctx.drawImage(sprite, spots[i], spots[i + 1]);
+    }
+    ctx.restore();
   }
 
   const clouds = [];

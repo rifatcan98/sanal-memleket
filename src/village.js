@@ -26,6 +26,9 @@ const BUILDING_INFO = {
   hamam:        { label: 'hamam',        emoji: '♨️' },
 };
 
+/** Izgarada yer kaplamadan süsleme katmanına eklenen türler. */
+const DECOR_TYPES = new Set(['agac', 'cit', 'tavuk']);
+
 /** Köylü modelleri: izleyici !kadın / !erkek (ve isterse numara) yazarak seçer. */
 const LOOKS = {
   e: ['Kasketli amca', 'Genç', 'Dede', 'Bereli', 'Sakallı', 'Şapkalı'],
@@ -263,6 +266,80 @@ function giveHouse(state, config, { uid, nick, upgrade = false }, now = Date.now
   events.push({ type: 'building', building, label: BUILDING_INFO.ev.label, tier: 'yayinci', free: true });
   events.push(...checkMilestones(state, config, now));
   return events;
+}
+
+/**
+ * Yayıncı / panel işlemi: seçili izleyici ya da test botu adına istenen yapıyı (veya süsü)
+ * ödeme olmadan kurar. Haftalık destekçi tablosuna ve muhtarlığa elmas eklemez.
+ */
+function giveBuilding(state, config, { uid, nick, type }, now = Date.now()) {
+  const kind = String(type || '').trim();
+  if (!kind || !Object.prototype.hasOwnProperty.call(BUILDING_INFO, kind)) {
+    throw new Error(`Geçersiz yapı türü: "${kind}"`);
+  }
+  const events = [];
+  const touched = touchVillager(state, uid, nick, now);
+  if (!touched) return events;
+  const { villager, isNew } = touched;
+  if (isNew) {
+    events.push({ type: 'villager_join', uid: villager.uid, nick: villager.nick });
+    if (state.session) state.session.joined += 1;
+  }
+
+  if (DECOR_TYPES.has(kind)) {
+    const item = addDecor(state, config, villager, { buildings: [kind] }, null, now);
+    item.free = true;
+    if (state.session) state.session.decor += 1;
+    events.push({ type: 'decor', decor: item, label: BUILDING_INFO[kind].label, free: true });
+    return events;
+  }
+
+  const unique = new Set((config.gifts && config.gifts.uniqueBuildings) || []);
+  if (unique.has(kind) && state.buildings.some((b) => b.type === kind)) {
+    events.push({
+      type: 'building_unique',
+      buildingType: kind,
+      label: BUILDING_INFO[kind].label,
+      uid: villager.uid,
+      nick: villager.nick,
+    });
+    return events;
+  }
+
+  const tile = placeTile(state, config, kind, events, villager);
+  if (!tile) return events;
+  const building = {
+    id: nextBuildingId(state),
+    type: kind,
+    level: 1,
+    x: tile.x,
+    y: tile.y,
+    owner: villager.uid,
+    ownerNick: villager.nick,
+    giftName: null,
+    createdAt: now,
+    free: true,
+  };
+  state.buildings.push(building);
+  if (state.session) state.session.buildings += 1;
+  events.push({
+    type: 'building',
+    building,
+    label: BUILDING_INFO[kind].label,
+    tier: 'yayinci',
+    free: true,
+  });
+  events.push(...checkMilestones(state, config, now));
+  return events;
+}
+
+/** Köydeki her yapı ve süs türünün güncel sayısını döndürür. */
+function buildingCounts(state) {
+  const counts = {};
+  for (const key of Object.keys(BUILDING_INFO)) counts[key] = 0;
+  for (const b of state.buildings) counts[b.type] = (counts[b.type] || 0) + 1;
+  for (const d of state.decor) counts[d.type] = (counts[d.type] || 0) + 1;
+  return counts;
 }
 
 /**
@@ -864,6 +941,7 @@ function snapshot(state, config) {
     view: state.view,
     goal: goalStatus(state, config),
     houses: houseCount(state),
+    counts: buildingCounts(state),
   };
 }
 
@@ -899,6 +977,7 @@ function migrate(saved, config, now = Date.now()) {
 
 module.exports = {
   BUILDING_INFO,
+  DECOR_TYPES,
   createState,
   migrate,
   cleanName,
@@ -920,6 +999,8 @@ module.exports = {
   setLook,
   setRoofColor,
   giveHouse,
+  giveBuilding,
+  buildingCounts,
   defaultView,
   setView,
   startSession,

@@ -177,6 +177,7 @@ function createServer({ config, dataFile, logger = console }) {
     'POST /api/muhtar/set': async (body) => game.setMuhtar(body),
     'POST /api/view/set': async (body) => game.setView(body),
     'POST /api/house/give': async (body) => game.giveHouse(body),
+    'POST /api/building/give': async (body) => game.giveBuilding(body),
     'POST /api/house/roof': async (body) => game.setRoofColor(body),
     'POST /api/villager/look': async (body) => game.setLook(body),
     'POST /api/session/start': async () => game.startSession(),
@@ -242,6 +243,8 @@ function createServer({ config, dataFile, logger = console }) {
           chat: config.chat,
           looks: village.LOOKS,
           roofColors: village.ROOF_COLORS,
+          buildings: village.BUILDING_INFO,
+          decorTypes: [...village.DECOR_TYPES],
         });
       }
       if (key === 'GET /api/export') {

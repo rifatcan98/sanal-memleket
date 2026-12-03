@@ -1,5 +1,16 @@
 # Değişiklik günlüğü
 
+## 0.10.0 — 2026-12-03 · Panelde yapı istatistikleri ve istenen yapıyı yaptırma
+
+- **Yapı istatistikleri:** Yönetim panelindeki **Köy durumu** bölümüne tüm yapıların ve süslerin
+  tek tek sayıları eklendi (ev ve hane sayısı, kahvehane, çeşme, fırın, köy meydanı, köprü,
+  düğün salonu, yel değirmeni, köy okulu, hamam, ağaç, çit, tavuk).
+- **İstenen yapıyı yaptır:** Panelden seçili izleyiciye ya da **rastgele bir test botuna**
+  istediğiniz yapıyı (kahvehane, köprü, düğün salonu, çeşme, fırın, ev vb.) veya süsü tek tıkla
+  (×1 / ×3 / ×5 / ×10) yaptırabilirsiniz. Haftalık sıralamaya ve muhtarlığa elmas eklemez;
+  tekil yapılar (köy meydanı) ikinci kez yapılmaz.
+- Yeni yerel API ucu (internetten kapalı): `POST /api/building/give`.
+
 ## 0.9.1 — 2026-12-03 · Türkçe büyük/küçük harf komut düzeltmesi ve net kartpostal
 
 - **Komut ve renk eşleştirme düzeltmesi:** Telefonda büyük harfle ya da Türkçe karakter olmadan

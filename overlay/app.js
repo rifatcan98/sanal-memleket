@@ -2718,12 +2718,18 @@
         born.set(e.building.id, performance.now());
         sparkle(e.building);
         if (e.free) {
-          toast(['Yayıncıdan hediye: ', { b: e.building.ownerNick }, ' artık ev sahibi!'], true, '🎁');
-          Sound.play('building');
+          const msg = e.building.type === 'ev'
+            ? ['Yayıncıdan hediye: ', { b: e.building.ownerNick }, ' artık ev sahibi!']
+            : ['Yayıncıdan hediye: ', { b: e.building.ownerNick }, ` adına ${LABEL[e.building.type] || e.label} yapıldı!`];
+          toast(msg, true, e.building.type === 'ev' ? '🎁' : (EMOJI[e.building.type] || '🎁'));
+          Sound.play(BIG.has(e.building.type) ? 'fanfare' : 'building');
         } else if (e.tier !== 'gorev') {
           toast([{ b: e.building.ownerNick }, ` ${LABEL[e.building.type] || e.label} yaptırdı`], BIG.has(e.building.type), EMOJI[e.building.type] || '🏠');
           Sound.play(BIG.has(e.building.type) ? 'fanfare' : 'building');
         }
+        break;
+      case 'building_unique':
+        toast([`${e.label} köyde zaten var`], false, EMOJI[e.buildingType] || '🏛️');
         break;
       case 'decor':
         markActive(e.decor.owner);

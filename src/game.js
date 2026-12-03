@@ -83,6 +83,11 @@ class Game {
     this.emit(village.giveHouse(this.state, this.config, payload));
   }
 
+  /** Yayıncı / panel işlemi: ödeme olmadan istenen yapıyı veya süsü kurar. */
+  giveBuilding(payload) {
+    this.emit(village.giveBuilding(this.state, this.config, payload));
+  }
+
   /** Köylünün kadın/erkek modelini değiştirir. */
   setLook(payload) {
     this.emit(village.setLook(this.state, payload));

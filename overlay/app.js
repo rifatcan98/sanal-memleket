@@ -164,7 +164,8 @@
     const weather = view().weather || 'acik';
     sky.over = weather === 'yagmur' ? 0.35 : weather === 'kar' ? 0.2 : 0;
     if (sky.over) sky.warm = 0;
-    const key = `${sky.dark}|${sky.warm}|${sky.over}`;
+    const snow = pal().snow ? 1 : 0;
+    const key = `${sky.dark}|${sky.warm}|${sky.over}|${snow}`;
     if (key !== tintKey) {
       tintKey = key;
       tintCache.clear();
@@ -186,9 +187,16 @@
       g = (g + (lum - g) * o * 0.8) * (1 - o * 0.25);
       b = (b + (lum - b) * o * 0.8) * (1 - o * 0.2);
     }
-    r = r * (1 - 0.64 * n) + 14 * n;
-    g = g * (1 - 0.56 * n) + 20 * n;
-    b = b * (1 - 0.32 * n) + 44 * n;
+    if (pal().snow && n > 0) {
+      // Kışın beyaz kar gece aşırı parlak mavi kalmasın; sakin lacivert-gri tona insin.
+      r = r * (1 - 0.76 * n) + 12 * n;
+      g = g * (1 - 0.70 * n) + 18 * n;
+      b = b * (1 - 0.56 * n) + 34 * n;
+    } else {
+      r = r * (1 - 0.64 * n) + 14 * n;
+      g = g * (1 - 0.56 * n) + 20 * n;
+      b = b * (1 - 0.32 * n) + 44 * n;
+    }
     c = `rgb(${clamp255(r)},${clamp255(g)},${clamp255(b)})`;
     tintCache.set(hex, c);
     return c;
@@ -242,9 +250,10 @@
   }
   const glowSprite = makeSprite(64, 64, (g) => {
     const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    grad.addColorStop(0, 'rgba(255,214,130,1)');
-    grad.addColorStop(0.35, 'rgba(255,190,90,.45)');
-    grad.addColorStop(1, 'rgba(255,170,60,0)');
+    grad.addColorStop(0, 'rgba(255,204,108,.85)');
+    grad.addColorStop(0.28, 'rgba(255,182,78,.32)');
+    grad.addColorStop(0.65, 'rgba(255,164,56,.08)');
+    grad.addColorStop(1, 'rgba(255,155,48,0)');
     g.fillStyle = grad;
     g.fillRect(0, 0, 64, 64);
   });
@@ -259,10 +268,12 @@
   });
 
   function glow(x, y, r, alpha) {
-    if (alpha <= 0.01) return;
+    const a = alpha * (pal().snow ? 0.72 : 1);
+    if (a <= 0.01) return;
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = Math.min(1, alpha);
+    // 'screen' üst üste binen ışıkları sert beyaza patlatmadan yumuşakça doygunlaştırır.
+    ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = Math.min(1, a);
     ctx.drawImage(glowSprite, x - r, y - r, r * 2, r * 2);
     ctx.restore();
   }
@@ -453,11 +464,11 @@
     poly(pts, '#3f5368');
     const n = sky.night;
     if (lit && n > 0.05) {
-      ctx.globalAlpha = Math.min(1, n * 1.2);
+      ctx.globalAlpha = Math.min(1, n * 1.1);
       poly(pts, warmth, true);
       ctx.globalAlpha = 1;
       const [x, y] = centerOf(pts);
-      glow(x, y, L.tw * 0.32, n * 0.24);
+      glow(x, y, L.tw * 0.18, n * 0.14);
     } else {
       // Camda küçük bir parıltı
       ctx.globalAlpha = 0.35;
@@ -724,15 +735,17 @@
 
   function drawFireflies(now) {
     const n = sky.night;
-    if (n < 0.3 || !L || !fx('fireflies')) return;
-    for (let i = 0; i < 26; i++) {
+    const weather = view().weather || 'acik';
+    // Kışın ya da yağışlı havada ateş böceği çıkmaz (kar üstünde beyaz leke yapmasın).
+    if (n < 0.3 || !L || !fx('fireflies') || pal().snow || weather === 'yagmur' || weather === 'kar') return;
+    for (let i = 0; i < 24; i++) {
       const gx = L.vx + rand01(i * 2.3) * L.gw + Math.sin(now / 2300 + i) * 0.8;
       const gy = L.vy + rand01(i * 5.1) * L.gh + Math.cos(now / 2900 + i * 1.7) * 0.8;
       const p = iso(gx, gy, L.tw * (0.3 + 0.2 * Math.sin(now / 900 + i)));
       const blink = 0.5 + 0.5 * Math.sin(now / 400 + i * 2.1);
-      glow(p.x, p.y, L.tw * 0.25, n * blink * 0.9);
+      glow(p.x, p.y, L.tw * 0.14, n * blink * 0.55);
       ctx.globalAlpha = n * blink;
-      ellipse(p.x, p.y, 2.2, 2.2, '#fbffb0', true);
+      ellipse(p.x, p.y, 2, 2, '#fbffb0', true);
       ctx.globalAlpha = 1;
     }
   }
@@ -947,7 +960,7 @@
     ctx.globalAlpha = flick;
     poly(faceA(o, a, -0.09, 0.09, u * 0.07, u * 0.16), '#ff8a2a', true);
     ctx.globalAlpha = 1;
-    glow(...centerOf(oven), u * 0.35, 0.25 + sky.night * 0.5);
+    glow(...centerOf(oven), u * 0.25, 0.18 + sky.night * 0.3);
     windowQ(faceB(o, bb, 0.12, 0.22, u * 0.17, u * 0.29));
     // Ekmek tabelası
     const [ex, ey] = pt(o, -0.17, bb, u * 0.3);
@@ -997,7 +1010,7 @@
     if (sky.night > 0.05) {
       for (let i = 0; i < 5; i++) {
         const [x, y] = pt(o, -a + 0.05 + i * ((2 * a - 0.1) / 4), bb + 0.15, h * 0.6);
-        glow(x, y, u * 0.12, sky.night * 0.8);
+        glow(x, y, u * 0.1, sky.night * 0.4);
       }
     }
     return h + u * 0.06;
@@ -1016,7 +1029,7 @@
       ctx.lineTo(x, y - u * 0.4);
       ctx.stroke();
       ellipse(x, y - u * 0.42, u * 0.035, u * 0.04, sky.night > 0.1 ? '#ffe39a' : '#f2efe6', sky.night > 0.1);
-      glow(x, y - u * 0.42, u * 0.5, sky.night * 0.9);
+      glow(x, y - u * 0.42, u * 0.28, sky.night * 0.42);
     };
     lamps.slice(0, 2).forEach(drawLamp);
     // Saat kulesi
@@ -1043,7 +1056,7 @@
       ctx.moveTo(c[0], c[1]);
       ctx.lineTo(c[0] + Math.sin(minA) * r * 0.6, c[1] - Math.cos(minA) * r * 0.8);
       ctx.stroke();
-      if (sky.night > 0.1) glow(c[0], c[1], u * 0.18, sky.night * 0.5);
+      if (sky.night > 0.1) glow(c[0], c[1], u * 0.13, sky.night * 0.25);
     }
     pyramid(o, { a: 0.14, b: 0.14, zw: th, rh: u * 0.34 }, '#4f6d8f');
     // Bayrak direği ve dalgalanan bayrak
@@ -1089,7 +1102,7 @@
       for (const ga of [-span, span]) {
         const [x, y] = pt(o, ga, half, zAt(ga) + u * 0.14);
         ellipse(x, y, u * 0.025, u * 0.03, '#ffe39a', true);
-        glow(x, y, u * 0.35, sky.night * 0.8);
+        glow(x, y, u * 0.24, sky.night * 0.45);
       }
     }
     return u * 0.45;
@@ -1127,7 +1140,7 @@
         const [x2, y2] = pt(o, a + 0.07, gb + (2 * bb + 0.04) / N, h - Math.sin(((i + 1) / N) * Math.PI) * u * 0.05);
         poly([[x, y], [x2, y2], [(x + x2) / 2, (y + y2) / 2 + u * 0.06]], CONFETTI[i % CONFETTI.length]);
       }
-      if (sky.night > 0.05) glow(x, y, u * 0.1, sky.night * 0.7);
+      if (sky.night > 0.05) glow(x, y, u * 0.09, sky.night * 0.38);
     }
     return h + u * 0.32;
   }
@@ -1998,11 +2011,19 @@
 
   function drawSpotGlow(o, now) {
     const pulse = 0.5 + 0.5 * Math.sin(now / 250);
-    ctx.globalAlpha = 0.35 + pulse * 0.35;
-    const k = 0.5 + pulse * 0.06;
-    poly([pt(o, -k, -k, 0), pt(o, k, -k, 0), pt(o, k, k, 0), pt(o, -k, k, 0)], '#ffe27a', true);
-    ctx.globalAlpha = 1;
-    glow(o.x, o.y, L.tw * 0.9, 0.35 + pulse * 0.25);
+    const k = 0.48 + pulse * 0.04;
+    const pts = [pt(o, -k, -k, 0), pt(o, k, -k, 0), pt(o, k, k, 0), pt(o, -k, k, 0)];
+    // Gece binaları beyaza patlatmaması için hafif dolgu + net altın çerçeve.
+    ctx.save();
+    ctx.globalAlpha = (0.14 + pulse * 0.1) * (1 - sky.night * 0.35) + sky.night * 0.1;
+    poly(pts, '#ffe27a', true);
+    ctx.globalAlpha = 0.55 + pulse * 0.35;
+    path(pts);
+    ctx.strokeStyle = '#ffd36b';
+    ctx.lineWidth = Math.max(2, L.tw * 0.035);
+    ctx.stroke();
+    ctx.restore();
+    glow(o.x, o.y, L.tw * 0.52, (0.15 + pulse * 0.1) * (1 - sky.night * 0.3));
   }
 
   // ---------- kamera: !evim yazanın evine yaklaşır ----------

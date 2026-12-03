@@ -1,5 +1,15 @@
 # Değişiklik günlüğü
 
+## 0.10.1 — 2026-12-03 · Kış ve gece ışık patlaması düzeltmesi
+
+- **Yumuşak ışık hâlesi (`screen`):** Gece pencereler, meydan fenerleri ve bina tanıtım ışığı
+  üst üste bindiğinde binaları bembeyaz patlatan toplamsal (`lighter`) ışık yerine yumuşak
+  `screen` harmanlama ve daha sıcak/dar hâleler kullanıldı; saat kulesi ve çatı hatları gece de net görünür.
+- **Kış gecesi tonu:** Kış mevsiminde karın gece aşırı açık mavi kalması giderildi; gece karı
+  sakin lacivert-gri tona çekildi.
+- **Ateş böcekleri:** Kış mevsiminde ve yağmur/kar yağışında kar üstünde beyaz leke gibi görünen
+  ateş böcekleri kapatıldı.
+
 ## 0.10.0 — 2026-12-03 · Panelde yapı istatistikleri ve istenen yapıyı yaptırma
 
 - **Yapı istatistikleri:** Yönetim panelindeki **Köy durumu** bölümüne tüm yapıların ve süslerin

@@ -1,0 +1,48 @@
+name: PR otomatik birleştirme
+
+on:
+  workflow_run:
+    workflows:
+      - PR kontrolleri
+    types:
+      - completed
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  otomatik-birlestir:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kontrol edilen PR'ı otomatik birleştirmeye al
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          while IFS=$'\t' read -r number tested_sha head_repository base_branch; do
+            [[ "$number" =~ ^[0-9]+$ ]] || continue
+            [[ "$head_repository" == "$GH_REPOSITORY" ]] || continue
+            [[ "$base_branch" == "main" ]] || continue
+
+            current_sha="$(gh api "repos/$GH_REPOSITORY/pulls/$number" --jq '.head.sha')"
+            if [[ "$current_sha" != "$tested_sha" ]]; then
+              echo "PR #$number yeni commit içeriyor; otomatik birleştirme atlandı."
+              continue
+            fi
+
+            gh pr merge "$number" --auto --squash --repo "$GH_REPOSITORY"
+          done < <(
+            jq -r '
+              .workflow_run.pull_requests[]?
+              | [.number, .head.sha, .head.repo.full_name, .base.ref]
+              | @tsv
+            ' "$GITHUB_EVENT_PATH"
+          )

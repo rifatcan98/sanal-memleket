@@ -1,5 +1,13 @@
 # Değişiklik günlüğü
 
+## 0.16.0 — 2026-12-03 · PR kontrolleri ve otomatik birleştirme
+
+- **Otomatik PR kontrolleri:** GitHub Actions, PR'larda `npm test` ve overlay kontrolünü çalıştırır.
+- **Başarılı kontrollerden sonra otomatik birleştirme:** Aynı depodaki PR'lar squash yöntemiyle
+  otomatik birleştirmeye alınır. Dış depolardan gelen PR'lar otomatik birleştirilmez.
+- Bu özellik için GitHub deposunda auto-merge seçeneğinin ve `main` dalında zorunlu kontrolün
+  ayrıca etkinleştirilmesi gerekir.
+
 ## 0.15.0 — 2026-12-03 · Köy süsleri, kiremitler ve inşaat animasyonu
 
 - **Köy süsleri:** Evlerin yarısında kapının üstünde nazar boncuğu. Bazı evlerde kapı yanında

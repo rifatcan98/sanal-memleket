@@ -16,6 +16,8 @@
  *   ?saat=22         saati sabitler (ör. 6, 12, 19:30, 22); gece görünümünü denemek için
  *   ?saat=dongu      bir gün 90 saniyede geçer (gece-gündüz döngüsünü izlemek için)
  *   ?onbellek=0      bina önbelleğini kapatır (karşılaştırma ve sorun giderme için)
+ *   ?sessiz=1        ses çıkarmaz (yönetim panelindeki önizleme bunu kullanır)
+ *   ?kamera=sabit    durgun anlardaki yavaş kamera nefesini kapatır
  *
  * Normalde saat modu, gece karanlığı ve efektler yönetim panelinden ayarlanır
  * (snapshot.view). Adresteki ?saat bu ayarı yalnızca o sayfa için geçersiz kılar.

@@ -28,12 +28,15 @@ Geliştirme için bu yeterlidir. Asıl köyünüzü bozmamak için ayrı bir kay
 Her değişiklikten sonra ikisini de çalıştırın:
 
 ```bash
-npm test               # oyun kuralları, TikTok olay dönüştürme, sunucu güvenliği
+npm test               # oyun kuralları, TikTok olayları, sunucu güvenliği, kayıt, belge uyumu
 npm run test:overlay   # overlay'i gerçek tarayıcıda açıp JS hatası arar (Playwright yoksa atlanır; GitHub'da atlanmaz)
 ```
 
 - Oyun kuralı değiştiyse `tests/village.test.js`'e test ekleyin.
 - Yeni bir sunucu ucu eklediyseniz `tests/server.test.js`'deki güvenlik testini güncelleyin.
+- `tests/docs.test.js` belgelerin kodla uyumunu dener. Kırılırsa kodu değil belgeyi düzeltin:
+  yeni uç, olay, adres parametresi ya da test dosyasını `docs/MIMARI.md`'ye yazın; silinen ya
+  da adı değişen fonksiyonu belgelerde de değiştirin.
 - Görsel değişiklikleri panelin **Hazır senaryolar**ıyla ve farklı saat, mevsim ve hava
   ayarlarıyla gözle kontrol edin. Kalabalık için **Otomatik yayın simülasyonu**nu kullanın.
 
@@ -78,9 +81,14 @@ Bu kurallar kodda tek bir yerde yazmaz ama bozulursa yayın, hesap ya da izleyic
 Her birleştirilen değişiklikte:
 
 1. `package.json`'daki sürümü artırın (yeni özellik: `0.x.0`, düzeltme: `0.x.y`).
+   `package-lock.json`'daki iki `version` satırı da aynı olmalı (`npm install` kendisi düzeltir).
 2. [CHANGELOG.md](CHANGELOG.md)'nin en üstüne ne değiştiğini yayıncının anlayacağı dille yazın.
+   Sürüm `main`'dekinden büyük olmalı: PR açmadan önce `main`'i dalınıza birleştirin. Aynı anda
+   iki PR aynı sürüm numarasını alırsa ikincisi çakışır ve otomatik birleşmez; sonra açılanın
+   sürümünü bir artırın.
 3. Davranış değiştiyse ilgili belgeyi güncelleyin:
-   - Oynanış, ayarlar, panel: [README](README.md)
+   - Oynanış, ayarlar, panel, görünüm: [README](README.md) (yeni görsel özellikler README'nin
+     **Görünüm** bölümüne de kısaca yazılır)
    - Kurulum, yayın, sorun giderme: [docs/KURULUM.md](docs/KURULUM.md)
    - Kod, olaylar, API: [docs/MIMARI.md](docs/MIMARI.md)
    - İnternete açma: [docs/INTERNET.md](docs/INTERNET.md)
@@ -90,7 +98,10 @@ Her birleştirilen değişiklikte:
 - `main` her zaman çalışır durumda olmalı; doğrudan `main`'e commit atmayın.
 - Değişikliği ayrı bir dalda yapın ve PR açın. PR açıklamasında **ne değişti**, **neden** ve
   **nasıl test edildi** yazsın (çalıştırılan testler, panelde denenen senaryolar).
-- Görsel değişikliklerde ekran görüntüsü ekleyin.
+- Görsel değişikliklerde ekran görüntüsü ekleyin. Görünüm belirgin değiştiyse README'deki
+  görüntüleri de `npm run ekran-goruntuleri` ile yenileyin.
+- Kontroller geçince PR kendiliğinden birleşir. Birleşmeden önce gözden geçirmek istediğiniz
+  PR'ı **taslak** (draft) açın; hazır olunca "Ready for review" deyin.
 
 PR'larda GitHub Actions, `npm test` ve overlay kontrolünü çalıştırır (Playwright ve Chromium
 orada otomatik kurulur; kurulamazsa overlay kontrolü atlanmaz, başarısız olur). Kontroller başarılı

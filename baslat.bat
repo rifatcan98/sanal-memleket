@@ -10,6 +10,14 @@ if errorlevel 1 (
   exit /b 1
 )
 
+node -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit(a>22||(a===22&&b>=9)?0:1)"
+if errorlevel 1 (
+  echo Node.js surumunuz eski. En az 22.9 gerekli. https://nodejs.org adresinden guncel LTS surumunu kurun.
+  node -v
+  pause
+  exit /b 1
+)
+
 if not exist node_modules (
   echo Ilk calistirma: paketler kuruluyor...
   call npm.cmd install

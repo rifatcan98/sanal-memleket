@@ -26,7 +26,11 @@ npm install
 npm test              # her değişiklikten sonra çalıştır
 npm run test:overlay  # overlay'e dokunduysan çalıştır (Playwright yoksa atlanır; CI'da atlanmaz)
 npm run dev           # geliştirme sunucusu: http://127.0.0.1:3000/admin/
+npm run ekran-goruntuleri  # README görüntülerini yeniden üretir (görünüm değişince)
 ```
+
+PR'larda GitHub Actions ikisini de çalışır; geçen PR **otomatik birleştirilir**. Yarım işi
+taslak (draft) PR olarak aç.
 
 Geliştirirken gerçek köyü bozma: `DATA_FILE=data/gelistirme.json npm run dev`.
 
@@ -48,8 +52,12 @@ Geliştirirken gerçek köyü bozma: `DATA_FILE=data/gelistirme.json npm run dev
 
 - [ ] `npm test` geçiyor; overlay'e dokunduysan `npm run test:overlay` da.
 - [ ] Yeni kural ya da uç için test eklendi.
-- [ ] `package.json` sürümü artırıldı, `CHANGELOG.md`'nin en üstüne yazıldı.
-- [ ] Davranış değiştiyse README / `docs/KURULUM.md` / `docs/MIMARI.md` güncellendi.
+- [ ] `package.json` ve `package-lock.json` sürümü artırıldı, `CHANGELOG.md`'nin en üstüne yazıldı.
+- [ ] `main` dala birleştirildi; sürüm `main`'dekinden büyük (aynı anda açık PR'lar çakışmasın).
+- [ ] Davranış değiştiyse README / `docs/KURULUM.md` / `docs/MIMARI.md` güncellendi. Yeni görsel
+      özellik README'nin "Görünüm" bölümüne, yeni uç / olay / adres parametresi `docs/MIMARI.md`'ye.
+- [ ] Bir fonksiyonu sildin ya da adını değiştirdinse belgelerde arandı (`tests/docs.test.js` yakalar).
+- [ ] Görünüm belirgin değiştiyse `npm run ekran-goruntuleri` ile README görüntüleri yenilendi.
 - [ ] Windows komutları da düşünüldü (`npm.cmd`, PowerShell).
 
 ## Sık yapılan işler

@@ -20,11 +20,11 @@ izleyicinin evi ertesi gün de yerinde durur.
 | Orta hediye (10–99 elmas) | Adına ev, çeşme, fırın veya kahvehane yapılır |
 | Evi olan tekrar orta hediye gönderir | Yeni ev yerine **evi büyür**: kerpiç evden 2 katlı taş eve, sonra cumbalı ve bahçeli konağa |
 | `!evim` yazar | Kamera o kişinin evine yaklaşır, ev parlar ve adı görünür |
-| `!ben` yazar | Kamera o kişinin köylüsüne yaklaşır, köylünün altında halka ve üstünde ok çıkar |
+| `!ben` (ya da `!neredeyim`) yazar | Kamera o kişinin köylüsüne yaklaşır, köylünün altında halka ve üstünde ok çıkar |
 | `!kadın` / `!erkek` yazar (ör. `!kadın 3`) | Köylüsü kadın ya da erkek olur; numara 6 modelden birini seçer |
 | `!çatı <renk>` yazar (ör. `!çatı mavi`) | Evi olan izleyicinin evinin çatısı seçtiği renge boyanır (kırmızı, mavi, yeşil, turuncu, mor, pembe, sarı, siyah, varsayılan) |
 | Önceki yayından evi olan izleyici yeni yayında ilk kez yazar | Overlay'de bir kez *"hoş geldin, evin/konağın seni bekliyordu"* bildirimi çıkar |
-| Büyük hediye (100+ elmas) | Köy meydanı, köprü veya düğün salonu yapılır |
+| Büyük hediye (100+ elmas) | Köy meydanı, köprü veya düğün salonu yapılır; yapılınca havai fişek atılır |
 | Haftanın en çok destek vereni olur | **Muhtar** seçilir, `!isim Yeni Ad` yazarak köyün adını değiştirebilir |
 | Herkes birlikte beğeni gönderir | **Haftalık ortak görev** dolar; köye yel değirmeni, okul ya da hamam yapılır |
 | Köy 25 / 50 / 100 haneye ulaşır | Kutlama; 100 hanede **köy düğünü** başlar, muhtar halay başı olur |
@@ -125,8 +125,21 @@ Işık bilgisayarın saatine göre değişir: sabah ve akşamüstü sıcak tonla
 yanan pencereler, fenerler ve ateş böcekleri. Bacalardan duman çıkar, ağaçlar ve başaklar
 rüzgârda sallanır, çeşme akar, bayrak dalgalanır, köyün üstünden bulut gölgeleri geçer.
 
-Mevsim (takvime göre ya da elle: ilkbahar çiçekleri, sonbahar yaprakları, kışın karlı çatılar)
-ve hava (açık, yağmur, kar) da panelden seçilir.
+Mevsim (takvime göre ya da elle: ilkbahar çiçekleri ve kelebekler, sonbaharda düşen yapraklar,
+kışın karlı çatılar, donmuş dere, kardan adam ve karda ayak izleri) ve hava (açık, yağmur, kar)
+da panelden seçilir.
+
+Diğer ayrıntılar:
+
+- Binaların gölgesi güneşe göre döner. Sabah ve akşamüstü köy altın saat ışığı alır; gece yere
+  fener ve pencere ışığı düşer.
+- Yeni bina önce iskeleyle inşa edilir, sonra zıplayarak belirir.
+- Köylülerin elinde işlerine göre çapa, testi ya da baston olur. Ev sayısı arttıkça köyde kedi,
+  köpek, kaz ve inek dolaşır (yalnızca görsel).
+- Düğünde halay alanına bayrak zinciri gerilir, davul ve zurna çalınır.
+- Efekt hediyenin büyüklüğüne göre hep aynıdır: süse parıltı, binaya konfeti, büyük binaya havai
+  fişek.
+- Üst kartın rengi mevsime uyar; sayılar artınca kısa bir zıplama yapar.
 
 Saat, gece karanlığı ve hareketli ayrıntılar yönetim panelindeki **Görünüm: gece-gündüz**
 bölümünden ayarlanır ve OBS / LIVE Studio'daki overlay dahil tüm açık overlay'lere hemen uygulanır.
@@ -150,7 +163,8 @@ Kendini bulamayan izleyici `!ben` yazar, kamera köylüsüne yaklaşır.
 
 İsimler hiçbir zaman üst üste binmez: Her yazı çizilmeden önce yer kontrolü yapılır,
 doluysa yakına kaydırılıp ince bir çizgiyle sahibine bağlanır, yer yoksa önemi düşük
-olan gizlenir (sıra: konuşma balonu > yeni bina > halay başı > aktif köylü).
+olan gizlenir (sıra: kamera etiketi > konuşma balonu > yeni bina > ev sahibi tanıtımı > halay başı >
+aktif köylü > meydan).
 Ayrıca köyde her 6 saniyede bir sıradaki bina öne çıkar ve sahibinin adı gösterilir;
 böylece eski ev sahipleri de sırayla ekranda adını görür.
 
@@ -202,9 +216,13 @@ Panelin hediye listesindeki elmas değerleri yaklaşıktır; TikTok zaman zaman 
 ## Testler
 
 ```bash
-npm test               # Oyun kuralları ve TikTok olay dönüştürme birim testleri
+npm test               # Oyun kuralları, TikTok olayları, sunucu güvenliği, kayıt, belge uyumu
 npm run test:overlay   # Overlay duman testi (gerçek tarayıcıda)
 ```
+
+`npm test` belgelerin kodla uyumunu da dener (`tests/docs.test.js`): sürüm numaraları, API uçları,
+olaylar ve adres parametreleri belgelerde eksiksiz mi, belgede adı geçen fonksiyonlar kodda var mı.
+GitHub'da her PR'da iki test de çalışır; geçen PR otomatik olarak birleştirilir.
 
 `npm run test:overlay` sunucuyu boş bir portta, geçici bir kayıt dosyasıyla
 (`DATA_FILE`) başlatır; `/overlay/?saat=12` ve `/overlay/?saat=22` sayfalarını
@@ -222,6 +240,13 @@ npm install --no-save playwright
 
 ```bash
 npx playwright install chromium
+```
+
+README'deki ekran görüntüleri (`docs/ekran.png`, `docs/dugun.png`) de aynı araçla, geçici bir
+örnek köyden üretilir. Görünüm değişince yenileyin:
+
+```bash
+npm run ekran-goruntuleri
 ```
 
 ## Ayarlar
@@ -246,9 +271,14 @@ Varsayılanlar `config/default.json` içindedir. Değiştirmek istediğiniz alan
 | `weeklyGoal` | Haftalık ortak görev: `likes` hedef beğeni sayısı, `enabled: false` kapatır |
 | `houses` | `upgrade: false` ev büyütmeyi kapatır, `maxLevel` en yüksek ev seviyesi |
 | `chat.homeCommand` | Evini gösterme komutu (varsayılan `!evim`) |
+| `chat.findCommands` | Köylüsünü bulma komutları (varsayılan `!ben`, `!neredeyim`) |
+| `chat.renameCommand` | Muhtarın köy adını değiştirme komutu (varsayılan `!isim`) |
 | `chat.roofCommands` | Ev çatı rengi komutları (varsayılan `!çatı`, `!cati`) |
 | `chat.femaleCommands`, `chat.maleCommands` | Görünüm komutları (varsayılan `!kadın`, `!kız`, `!erkek`, `!adam`) |
 | `village.villagerTimeoutMinutes` | Bu kadar dakika görünmeyen köylü ekrandan çıkar (binası kalır) |
+| `village.maxDecor` | Köyde en fazla kaç süs (ağaç, çit, tavuk) durur; fazlasında en eskisi kalkar |
+| `likes` | `likesPerCropStep` beğenide bir ekin adımı, `cropStepsPerHarvest` adımda bir hasat |
+| `dugun.durationSeconds` | Düğünün kaç saniye süreceği |
 
 Köy `data/koy.json` dosyasında saklanır, her gün `data/yedekler/` klasörüne bir yedek alınır.
 
@@ -279,9 +309,13 @@ overlay/               Yayında görünen ekran
 admin/                 Yönetim ve test paneli
 config/default.json    Varsayılan ayarlar
 tests/                 Testler (npm test, npm run test:overlay)
+scripts/               Yardımcı betikler (README ekran görüntüleri)
 docs/                  Kurulum kılavuzu, mimari, konsept, ekran görüntüleri
+.github/workflows/     GitHub'da PR kontrolleri ve otomatik birleştirme
 baslat.bat             Windows'ta çift tıklayarak başlatma
 CHANGELOG.md           Değişiklik günlüğü
+CONTRIBUTING.md        Katkı rehberi
+AGENTS.md, CLAUDE.md   Yapay zeka kod asistanları için talimatlar
 ```
 
 Ayrıntılı açıklama: [Nasıl çalışır?](docs/MIMARI.md)
@@ -289,8 +323,10 @@ Ayrıntılı açıklama: [Nasıl çalışır?](docs/MIMARI.md)
 ## Yol haritası
 
 - [ ] Gerçek canlı yayında TikTok bağlantısının denenmesi
-- [ ] Gerçek kayıt davul-zurna ve köy sesleri (şu an tarayıcıda üretilen sesler var)
-- [ ] Haftalık timelapse kaydı (kısa video için)
+- [ ] Gerçek kayıt davul-zurna ve köy sesleri (şu an tarayıcıda üretilen sesler var; proje ses
+  dosyası kullanmıyor, eklemeden önce tartışılmalı)
+- [ ] Timelapse karelerinden kendiliğinden kısa video (kareler panelden kaydediliyor; videoya
+  çevirmek şimdilik elle)
 - [ ] "Komşu köy kapışması": iki yayıncının köyleri arasında rekabet
 
 ## Lisans

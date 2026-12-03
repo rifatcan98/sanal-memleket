@@ -33,5 +33,11 @@ jobs:
       - name: Testleri çalıştır
         run: npm test
 
+      # Overlay kontrolü gerçek tarayıcı ister; Playwright projenin bağımlılığı değildir.
+      - name: Playwright ve Chromium kur
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
       - name: Overlay kontrolünü çalıştır
         run: npm run test:overlay

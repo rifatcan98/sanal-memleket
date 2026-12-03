@@ -24,7 +24,7 @@ Yayıncı teknik biri değil; Windows ve macOS'ta çalıştırıyor. Bütün met
 ```bash
 npm install
 npm test              # her değişiklikten sonra çalıştır
-npm run test:overlay  # overlay'e dokunduysan çalıştır (Playwright yoksa atlanır)
+npm run test:overlay  # overlay'e dokunduysan çalıştır (Playwright yoksa atlanır; CI'da atlanmaz)
 npm run dev           # geliştirme sunucusu: http://127.0.0.1:3000/admin/
 ```
 

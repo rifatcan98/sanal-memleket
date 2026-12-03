@@ -81,6 +81,32 @@
   #crop-fill { background: linear-gradient(90deg, #7fdc5a, #f5d34a); box-shadow: 0 0 18px rgba(200, 230, 80, .55); }
   #quest-fill { background: linear-gradient(90deg, #4cc9f0, #8b5cf6); box-shadow: 0 0 18px rgba(110, 140, 255, .6); }
   .bar-label span:first-child { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  /* Sayı artınca kısa zıplama; dolu çubukta yavaşça kayan parıltı */
+  .bar-label span:last-child { display: inline-block; transform-origin: 100% 60%; }
+  .bump { animation: bump .55s cubic-bezier(.3, 1.6, .5, 1); }
+  @keyframes bump { 0% { transform: scale(1); } 35% { transform: scale(1.28); color: var(--gold); } 100% { transform: scale(1); } }
+  .bar > div { position: relative; overflow: hidden; }
+  .bar > div::after {
+    content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 50%;
+    background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .45), transparent);
+    animation: shine 4.5s ease-in-out infinite;
+  }
+  #crop-fill::after { animation-delay: 1.5s; }
+  #quest-fill::after { animation-delay: 3s; }
+  @keyframes shine { 0% { left: -60%; } 45%, 100% { left: 120%; } }
+  /* Mevsime uygun kart rengi: üstte ince şerit ve camda çok hafif renk */
+  body { --mevsim: #8fd16a; --mevsim-cam: rgba(143, 209, 106, .10); }
+  body[data-mevsim="ilkbahar"] { --mevsim: #ff9ec7; --mevsim-cam: rgba(255, 158, 199, .10); }
+  body[data-mevsim="yaz"] { --mevsim: #8fd16a; --mevsim-cam: rgba(143, 209, 106, .10); }
+  body[data-mevsim="sonbahar"] { --mevsim: #f0a23b; --mevsim-cam: rgba(240, 162, 59, .12); }
+  body[data-mevsim="kis"] { --mevsim: #9fd3ff; --mevsim-cam: rgba(159, 211, 255, .12); }
+  #hud { background: linear-gradient(165deg, var(--mevsim-cam), transparent 55%), var(--glass); }
+  #hud::before {
+    content: ''; position: absolute; top: -1px; left: 60px; right: 60px; height: 5px; border-radius: 0 0 6px 6px;
+    background: linear-gradient(90deg, transparent, var(--mevsim) 20%, var(--mevsim) 80%, transparent);
+    opacity: .9; transition: background .8s;
+  }
+  @media (prefers-reduced-motion: reduce) { .bump, .bar > div::after { animation: none; } }
 
   #help { position: absolute; left: 16px; right: 16px; display: flex; gap: 8px; justify-content: center; }
   .chip {

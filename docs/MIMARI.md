@@ -213,7 +213,16 @@ saklar; `since` eskiyse ya da sunucu yeniden başladıysa tam durum döner.
   (`SHADOW` tablosundaki taban ve yükseklikle) gölgesini tek bir yola ekler, `fillShadows` bir kez boyar.
 - **Gece:** `groundLights` fener ve pencere ışığını yere düşürür (zemin katmanında, köylülerin altında);
   `moonEdge` çatı mahyalarına ay ışığı çizer; `drawNightMood` köyün ortasını aydınlatıp kenarları karartır.
-- `drawWeather` yağmur ve karı ekran düzleminde çizer.
+- `drawWeather` yağmur ve karı ekran düzleminde çizer; `drawFallingLeaves` (sonbahar) de ekran
+  düzlemindedir. `drawButterflies` (ilkbahar/yaz gündüzü, açık hava) dünyada, parçacıklardan önce.
+- **Kış:** `snowmanSpot` meydana yakın ilk boş kareyi seçer (derinlik sırasında `'s'`);
+  `leaveFootprint` yürüyen köylülerin izini kaydeder, `drawFootprints` zeminde soldurarak çizer.
+
+### Hayvanlar
+
+- `animals` yalnızca overlay'de yaşar (sunucuda ve kayıtta yok). `updateAnimals` ev sayısına göre
+  `ANIMAL_ORDER` sırasından hayvan ekler, binasız karelere yürütür; `drawAnimal` türüne göre çizer
+  (derinlik sırasında `'a'`).
 
 ### Köylüler
 
@@ -221,7 +230,12 @@ saklar; `since` eskiyse ya da sunucu yeniden başladıysa tam durum döner.
   (`snap.villagers[].gender/model`, yoksa kullanıcı adının hash'i) uygular.
 - `pickDestination` saate göre iş seçer (tarla, çeşme, meydan, kahvehane, ev).
 - `drawVillager` 6 erkek, 6 kadın modeli çizer; en son yazan kişilerde ayak altında halka ve
-  başta ok çıkar (`recentSet`).
+  başta ok çıkar (`recentSet`). `drawArms` kolları ve işe göre eşyayı (çapa, testi, baston) çizer;
+  `w.back` ekranda yukarı yürüyen köylüyü arkadan gösterir.
+- **Düğün:** `drawDugunFloor` halay alanını ve fenerleri, `drawBunting` bayrak zincirini (arka yarı
+  oyunculardan önce, ön yarı sonra), `drawMusicians` davulcu ve zurnacıyı (`MUSICIANS`) çizer.
+- **Efektler:** `twinkle` (süs, `newDecor`), `sparkle` (bina), `fireworks` → `runFireworks`
+  (`BIG` türler ve konak). Parçacıklarda `dot`, `size`, `g` (yerçekimi) ve `drag` alanları var.
 
 ### Yazılar (isimler ve balonlar)
 
@@ -236,6 +250,11 @@ saklar; `since` eskiyse ya da sunucu yeniden başladıysa tam durum döner.
 
 - **Kamera:** `!evim` (bina) ve `!ben` (köylü) istekleri sıraya girer (`requestHome`); `updateCamera`
   yakınlaştırır, `applyCam` dünyayı ölçekler, `camMap` etiket konumlarını aynı dönüşüme taşır.
+- **Kamera nefesi** (`updateBreath`): `handle()` her olayda `breath.lastEventAt`'i yeniler;
+  `BREATH_IDLE_MS` sessizlikten sonra tuval CSS `transform: scale()` ile en çok %1,8 büyür.
+  Canvas'a dönüşüm eklenmez (önbellekli görüntüler her karede ölçeklenmesin diye).
+- **HUD:** `setCount` sayı değişince `.bump` sınıfını verir; `body[data-mevsim]` üst kartın renk
+  şeridini (`--mevsim`) seçer.
 - **Ses** (`Sound`): Web Audio ile üretilir, dosya yoktur. `Sound.play('building')` gibi çağrılır;
   düğün müziği `musicTick` ile çalar. `?sessiz=1` (panel önizlemesi) ses çıkarmaz.
 - **Yayın sonu özeti:** `summary` olayıyla `showSummary` HTML kartını doldurur.
@@ -244,7 +263,8 @@ saklar; `since` eskiyse ya da sunucu yeniden başladıysa tam durum döner.
 
 `?bg=transparent` (arka plan saydam), `?guides=1` (TikTok'un kapattığı alanlar), `?saat=22`
 (saati sabitler), `?saat=dongu` (90 saniyede bir gün), `?sessiz=1` (ses yok), `?onbellek=0`
-(bina önbelleği kapalı; görüntü farkı ararken karşılaştırmak için).
+(bina önbelleği kapalı; görüntü farkı ararken karşılaştırmak için), `?kamera=sabit` (durgun
+anlardaki yavaş kamera nefesi kapalı).
 
 ## Sık yapılacak değişiklikler
 

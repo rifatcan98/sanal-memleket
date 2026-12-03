@@ -1,0 +1,93 @@
+# Katkı rehberi
+
+Sanal Memleket'te geliştirme yapmak isteyen herkes (insan ya da yapay zeka) için kısa rehber.
+Önce [README](README.md)'yi, kod için [Nasıl çalışır?](docs/MIMARI.md) belgesini okuyun.
+
+## Geliştirme ortamı
+
+Gerekenler: Node.js 22.9 veya üstü, Git. Projenin dış bağımlılığı yoktur; tek paket TikTok
+bağlantısı için `tiktok-live-connector`'dır (isteğe bağlı).
+
+```bash
+git clone https://github.com/rifatcan98/sanal-memleket.git
+cd sanal-memleket
+npm install
+cp .env.example .env        # Windows: copy .env.example .env
+npm run dev                 # dosya değişince sunucu kendini yeniden başlatır
+```
+
+- Overlay: <http://127.0.0.1:3000/overlay/>
+- Yönetim ve test paneli: <http://127.0.0.1:3000/admin/>
+
+`.env` içinde `TIKTOK_USERNAME` boş bırakılırsa oyun yalnızca panelin simülatörüyle çalışır.
+Geliştirme için bu yeterlidir. Asıl köyünüzü bozmamak için ayrı bir kayıt dosyası kullanın:
+`DATA_FILE=data/gelistirme.json npm run dev`.
+
+## Testler
+
+Her değişiklikten sonra ikisini de çalıştırın:
+
+```bash
+npm test               # oyun kuralları, TikTok olay dönüştürme, sunucu güvenliği
+npm run test:overlay   # overlay'i gerçek tarayıcıda açıp JS hatası arar (Playwright yoksa atlanır)
+```
+
+- Oyun kuralı değiştiyse `tests/village.test.js`'e test ekleyin.
+- Yeni bir sunucu ucu eklediyseniz `tests/server.test.js`'deki güvenlik testini güncelleyin.
+- Görsel değişiklikleri panelin **Hazır senaryolar**ıyla ve farklı saat, mevsim ve hava
+  ayarlarıyla gözle kontrol edin. Kalabalık için **Otomatik yayın simülasyonu**nu kullanın.
+
+## Değişmemesi gereken kurallar
+
+Bu kurallar kodda tek bir yerde yazmaz ama bozulursa yayın, hesap ya da izleyici zarar görür.
+
+1. **Şans mekaniği yok.** Çark, çekiliş, kasa, rastgele ödül, kumar benzeri hiçbir şey eklenmez.
+   Bir hediyenin ne yapacağı baştan bellidir. TikTok LIVE kuralları şans oyunlarını yasaklar.
+   (Köylülerin yürüyüşü gibi yalnızca görsel rastgelelik sorun değildir.)
+2. **Yönetim paneli ve API internete kapalı kalır.** Sunucu `127.0.0.1`'de dinler. Tünelden
+   (Cloudflare Tunnel vb.) gelen isteklere yalnızca `/`, `/overlay/…` ve `/events` açıktır
+   (`src/server.js` → `isRemote`, `isPublicPath`). Yeni bir uç eklerken bunu genişletmeyin;
+   yeni GET sayfaları da varsayılan olarak kapalı kalmalıdır.
+3. **Eski köy kayıtları bozulmaz.** `state`'e yeni alan eklerseniz `createState`'e varsayılanını,
+   `migrate`'e eski kayıtları tamamlayan satırı ekleyin. İzleyicilerin haftalarca kurduğu köy
+   güncellemeden sonra da açılmalı.
+4. **Ekran güvenli alanı.** Sahne 1080×1920'dir. Üst 0–200 px ve alt 1300–1920 px'i TikTok
+   uygulaması kapatır; önemli her şey arada durur (`?guides=1` ile görün).
+5. **Kalabalıkta okunabilirlik.** Aynı anda en fazla 5 isim ve 2 konuşma balonu gösterilir
+   (`MAX_NAMES`, `MAX_BUBBLES` ve süreler `overlay/app.js`'in başında). Bu sınırlar, 30 kişi
+   aynı anda yazınca ekran okunmaz hale geldiği için kondu; artırmayın.
+6. **Ücretsiz ev ve yayıncı işlemleri sıralamaya elmas eklemez.** Muhtarlık yalnızca gerçek
+   hediyelerle kazanılır.
+7. **Oyun mantığı saf kalır.** `src/village.js` ağ, dosya ya da zamanlayıcı kullanmaz; durumu
+   değiştirip olay listesi döndürür. Böylece TikTok olmadan test edilebilir.
+8. **Dış bağımlılık eklemeyin.** Overlay ve panel düz HTML/CSS/JS'dir; derleme adımı yoktur.
+   Görseller ve sesler kodla üretilir (resim ya da ses dosyası yok). Gerekirse önce tartışın.
+9. **Gizli bilgiler depoya girmez.** `.env`, `data/` ve `config/local.json` git'e eklenmez.
+   `TIKTOK_SESSION_ID` hesaba erişim sağlar; hiçbir yere yazmayın.
+
+## Dil ve stil
+
+- Kullanıcıya görünen her metin, kod yorumları, belgeler ve commit mesajları **Türkçe**.
+  Kod tanımlayıcıları İngilizce ya da Türkçe olabilir; dosyanın mevcut düzenine uyun.
+- Mevcut kod stiline uyun: 2 boşluk girinti, noktalı virgül, tek tırnak, `'use strict'`.
+- Komut örneklerini hem Windows (`npm.cmd`, PowerShell) hem macOS için düşünün; yayıncı
+  Windows'ta da Mac'te de çalışıyor.
+
+## Sürüm ve belgeler
+
+Her birleştirilen değişiklikte:
+
+1. `package.json`'daki sürümü artırın (yeni özellik: `0.x.0`, düzeltme: `0.x.y`).
+2. [CHANGELOG.md](CHANGELOG.md)'nin en üstüne ne değiştiğini yayıncının anlayacağı dille yazın.
+3. Davranış değiştiyse ilgili belgeyi güncelleyin:
+   - Oynanış, ayarlar, panel: [README](README.md)
+   - Kurulum, yayın, sorun giderme: [docs/KURULUM.md](docs/KURULUM.md)
+   - Kod, olaylar, API: [docs/MIMARI.md](docs/MIMARI.md)
+   - İnternete açma: [docs/INTERNET.md](docs/INTERNET.md)
+
+## Dal ve PR düzeni
+
+- `main` her zaman çalışır durumda olmalı; doğrudan `main`'e commit atmayın.
+- Değişikliği ayrı bir dalda yapın ve PR açın. PR açıklamasında **ne değişti**, **neden** ve
+  **nasıl test edildi** yazsın (çalıştırılan testler, panelde denenen senaryolar).
+- Görsel değişikliklerde ekran görüntüsü ekleyin.

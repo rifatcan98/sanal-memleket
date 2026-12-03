@@ -1,5 +1,14 @@
 # Değişiklik günlüğü
 
+## Belgeler — 2026-12-03 · Geliştiriciler için
+
+- [CONTRIBUTING.md](CONTRIBUTING.md): geliştirme ortamı, testler, değişmemesi gereken kurallar
+  (şans mekaniği yok, panel/API internete kapalı, kayıt uyumu, güvenli alan, kalabalık sınırları),
+  dil, sürüm ve PR düzeni.
+- [AGENTS.md](AGENTS.md) ve `CLAUDE.md`: yapay zeka kod asistanları için kısa talimatlar.
+- [docs/MIMARI.md](docs/MIMARI.md): overlay'in nasıl çalıştığı (izometrik çizim, ışık, mevsim,
+  köylüler, yazılar, kamera, ses), yeni bina / komut / görünüm ayarı ekleme adımları ve test listesi güncellendi.
+
 ## Belgeler — 2026-12-03
 
 - [Kurulum kılavuzu](docs/KURULUM.md) genişletildi: deneme köyü (`DATA_FILE`), telefondan deneme

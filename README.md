@@ -50,6 +50,8 @@ böyle tutun.
 | [Nasıl çalışır?](docs/MIMARI.md) | Sistem şeması, dosyalar, oyun kuralları, olaylar, API, yeni bina / hediye ekleme |
 | [Konsept notları](docs/KONSEPT.md) | Neden bu oyun, haftalık yayın akışı önerisi |
 | [Değişiklik günlüğü](CHANGELOG.md) | Hangi sürümde ne yapıldı |
+| [Katkı rehberi](CONTRIBUTING.md) | Geliştirme ortamı, testler, değişmemesi gereken kurallar, PR düzeni |
+| [AGENTS.md](AGENTS.md) | Yapay zeka kod asistanları için kısa talimatlar |
 
 ## Hızlı başlangıç (Windows)
 

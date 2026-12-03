@@ -1,0 +1,62 @@
+# Yapay zeka asistanları için talimatlar
+
+Bu dosya kod asistanları (Codex, Cursor, Copilot, Claude Code vb.) içindir. Ayrıntılar
+[CONTRIBUTING.md](CONTRIBUTING.md)'de; burada kısa ve kesin kurallar var.
+
+## Proje
+
+TikTok LIVE için kalıcı bir köy oyunu. İzleyicilerin yorum, beğeni ve hediyeleri köyü kurar.
+Node.js sunucusu (bağımlılıksız) + tarayıcıda çalışan canvas overlay + yönetim paneli.
+Yayıncı teknik biri değil; Windows ve macOS'ta çalıştırıyor. Bütün metinler Türkçe.
+
+## Değiştirmeden önce oku
+
+| Ne değiştireceksin | Önce oku |
+| --- | --- |
+| Oyun kuralları, hediyeler, komutlar | `src/village.js`, `docs/MIMARI.md` → Oyun kuralları |
+| Sunucu, API, güvenlik | `src/server.js`, `tests/server.test.js` |
+| Overlay görünümü | `docs/MIMARI.md` → Overlay, `overlay/app.js`'in baş kısmı |
+| Yönetim paneli | `admin/admin.js`, `admin/index.html` |
+| TikTok bağlantısı | `src/sources/tiktok.js`, `tests/tiktok.test.js` |
+
+## Komutlar
+
+```bash
+npm install
+npm test              # her değişiklikten sonra çalıştır
+npm run test:overlay  # overlay'e dokunduysan çalıştır (Playwright yoksa atlanır)
+npm run dev           # geliştirme sunucusu: http://127.0.0.1:3000/admin/
+```
+
+Geliştirirken gerçek köyü bozma: `DATA_FILE=data/gelistirme.json npm run dev`.
+
+## Kesin kurallar
+
+1. **Şans mekaniği ekleme.** Çark, çekiliş, kasa, rastgele ödül yok. TikTok kuralları yasaklıyor.
+2. **Panel ve API'yi internete açma.** Uzak isteklere yalnızca `/`, `/overlay/…`, `/events` açık
+   (`isRemote`, `isPublicPath`). Yeni uçlar varsayılan olarak kapalı kalır; testi güncelle.
+3. **Kayıt uyumunu bozma.** Yeni `state` alanı → `createState` varsayılanı + `migrate` satırı + test.
+4. **`src/village.js` saf kalır:** ağ, dosya, zamanlayıcı yok; durumu değiştirir, olay listesi döndürür.
+5. **Güvenli alan:** overlay sahnesi 1080×1920; önemli içerik y = 200–1300 arasında.
+6. **Kalabalık sınırlarını artırma:** `MAX_NAMES = 5`, `MAX_BUBBLES = 2` bilinçli seçildi.
+7. **Bağımlılık ekleme, derleme adımı ekleme.** Görseller ve sesler kodla üretiliyor.
+8. **Ücretsiz ev / yayıncı işlemleri** haftalık sıralamaya ve muhtarlığa elmas eklemez.
+9. **Gizli bilgi yazma:** `.env`, `data/`, `config/local.json` git'e girmez; `TIKTOK_SESSION_ID` asla.
+10. **Türkçe yaz:** arayüz metni, yorumlar, belgeler, commit mesajları.
+
+## Bir değişikliği bitirmeden önce
+
+- [ ] `npm test` geçiyor; overlay'e dokunduysan `npm run test:overlay` da.
+- [ ] Yeni kural ya da uç için test eklendi.
+- [ ] `package.json` sürümü artırıldı, `CHANGELOG.md`'nin en üstüne yazıldı.
+- [ ] Davranış değiştiyse README / `docs/KURULUM.md` / `docs/MIMARI.md` güncellendi.
+- [ ] Windows komutları da düşünüldü (`npm.cmd`, PowerShell).
+
+## Sık yapılan işler
+
+- **Yeni bina:** `BUILDING_INFO` (`src/village.js`) + `EMOJI`/`LABEL` + bir `drawX` fonksiyonu ve
+  `DRAW` tablosu (`overlay/app.js`) + `config/default.json`'da bir kademeye ekle. Ayrıntı: `docs/MIMARI.md`.
+- **Yeni sohbet komutu:** `handleChat` içinde ayrıştır, olay döndür; `overlay/app.js` → `handle()`
+  ve `admin/admin.js` → `logEvent()` içinde karşıla; README'deki "Nasıl oynanır?" tablosuna ekle.
+- **Yeni panel ayarı (görünüm):** `defaultView` + `setView` doğrulaması + `migrate` +
+  overlay'de `view()` ile oku + panelde `renderView`/`bindView`.

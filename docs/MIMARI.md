@@ -181,7 +181,9 @@ saklar; `since` eskiyse ya da sunucu yeniden başladıysa tam durum döner.
 - **Zemin önbelleği** (`renderGround`): çayır, tarla toprağı ve ada ayrı bir canvas'a çizilir;
   yalnızca görünüm, ışık ya da mevsim değişince yeniden çizilir.
 - **Tarla önbelleği** (`drawField`): başaklar ekin durumu, ışık ya da yerleşim değişince bir kez
-  çizilir; rüzgâr açıksa ince yatay şeritler farklı kaydırılarak kopyalanır.
+  çizilir; rüzgâr açıksa ince yatay şeritler farklı kaydırılarak kopyalanır. Ekin oranı her
+  beğenide değiştiği için önbellek anahtarında `FIELD_STEPS` (20) kademeye yuvarlanır; yoksa
+  yoğun beğenide tarla her olayda baştan çizilir ve kare süresi fırlar.
 - **Bina önbelleği** (`drawBuildingCached`, `renderSprite`): binanın durağan kısmı küçük bir tuvale
   bir kez çizilir ve her karede kopyalanır. Çizim modu `paint` ile seçilir: `'static'` önbelleğe
   çizer, `'live'` yalnızca canlı parçaları çizer (diğer komutlar `nullCtx`'e gider). **Animasyonlu

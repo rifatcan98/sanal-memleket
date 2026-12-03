@@ -1,5 +1,15 @@
 # Değişiklik günlüğü
 
+## 0.18.1 — 2026-12-03 · Beğeni yağarken tarla takılmıyor
+
+- **Tarla takılması düzeltildi:** Alttaki tarla önbellekli çiziliyordu ama ekin oranı her
+  beğenide biraz değiştiği için önbellek her beğeni olayında bozuluyor, binlerce başak baştan
+  çiziliyordu. Yoğun beğenide overlay takılıyordu. Artık tarla yalnızca başak gözle görülür
+  kadar uzayınca (20 kademe, varsayılan ayarla 50 beğenide bir) yeniden çiziliyor.
+- Saniyede 10 beğeni olayında (gerçek tarayıcıda ölçüldü) kare süresi: medyan 3,6 → 2,0 ms,
+  en yavaş %5'lik dilim 20,6 → 4,0 ms. İşlemcisi 4 kat yavaş bir bilgisayar benzetiminde
+  medyan 60 → 11,5 ms. Görünüm değişmedi.
+
 ## 0.18.0 — 2026-12-03 · Güncel belgeler, belge uyum testi ve yeni ekran görüntüleri
 
 - **Yeni ekran görüntüleri:** README'deki görüntüler 0.5.0'dan kalmaydı. Güncel görünümle

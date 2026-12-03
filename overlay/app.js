@@ -524,6 +524,21 @@
     poly([pt(o, cx - wa, B1, zw), pt(o, cx + wa, B1, zw), pt(o, cx, B1, zr)], shade(wall, -0.06));
     poly([pt(o, A0, B0, zw), pt(o, cx, B0, zr), pt(o, cx, B1, zr), pt(o, A0, B1, zw)], shade(roof, 0.1));
     poly([pt(o, cx, B0, zr), pt(o, A1, B0, zw), pt(o, A1, B1, zw), pt(o, cx, B1, zr)], shade(roof, -0.14));
+    // Kiremit sıraları: saçağa paralel ince çizgiler (karlı kısımda çizilmez).
+    ctx.strokeStyle = tint(shade(roof, -0.3));
+    ctx.lineWidth = Math.max(1, L.tw * 0.01);
+    ctx.globalAlpha = 0.55;
+    ctx.beginPath();
+    for (const f of pal().snow ? [0.15, 0.3] : [0.18, 0.36, 0.54, 0.72]) {
+      for (const Ae of [A0, A1]) {
+        const ga = Ae + (cx - Ae) * f;
+        const z = zw + rh * f;
+        ctx.moveTo(...pt(o, ga, B0, z));
+        ctx.lineTo(...pt(o, ga, B1, z));
+      }
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
     if (pal().snow) {
       // Çatıda kar: mahyadan saçağa doğru üst kısım beyaz.
       const k = 0.55;
@@ -1066,6 +1081,7 @@
   let dirtPath = null;
   let sunDir = { da: 0, db: 0 };
   function addShadow(o, b) {
+    if (raising.has(b.id)) return;
     const key = b.type === 'ev' && (b.level || 1) >= 2 ? 'ev2' : b.type;
     const [A, B, H] = SHADOW[key] || (BIG.has(b.type) ? [0.38, 0.34, 0.6] : SHADOW.ev);
     const sa = sunDir.da * H;
@@ -1331,6 +1347,14 @@
       poly(faceB(o, bb + 0.02, 0.11, 0.23, z0 - u * 0.03, z0), '#a0583a');
       ellipse(...pt(o, 0.17, bb + 0.03, z0 + u * 0.005), u * 0.05, u * 0.022, ['#ff6b8b', '#ffd166', '#f78c6b'][(v >>> 21) % 3]);
     }
+    // Kapının üstünde nazar boncuğu (evlerin yarısında)
+    if ((v >>> 22) % 2 === 0) {
+      const [nx, ny] = pt(o, 0, bb + 0.005, u * 0.245);
+      ellipse(nx, ny, u * 0.022, u * 0.024, '#1f4fb4');
+      ellipse(nx, ny, u * 0.015, u * 0.016, '#ffffff');
+      ellipse(nx, ny, u * 0.009, u * 0.01, '#5fb7ff');
+      ellipse(nx, ny, u * 0.004, u * 0.0045, '#111111');
+    }
     if (level >= 3) drawCumba(o, bb, u, wall, roof, v);
     gable(o, { a: a + (level >= 3 ? 0.08 : 0.06), b: bb + (level >= 3 ? 0.06 : 0.04), wa: a, zw: h, rh }, roof, wall);
     // Baca ve duman
@@ -1340,7 +1364,65 @@
     const [sx, sy] = pt(o, ccx, ccy, h + rh * 1.3);
     smoke(sx, sy, (v % 97) / 97, now);
     if (level >= 3) drawGarden(o, v, now);
+    houseExtra(o, a, bb, h, rh, level, v);
     return h + rh;
+  }
+
+  /*
+   * Evin kendine özgü süsü: ev numarasından (hash) sabit seçilir, her açılışta aynıdır.
+   * Bazı evlerde süs yoktur. Leylek yuvası kışın boştur (leylekler göç eder).
+   */
+  function houseExtra(o, a, bb, h, rh, level, v) {
+    const u = L.tw;
+    const kind = (v >>> 24) % 6;
+    if (kind === 0) {
+      // Kapı yanında dizi dizi kırmızı biber
+      const [x0, y0] = pt(o, -0.1, bb + 0.01, u * 0.23);
+      ctx.strokeStyle = tint('#8a6a3a');
+      ctx.lineWidth = Math.max(1, u * 0.006);
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x0, y0 + u * 0.13);
+      ctx.stroke();
+      for (let i = 0; i < 6; i++) ellipse(x0 + (i % 2 ? 1 : -1) * u * 0.008, y0 + u * (0.02 + i * 0.02), u * 0.012, u * 0.014, i % 3 ? '#c62828' : '#a61b1b');
+    } else if (kind === 1 && level >= 2) {
+      // Üst kat penceresinden sarkan kilim
+      const q = faceA(o, a + 0.006, -0.11, 0.07, u * 0.33, u * 0.42);
+      poly(q, '#b23a2e');
+      poly(faceA(o, a + 0.008, -0.08, 0.04, u * 0.35, u * 0.4), '#e9b949');
+      const [kx, ky] = centerOf(faceA(o, a + 0.01, -0.03, -0.01, u * 0.36, u * 0.39));
+      ellipse(kx, ky, u * 0.015, u * 0.012, '#2e5e8c');
+    } else if (kind === 2) {
+      // Yan tarafta çamaşır ipi ve renkli çamaşırlar
+      const [px, py] = pt(o, a + 0.18, -0.2, 0);
+      ctx.strokeStyle = tint('#7a5a3c');
+      ctx.lineWidth = Math.max(1, u * 0.014);
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(px, py - u * 0.3);
+      const [wx, wy] = pt(o, a, -0.2, u * 0.3);
+      ctx.moveTo(wx, wy);
+      ctx.lineTo(px, py - u * 0.3);
+      ctx.stroke();
+      const cols = ['#e05a5a', '#4f8fd6', '#f2f2f2', '#f0b43c'];
+      for (let i = 0; i < 3; i++) {
+        const t = 0.22 + i * 0.26;
+        const x = wx + (px - wx) * t;
+        const y = wy + (py - u * 0.3 - wy) * t + u * 0.01;
+        poly([[x - u * 0.025, y], [x + u * 0.025, y], [x + u * 0.025, y + u * 0.06], [x - u * 0.025, y + u * 0.06]], cols[(v + i) % cols.length]);
+      }
+    } else if (kind === 3) {
+      // Mahyanın ucunda leylek yuvası (yazın içinde leylek)
+      const [nx, ny] = pt(o, 0, -bb - 0.02, h + rh);
+      ellipse(nx, ny, u * 0.06, u * 0.025, '#7a5634');
+      ellipse(nx, ny - u * 0.008, u * 0.045, u * 0.015, '#5e3f24');
+      if (!pal().snow) {
+        ellipse(nx, ny - u * 0.04, u * 0.03, u * 0.022, '#fbfbf7');
+        ellipse(nx + u * 0.012, ny - u * 0.035, u * 0.02, u * 0.012, '#222428');
+        ellipse(nx - u * 0.024, ny - u * 0.07, u * 0.011, u * 0.011, '#fbfbf7');
+        poly([[nx - u * 0.032, ny - u * 0.072], [nx - u * 0.032, ny - u * 0.066], [nx - u * 0.06, ny - u * 0.064]], '#e0582a');
+      }
+    }
   }
 
   /** Taş örgü: iki yüzde sıra sıra, her sırada kaydırılmış derzler. */
@@ -2664,6 +2746,55 @@
     }
   }
 
+  /*
+   * Yeni bina önce kısa bir inşaat gösterir: iskele yükselir, içinde duvarlar örülür, dipte toz
+   * kalkar (BUILD_S saniye). Sonra bina her zamanki gibi zıplayarak belirir.
+   */
+  const BUILD_S = 1.1;
+  const raising = new Map(); // bina id → inşaatın başladığı an
+  function drawScaffold(o, b, t) {
+    const u = L.tw;
+    const key = b.type === 'ev' ? 'ev' : b.type;
+    const [A, B, H] = SHADOW[key] || [0.38, 0.34, 0.6];
+    const rise = Math.min(1, t * 1.4);
+    const hgt = u * (H + 0.12) * rise;
+    // Toz bulutu (dipte, genişleyip söner)
+    for (let k = 0; k < 7; k++) {
+      const ang = (k / 7) * Math.PI * 2 + 0.4;
+      const r = 0.25 + 0.3 * t;
+      const [x, y] = pt(o, Math.cos(ang) * r, Math.sin(ang) * r, u * 0.04);
+      ctx.globalAlpha = (1 - t) * 0.55;
+      ellipse(x, y, u * (0.06 + 0.06 * t), u * (0.04 + 0.04 * t), '#e6d9bf');
+    }
+    ctx.globalAlpha = 1;
+    // Örülmekte olan duvar
+    if (hgt > u * 0.05) box(o, { a: A * 0.9, b: B * 0.9, h: hgt * 0.75 }, '#d8c39d', '#c8b28a');
+    // İskele: köşe direkleri, yatay tahtalar, ön yüzlerde çapraz destek
+    ctx.strokeStyle = tint('#a77a4a');
+    ctx.lineWidth = Math.max(1.5, u * 0.02);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    const cs = [[-A, -B], [A, -B], [A, B], [-A, B]];
+    for (const [ga, gb] of cs) {
+      ctx.moveTo(...pt(o, ga, gb, 0));
+      ctx.lineTo(...pt(o, ga, gb, hgt));
+    }
+    for (let z = u * 0.16; z <= hgt; z += u * 0.18) {
+      for (let i = 0; i < 4; i++) {
+        const [a0, b0] = cs[i];
+        const [a1, b1] = cs[(i + 1) % 4];
+        ctx.moveTo(...pt(o, a0, b0, z));
+        ctx.lineTo(...pt(o, a1, b1, z));
+      }
+    }
+    ctx.moveTo(...pt(o, -A, B, 0));
+    ctx.lineTo(...pt(o, A, B, hgt));
+    ctx.moveTo(...pt(o, A, -B, 0));
+    ctx.lineTo(...pt(o, A, B, hgt));
+    ctx.stroke();
+    return Math.max(hgt, u * 0.5);
+  }
+
   function popScale(t) {
     if (t >= 1) return 1;
     const s = 1.70158 * 1.4;
@@ -2876,13 +3007,22 @@
       if (e.kind === 'b') {
         const b = e.b;
         const o = iso(b.x + 0.5, b.y + 0.5);
+        const r0 = raising.get(b.id);
+        if (r0 !== undefined && (now - r0) / 1000 >= BUILD_S) {
+          // İskele bitti: bina belirir, parıltı çıkar.
+          raising.delete(b.id);
+          born.set(b.id, now);
+          sparkle(b);
+        }
         const t0 = born.get(b.id);
         const age = t0 ? (now - t0) / 1000 : 999;
         if (t0 && age >= NEW_BUILDING_LABEL_S) born.delete(b.id);
         const s = popScale(Math.min(1, age / 0.6));
         const draw = DRAW[b.type] || drawHouse;
         let top;
-        if (s !== 1) {
+        if (raising.has(b.id)) {
+          top = drawScaffold(o, b, (now - raising.get(b.id)) / 1000 / BUILD_S);
+        } else if (s !== 1) {
           ctx.save();
           ctx.translate(o.x, o.y);
           ctx.scale(s, s);
@@ -3515,7 +3655,7 @@
       case 'building':
         if (e.building.owner !== '__koy') markActive(e.building.owner);
         born.set(e.building.id, performance.now());
-        sparkle(e.building);
+        raising.set(e.building.id, performance.now());
         if (e.free) {
           const msg = e.building.owner === '__koy'
             ? ['Köye yeni ', { b: LABEL[e.building.type] || e.label }, ' eklendi!']

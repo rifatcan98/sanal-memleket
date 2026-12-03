@@ -1,5 +1,20 @@
 # Değişiklik günlüğü
 
+## 0.13.0 — 2026-12-03 · Güneşe göre gölgeler, canlı gece, ada kenarı ve ev seviyeleri
+
+- **Güneşe göre gölgeler:** Binaların ve ağaçların gölgesi saate göre döner ve boyu değişir:
+  sabah sağ öne, öğlen kısa ve tam öne, akşam uzun ve sol öne düşer. Üst üste binen gölgeler
+  tek parça boyanır, koyu leke yapmaz.
+- **Gece:** Köyün ortası soğuk ay ışığıyla hafifçe aydınlanır, ekranın kenarları kararır.
+  Çatı mahyaları ay ışığında ince bir çizgiyle seçilir. Meydan ve köprü fenerleri, kahvehane,
+  düğün salonu ve ışığı yanan evler yere sıcak ışık düşürür. Duman gece pencere ışığını alır.
+- **Ada kenarı:** Düz kahverengi şerit yerine çimen saçağı, kökler, koyu toprak, kil ve
+  taşlı alt katman. Kışın kenar karlıdır.
+- **Ev seviyeleri:** 1. seviye kerpiç ev (toprak sıva, saman izleri, ahşap lentolar),
+  2. seviye taş ev (taş örgülü zemin kat, sıvalı üst kat), 3. seviye cumbalı konak (ahşap çatkılı
+  üst kat, payandalı cumba, bahçe). Evini büyüten izleyici farkı bir bakışta görür.
+  Çatı rengi (`!çatı`) her seviyede korunur.
+
 ## 0.12.0 — 2026-12-03 · Daha akıcı overlay (bina ve tarla önbelleği)
 
 - **Bina önbelleği:** Her binanın durağan kısmı (duvar, çatı, pencere, kontur) bir kez ayrı bir

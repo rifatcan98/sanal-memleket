@@ -165,6 +165,10 @@ saklar; `since` eskiyse ya da sunucu yeniden başladıysa tam durum döner.
 - **Temel şekiller:** `box` (kutu, yüzler otomatik gölgelenir), `gable` (beşik çatı), `pyramid`
   (üçü de `outline` ile dış hatlarına ince koyu kontur çizer),
   `faceA`/`faceB` (duvara pencere, kapı), `windowQ` (gece yanan pencere), `smoke`.
+- **Ada kenarı:** `drawIslandSide` yan yüzleri katman katman çizer (zemin önbelleğinde).
+- **Evler:** `drawHouse` seviyeye göre malzeme seçer: 1 kerpiç (`adobeMarks`), 2 taş zemin kat
+  (`stoneCourses`), 3 ahşap çatkı ve cumba (`timberFrame`, `drawCumba`). Pencere ışıklarının
+  seçimi (`hash(b.id)` bitleri) `groundLights` ile aynı olmalı.
 - **Binalar:** her tür için bir `drawX(o, b, now)` fonksiyonu vardır ve `DRAW` tablosunda kayıtlıdır;
   çizdiği yüksekliği döndürür (etiket konumu için). Tabloda olmayan tür ev gibi çizilir.
   Zemin katmanı (gölge, meydan taşları, dere) `drawBuildingGround`'da köylülerden önce çizilir.
@@ -196,6 +200,10 @@ saklar; `since` eskiyse ya da sunucu yeniden başladıysa tam durum döner.
   sıcak ışık ekler (saydam arka planda çizilmez); `shadowUnder` gölgeleri uzatır.
 - `drawFieldShade` TikTok yorumlarının çıktığı alt alanı (y > `FIELD_SHADE_TOP`) yalnızca çizilmiş
   piksellerde koyulaştırır.
+- **Gölgeler:** `sunShadow` saate göre gölge yönünü ve boyunu verir; `addShadow` her binanın
+  (`SHADOW` tablosundaki taban ve yükseklikle) gölgesini tek bir yola ekler, `fillShadows` bir kez boyar.
+- **Gece:** `groundLights` fener ve pencere ışığını yere düşürür (zemin katmanında, köylülerin altında);
+  `moonEdge` çatı mahyalarına ay ışığı çizer; `drawNightMood` köyün ortasını aydınlatıp kenarları karartır.
 - `drawWeather` yağmur ve karı ekran düzleminde çizer.
 
 ### Köylüler

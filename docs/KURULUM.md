@@ -276,6 +276,7 @@ Yayını hangi bilgisayardan yapacaksanız köyü orada büyütün.
 | LIVE Studio yayına izin vermiyor | Hesabın canlı yayın izni yok (yeni hesap, takipçi sayısı). Başka program bunu aşmaz; [Canlı yayın izni](#canlı-yayın-izni-yeni-hesaplar) bölümüne bakın. |
 | Tünel adresinde `/admin/` 403 veriyor | Doğru: panel internetten kapalıdır. Paneli bu bilgisayarda `http://127.0.0.1:3000/admin/` adresinden açın. |
 | Tünel penceresinde `stream … canceled` / `Request failed … /events` | Zararsız: bir tarayıcı sekmesi kapanınca ya da yenilenince canlı bağlantı kesilir. |
+| Telefonda / tünel adresinde başlık görünüyor ama köy boş, isimler gelmiyor | Sürüm 0.10.2 veya üstüne güncelleyin (`git pull`). Eski sürümlerde canlı akış tünelde takılıyordu; yeni sürüm akış gelmezse 6 sn içinde kendiliğinden sorgulama moduna geçer. |
 | Tünel adresi 502 / "Bad gateway" | Sunucu kapalı ya da port farklı. Önce `npm.cmd start`, sonra tünel. |
 | Overlay'de deneme köylüleri görünüyor | `.env`'de `TIKTOK_USERNAME` boşsa yalnızca simülatör çalışır. Test köyünü temizlemek için panelden **Köyü sıfırla** ya da ayrı bir kayıt dosyası kullanın ([4. bölüm](#4-yayına-çıkmadan-test-etme)). |
 | Hediyeler köye işlenmiyor | Seri (combo) hediyeler seri bitince işlenir; birkaç saniye bekleyin. Sunucu penceresinde hata var mı bakın. |

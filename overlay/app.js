@@ -2823,17 +2823,43 @@
     for (const e of message.events) handle(e);
   }
 
+  // Canlı akış (SSE) birkaç saniye içinde hiç veri getirmezse (ör. bir tünel akışı ara
+  // bellekte tutuyorsa) saniyede bir /overlay/poll ile sormaya geçilir.
+  const SSE_FALLBACK_MS = 6000;
+  let gotMessage = false;
+  let pollSince = -1;
+
   function connect() {
     const es = new EventSource('/events');
     es.onopen = () => { $('offline').style.display = 'none'; };
     es.onerror = () => { $('offline').style.display = 'block'; };
     es.onmessage = (m) => {
+      gotMessage = true;
       try {
         apply(JSON.parse(m.data));
       } catch (err) {
         console.error(err);
       }
     };
+    setTimeout(() => {
+      if (gotMessage) return;
+      es.close();
+      console.warn('[overlay] Canlı akış gelmedi, sorgulama moduna geçiliyor.');
+      poll();
+    }, SSE_FALLBACK_MS);
+  }
+
+  async function poll() {
+    try {
+      const res = await fetch(`/overlay/poll?since=${pollSince}`, { cache: 'no-store' });
+      const data = await res.json();
+      $('offline').style.display = 'none';
+      pollSince = data.seq;
+      if (data.snapshot) apply({ events: data.events || [], snapshot: data.snapshot });
+    } catch (err) {
+      $('offline').style.display = 'block';
+    }
+    setTimeout(poll, 1000);
   }
 
   // Yönetim paneli için 1080×1920 kartpostal / timelapse karesi üretir (yalnızca aynı kaynak).

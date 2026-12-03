@@ -1,5 +1,15 @@
 # Değişiklik günlüğü
 
+## 0.10.2 — 2026-12-03 · Telefonda / tünelde overlay'in boş kalması
+
+- Cloudflare Tunnel üzerinden telefonda açılan overlay köyü çizmiyordu: canlı olay akışı
+  (`/events`) tünelde ara bellekte tutulup telefona ulaşmıyordu.
+- Akış artık sıkıştırılmasın ve beklemeden iletilsin diye `Cache-Control: no-transform`,
+  `X-Accel-Buffering: no` başlıkları ve başta kısa bir dolgu satırı gönderiliyor.
+- Yedek yol: overlay 6 saniye içinde akıştan hiç veri alamazsa saniyede bir
+  `/overlay/poll` ile durumu ve kaçırdığı olayları sorar. Bu uç yalnızca okuma yapar ve
+  internetten açıktır (overlay'in gördüğünden fazlasını vermez).
+
 ## 0.10.1 — 2026-12-03 · Kış ve gece ışık patlaması düzeltmesi
 
 - **Yumuşak ışık hâlesi (`screen`):** Gece pencereler, meydan fenerleri ve bina tanıtım ışığı

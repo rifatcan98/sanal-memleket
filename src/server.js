@@ -109,8 +109,18 @@ function createServer({ config, dataFile, logger = console }) {
       /* zaten kapalı */
     }
   };
-  const broadcast = (message) => {
-    const line = `data: ${JSON.stringify(message)}\n\n`;
+  // Son mesajlar sıra numarasıyla saklanır: canlı akışı alamayan overlay (ör. tünel akışı
+  // ara bellekte tutarsa) /overlay/poll ile kaçırdığı olayları buradan alır.
+  const HISTORY_MAX = 200;
+  const history = [];
+  let seq = 0;
+  const broadcast = (raw) => {
+    seq += 1;
+    const message = { ...raw, seq };
+    // Bellek büyümesin: geçmişte yalnızca olaylar tutulur; durum her zaman güncel snapshot'tan gelir.
+    history.push({ seq, events: raw.events || [] });
+    if (history.length > HISTORY_MAX) history.shift();
+    const line = `id: ${seq}\ndata: ${JSON.stringify(message)}\n\n`;
     for (const res of [...clients]) {
       try {
         if (res.writableEnded || res.destroyed) {
@@ -204,12 +214,17 @@ function createServer({ config, dataFile, logger = console }) {
         return res.end();
       }
       if (key === 'GET /events') {
+        // no-transform ve X-Accel-Buffering: tüneller/vekiller akışı sıkıştırıp ara bellekte tutmasın.
         res.writeHead(200, {
-          'Content-Type': 'text/event-stream',
-          'Cache-Control': 'no-store',
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache, no-store, no-transform',
+          'X-Accel-Buffering': 'no',
           Connection: 'keep-alive',
         });
-        res.write(`retry: 2000\n\ndata: ${JSON.stringify({ events: [{ type: 'hello' }], snapshot: game.snapshot() })}\n\n`);
+        if (req.socket && req.socket.setNoDelay) req.socket.setNoDelay(true);
+        // Bazı vekiller ilk birkaç KB'ı biriktirir; boş bir yorum satırı akışı hemen başlatır.
+        res.write(`:${' '.repeat(2048)}\n\n`);
+        res.write(`retry: 2000\n\ndata: ${JSON.stringify({ events: [{ type: 'hello' }], snapshot: game.snapshot(), seq })}\n\n`);
         clients.add(res);
         let closed = false;
         const cleanup = () => {
@@ -231,6 +246,20 @@ function createServer({ config, dataFile, logger = console }) {
         res.on('close', cleanup);
         res.on('error', cleanup);
         return;
+      }
+      if (key === 'GET /overlay/poll') {
+        // Yedek yol: canlı akış gelmezse overlay saniyede bir buradan sorar (yalnızca okuma).
+        const since = Number(url.searchParams.get('since'));
+        const oldest = history.length ? history[0].seq : seq + 1;
+        if (!Number.isInteger(since) || since < oldest - 1 || since > seq) {
+          return sendJson(res, 200, { seq, events: [{ type: 'hello' }], snapshot: game.snapshot() });
+        }
+        const newer = history.filter((m) => m.seq > since);
+        return sendJson(res, 200, {
+          seq,
+          events: newer.flatMap((m) => m.events),
+          snapshot: newer.length ? game.snapshot() : null,
+        });
       }
       if (key === 'GET /api/state') return sendJson(res, 200, game.snapshot());
       if (key === 'GET /api/session') return sendJson(res, 200, village.sessionSummary(game.state));

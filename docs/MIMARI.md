@@ -148,6 +148,11 @@ her karede yeniden çizilir. Dosya tek bir IIFE'dir ve bölümlere ayrılmışt�
 güncellenir, `renderHud()` başlığı yeniler, `syncWalkers()` köylüleri eşler ve `handle(e)` her olayı
 (bildirim, ses, parıltı, kamera) işler. Çizim `requestAnimationFrame` ile `frame()` → `drawWorld()`.
 
+Akış birkaç saniye içinde hiç veri getirmezse (bazı tüneller/vekiller `text/event-stream`'i ara
+bellekte tutabilir) overlay `connect()` → `poll()` ile saniyede bir `GET /overlay/poll?since=<seq>`
+sorgusuna geçer. Sunucu her yayına bir sıra numarası (`seq`) verir ve son 200 mesajın olaylarını
+saklar; `since` eskiyse ya da sunucu yeniden başladıysa tam durum döner.
+
 ### İzometrik çizim
 
 - **Kamera görünümü** (`computeView`): ızgaranın tamamı değil, binaların kapladığı alan + 2 kare

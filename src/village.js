@@ -33,6 +33,29 @@ const LOOKS = {
 };
 const GENDER_LABEL = { e: 'erkek', k: 'kadın' };
 
+/** Ev çatı renkleri: izleyici !çatı <renk> yazarak evinin çatısını boyar. */
+const ROOF_COLORS = {
+  kirmizi: { label: 'kırmızı', hex: '#c7483b', aliases: ['kırmızı', 'kirmizi', 'al'] },
+  mavi:    { label: 'mavi',    hex: '#4674a8', aliases: ['mavi', 'lacivert'] },
+  yesil:   { label: 'yeşil',   hex: '#458760', aliases: ['yeşil', 'yesil'] },
+  turuncu: { label: 'turuncu', hex: '#d47934', aliases: ['turuncu', 'kiremit'] },
+  mor:     { label: 'mor',     hex: '#7d56a3', aliases: ['mor', 'lila', 'eflatun'] },
+  pembe:   { label: 'pembe',   hex: '#c96288', aliases: ['pembe', 'gül', 'gul'] },
+  sari:    { label: 'sarı',    hex: '#cfa032', aliases: ['sarı', 'sari', 'altın', 'altin'] },
+  siyah:   { label: 'antrasit', hex: '#3d4552', aliases: ['siyah', 'gri', 'antrasit', 'koyu'] },
+};
+
+const ROOF_RESET = new Set(['otomatik', 'varsayılan', 'varsayilan', 'normal', 'sıfırla', 'sifirla']);
+
+function resolveRoofColor(input) {
+  const raw = String(input || '').trim().toLocaleLowerCase('tr');
+  if (!raw) return null;
+  for (const [key, info] of Object.entries(ROOF_COLORS)) {
+    if (key === raw || info.aliases.includes(raw)) return { key, ...info };
+  }
+  return null;
+}
+
 /** Haftalık ortak görevin ödülü olan binalar (sırayla verilir). */
 const GOAL_REWARDS = ['degirmen', 'okul', 'hamam'];
 
@@ -223,11 +246,66 @@ function giveHouse(state, config, { uid, nick, upgrade = false }, now = Date.now
   return events;
 }
 
+/**
+ * Evi olan izleyicinin çatı rengini değiştirir.
+ * color boş ya da tanınmazsa yardım olayı, evi yoksa roof_none döner.
+ */
+function setRoofColor(state, { uid, nick, color }, now = Date.now()) {
+  const events = [];
+  const touched = touchVillager(state, uid, nick, now);
+  if (!touched) return events;
+  const { villager, isNew } = touched;
+  if (isNew) {
+    events.push({ type: 'villager_join', uid: villager.uid, nick: villager.nick });
+    if (state.session) state.session.joined += 1;
+  }
+  const houses = state.buildings
+    .filter((b) => b.owner === villager.uid && b.type === 'ev')
+    .sort((a, b) => (b.level || 1) - (a.level || 1) || b.id - a.id);
+  if (houses.length === 0) {
+    events.push({ type: 'roof_none', uid: villager.uid, nick: villager.nick });
+    return events;
+  }
+  const raw = color === null || color === undefined ? '' : String(color).trim().toLocaleLowerCase('tr');
+  if (color === null || ROOF_RESET.has(raw)) {
+    for (const h of houses) {
+      delete h.roofColor;
+      delete h.roofLabel;
+      h.ownerNick = villager.nick;
+    }
+    events.push({
+      type: 'roof', uid: villager.uid, nick: villager.nick,
+      color: null, hex: null, label: 'varsayılan',
+      buildingId: houses[0].id, count: houses.length,
+    });
+    return events;
+  }
+  const match = resolveRoofColor(raw);
+  if (!match) {
+    events.push({
+      type: 'roof_help', uid: villager.uid, nick: villager.nick,
+      colors: Object.values(ROOF_COLORS).map((c) => c.label),
+    });
+    return events;
+  }
+  for (const h of houses) {
+    h.roofColor = match.hex;
+    h.roofLabel = match.label;
+    h.ownerNick = villager.nick;
+  }
+  events.push({
+    type: 'roof', uid: villager.uid, nick: villager.nick,
+    color: match.key, hex: match.hex, label: match.label,
+    buildingId: houses[0].id, count: houses.length,
+  });
+  return events;
+}
+
 /** Yayın istatistikleri: yayın başlayınca sıfırlanır, bitince özet olarak gösterilir. */
 function newSession(now = Date.now()) {
   return {
     startedAt: now, comments: 0, likes: 0, gifts: 0, diamonds: 0,
-    buildings: 0, upgrades: 0, decor: 0, joined: 0, supporters: {},
+    buildings: 0, upgrades: 0, decor: 0, joined: 0, supporters: {}, welcomed: [],
   };
 }
 
@@ -448,6 +526,32 @@ function handleChat(state, config, { uid, nick, text }, now = Date.now()) {
       events.push({ type: 'villager_join', uid: touched.villager.uid, nick: touched.villager.nick });
       if (state.session) state.session.joined += 1;
     }
+    // Önceki yayınlarda binası olan izleyici yeni yayında ilk kez yazarsa sıcak karşılama çıkar.
+    if (touched) {
+      const id = touched.villager.uid;
+      const session = state.session;
+      const welcomed = session && Array.isArray(session.welcomed) ? session.welcomed : null;
+      if (welcomed && !welcomed.includes(id)) {
+        const timeoutMs = (config.village.villagerTimeoutMinutes || 20) * 60 * 1000;
+        const own = state.buildings
+          .filter((b) => b.owner === id)
+          .sort((a, b) => (b.type === 'ev') - (a.type === 'ev') || (b.level || 1) - (a.level || 1) || b.id - a.id);
+        const fromEarlier = own.some((b) => b.createdAt < session.startedAt)
+          || (touched.isNew && own.some((b) => now - b.createdAt > timeoutMs));
+        if (fromEarlier) {
+          welcomed.push(id);
+          events.push({
+            type: 'welcome_back',
+            uid: id,
+            nick: touched.villager.nick,
+            buildingId: own[0].id,
+            buildingType: own[0].type,
+            level: own[0].level || 1,
+            count: own.length,
+          });
+        }
+      }
+    }
     // Köylünün başında konuşma balonu olarak gösterilir.
     const said = cleanName(comment, config.chat.bubbleMaxLength || 40);
     if (touched && said) {
@@ -460,6 +564,11 @@ function handleChat(state, config, { uid, nick, text }, now = Date.now()) {
   const [word, arg] = lower.split(/\s+/);
   if (female.includes(word) || male.includes(word)) {
     events.push(...setLook(state, { uid, nick, gender: female.includes(word) ? 'k' : 'e', model: arg }, now));
+  }
+
+  const roofCmds = (config.chat.roofCommands || ['!çatı', '!cati']).map((c) => c.toLocaleLowerCase('tr'));
+  if (roofCmds.includes(word)) {
+    events.push(...setRoofColor(state, { uid, nick, color: arg }, now));
   }
 
   const find = (config.chat.findCommands || ['!ben', '!neredeyim']).map((c) => c.toLocaleLowerCase('tr'));
@@ -757,7 +866,12 @@ function migrate(saved, config, now = Date.now()) {
     },
     goal: { ...fresh.goal, ...(saved.goal || {}) },
     profiles: { ...(saved.profiles || {}) },
-    session: { ...fresh.session, ...(saved.session || {}) },
+    session: {
+      ...fresh.session,
+      ...(saved.session || {}),
+      supporters: { ...((saved.session && saved.session.supporters) || {}) },
+      welcomed: Array.isArray(saved.session && saved.session.welcomed) ? [...saved.session.welcomed] : [],
+    },
     version: STATE_VERSION,
   };
 }
@@ -780,7 +894,9 @@ module.exports = {
   findFreeTile,
   growGrid,
   LOOKS,
+  ROOF_COLORS,
   setLook,
+  setRoofColor,
   giveHouse,
   defaultView,
   setView,

@@ -1,5 +1,22 @@
 # Değişiklik günlüğü
 
+## 0.9.0 — 2026-12-03 · TikTok durum göstergesi, hoş geldin, çatı rengi ve kartpostal
+
+- **Panelde TikTok bağlantı göstergesi:** Yönetim panelinin üst çubuğunda TikTok bağlantısının
+  durumu (Bağlı, Bağlanıyor / Yeniden bağlanıyor, Yayın bitti, Simülatör modu veya paket eksik)
+  canlı olarak görünür; terminale bakmaya gerek kalmaz.
+- **Geri dönen ev sahibine karşılama:** Önceki yayınlarda evi ya da binası olan bir izleyici yeni
+  yayında ilk kez yorum yazdığında overlay'de bir kez *"Hoş geldin! Evin/Konağın seni bekliyordu"*
+  bildirimi çıkar.
+- **Ev çatı rengi (`!çatı`):** Evi olan izleyiciler sohbete `!çatı mavi`, `!çatı kırmızı`,
+  `!çatı yeşil`, `!çatı turuncu`, `!çatı mor`, `!çatı pembe`, `!çatı sarı`, `!çatı siyah`
+  (veya `!çatı varsayılan`) yazarak evlerinin çatısını boyayabilir; panelden de değiştirilebilir.
+- **Köy kartpostalı ve timelapse kare kaydı:** Panelde önizlemenin altından tek tıkla 1080×1920
+  PNG **kartpostal** indirilebilir veya `data/kartpostallar/` klasörüne **timelapse karesi**
+  kaydedilebilir; isteğe bağlı olarak her 1–15 dakikada bir otomatik kare alınabilir.
+- Yeni yerel API uçları (internetten kapalı): `GET /api/tiktok`, `GET /api/postcards`,
+  `POST /api/house/roof`, `POST /api/postcard/save`.
+
 ## 0.8.4 — 2026-12-03 · Kayıt düzeltmeleri
 
 - Windows'ta köy dosyası kilitliyse kayıt artık hemen arka arkaya değil, 50, 100 ve 200 ms

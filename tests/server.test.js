@@ -41,7 +41,11 @@ test('internetten (tünelden) gelen istek yalnızca overlay\'i görür; panel ve
     assert.equal(await request(port, { pathname: '/admin/', headers: tunnel }), 403);
     assert.equal(await request(port, { pathname: '/api/state', headers: tunnel }), 403);
     assert.equal(await request(port, { pathname: '/api/export', headers: tunnel }), 403);
+    assert.equal(await request(port, { pathname: '/api/tiktok', headers: tunnel }), 403);
+    assert.equal(await request(port, { pathname: '/api/postcards', headers: tunnel }), 403);
     assert.equal(await request(port, { method: 'POST', pathname: '/api/sim/gift', headers: { ...tunnel, ...json }, body: '{"uid":"x","diamonds":500}' }), 403);
+    assert.equal(await request(port, { method: 'POST', pathname: '/api/house/roof', headers: { ...tunnel, ...json }, body: '{"uid":"x","color":"mavi"}' }), 403);
+    assert.equal(await request(port, { method: 'POST', pathname: '/api/postcard/save', headers: { ...tunnel, ...json }, body: '{"dataUrl":"data:image/png;base64,AA=="}' }), 403);
     assert.equal(await request(port, { method: 'POST', pathname: '/api/reset', headers: { host: 'koy.ornek.com', ...json }, body: '{"confirm":"SIFIRLA"}' }), 403);
   } finally {
     server.close();
@@ -103,6 +107,56 @@ test('kopmuş bir SSE istemcisi diğer istemcilere yayın yapılmasını engelle
     assert.match(received[0], /"type":"villager_join"/);
   } finally {
     game.stop();
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+function requestJson(port, { method = 'GET', pathname, headers = {}, body }) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, method, path: pathname, headers }, (res) => {
+      let data = '';
+      res.on('data', (c) => { data += c.toString('utf8'); });
+      res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(data || '{}') }));
+    });
+    req.on('error', reject);
+    if (body) req.write(body);
+    req.end();
+  });
+}
+
+test('TikTok durumu, çatı rengi ve kartpostal kaydetme uçları yerel isteklerle çalışır', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-'));
+  const { server, setTikTokStatus } = createServer({ config: loadConfig(), dataFile: path.join(dir, 'koy.json'), logger: { log() {}, warn() {}, error() {} } });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const { port } = server.address();
+  const json = { 'content-type': 'application/json' };
+  // 1x1 şeffaf geçerli PNG
+  const validPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  try {
+    const tt0 = await requestJson(port, { pathname: '/api/tiktok' });
+    assert.equal(tt0.status, 200);
+    assert.equal(tt0.json.state, 'simulator');
+
+    setTikTokStatus({ state: 'connected', username: 'ornek', roomId: '12345', detail: '@ornek yayınına bağlı' });
+    const tt1 = await requestJson(port, { pathname: '/api/tiktok' });
+    assert.equal(tt1.json.state, 'connected');
+    assert.equal(tt1.json.username, 'ornek');
+
+    // Bozuk kartpostal reddedilir
+    const bad = await requestJson(port, { method: 'POST', pathname: '/api/postcard/save', headers: json, body: JSON.stringify({ dataUrl: 'data:image/png;base64,AAAA' }) });
+    assert.equal(bad.status, 400);
+
+    // Geçerli PNG kaydedilir ve listede görünür
+    const saved = await requestJson(port, { method: 'POST', pathname: '/api/postcard/save', headers: json, body: JSON.stringify({ dataUrl: validPng }) });
+    assert.equal(saved.status, 200);
+    assert.equal(saved.json.result.count, 1);
+    assert.match(saved.json.result.file, /^koy-.*\.png$/);
+
+    const list = await requestJson(port, { pathname: '/api/postcards' });
+    assert.equal(list.status, 200);
+    assert.equal(list.json.count, 1);
+  } finally {
     server.close();
     fs.rmSync(dir, { recursive: true, force: true });
   }

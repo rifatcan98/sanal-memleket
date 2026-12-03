@@ -30,7 +30,7 @@
     'ilk defa geldim 👋', 'kahvehaneye çay söyleyin ☕', 'muhtar kim?', 'ev yaptırmak istiyorum', 'karadenizden selamlar',
     'düğüne az kaldı!', 'köprü harika olmuş', 'ben de köye taşınıyorum', 'davullar çalsın 🥁', 'bu oyun çok iyi',
     'hangi ev benim?', 'çeşmeyi kim yaptırdı?', 'tarlaya beğeni atın', 'iyi yayınlar', 'akşam yine gelirim'];
-  const QUICK = ['!evim', '!ben', 'selam köy 👋', 'benim evim nerede?', 'halay başlasın! 💃', 'muhtar kim?', 'çok güzel olmuş',
+  const QUICK = ['!evim', '!ben', '!çatı mavi', 'selam köy 👋', 'benim evim nerede?', 'halay başlasın! 💃', 'muhtar kim?', 'çok güzel olmuş',
     'çok uzun bir yorum: bu köyde en güzel ev benimki olacak, herkes beni bekleyecek, kahvehanenin yanına yapın'];
 
   let snap = null;
@@ -253,6 +253,43 @@
     });
   }
 
+  // ---------- ev çatı rengi ----------
+  const ROOF_FALLBACK = {
+    kirmizi: { label: 'kırmızı', hex: '#c7483b' },
+    mavi:    { label: 'mavi',    hex: '#4674a8' },
+    yesil:   { label: 'yeşil',   hex: '#458760' },
+    turuncu: { label: 'turuncu', hex: '#d47934' },
+    mor:     { label: 'mor',     hex: '#7d56a3' },
+    pembe:   { label: 'pembe',   hex: '#c96288' },
+    sari:    { label: 'sarı',    hex: '#cfa032' },
+    siyah:   { label: 'antrasit', hex: '#3d4552' },
+  };
+  function renderRoofColors() {
+    const box = $('roof-colors');
+    if (!box) return;
+    box.replaceChildren();
+    const palette = (config && config.roofColors) || ROOF_FALLBACK;
+    for (const [key, info] of Object.entries(palette)) {
+      const b = document.createElement('button');
+      const sw = document.createElement('span');
+      sw.className = 'swatch';
+      sw.style.background = info.hex;
+      b.append(sw, info.label);
+      b.addEventListener('click', () => {
+        if (!selected) return alert('Önce bir izleyici seçin.');
+        post('/api/house/roof', { ...selected, color: key });
+      });
+      box.append(b);
+    }
+    const resetBtn = document.createElement('button');
+    resetBtn.textContent = 'Varsayılan';
+    resetBtn.addEventListener('click', () => {
+      if (!selected) return alert('Önce bir izleyici seçin.');
+      post('/api/house/roof', { ...selected, color: null });
+    });
+    box.append(resetBtn);
+  }
+
   // ---------- işlemler ----------
   async function comment(v, text) {
     const t = text.trim();
@@ -348,6 +385,10 @@
         return log('hediye', `⬆️ ${e.building.ownerNick} evini büyüttü (${e.level}. seviye)`);
       case 'home': return log('yorum', `🏠 ${e.nick} evini görmek istedi, kamera evine gidiyor`);
       case 'home_none': return log('yorum', `🏠 ${e.nick} !evim yazdı ama henüz evi yok`);
+      case 'welcome_back': return log('yorum', `🏡 ${e.nick} köye geri döndü (${e.count} bina)`);
+      case 'roof': return log('yorum', `🎨 ${e.nick} evinin çatısını ${e.label} yaptı`);
+      case 'roof_none': return log('yorum', `🏠 ${e.nick} !çatı yazdı ama henüz evi yok`);
+      case 'roof_help': return log('yorum', `🎨 ${e.nick} !çatı renk listesi gördü`);
       case 'goal_complete': return log('sistem', `🤝 Ortak görev tamamlandı: köye ${e.label} yapıldı`);
       case 'session_start': return log('sistem', '▶ Yeni yayın başladı, sayaçlar sıfırlandı');
       case 'summary': return log('sistem', `📋 Yayın özeti gösterildi (${e.summary.minutes} dk, ${e.summary.gifts} hediye)`);
@@ -778,6 +819,126 @@
     $('btn-summary-hide').addEventListener('click', () => post('/api/session/hide'));
     refreshSession();
     setInterval(refreshSession, 5000);
+    refreshTikTok();
+    setInterval(refreshTikTok, 5000);
+  }
+
+  async function refreshTikTok() {
+    const el = $('tt-status');
+    if (!el) return;
+    try {
+      const s = await (await fetch('/api/tiktok')).json();
+      el.className = '';
+      if (s.state === 'connected') {
+        el.textContent = `TikTok: Bağlı (@${s.username})`;
+        el.classList.add('ok');
+      } else if (s.state === 'connecting' || s.state === 'retrying') {
+        el.textContent = s.state === 'retrying' ? `TikTok: Yeniden bağlanıyor…` : `TikTok: Bağlanıyor…`;
+        el.classList.add('warn');
+      } else if (s.state === 'ended') {
+        el.textContent = `TikTok: Yayın bitti (@${s.username})`;
+        el.classList.add('warn');
+      } else if (s.state === 'unavailable') {
+        el.textContent = 'TikTok: Paket yüklü değil';
+        el.classList.add('err');
+      } else {
+        el.textContent = 'TikTok: Simülatör modu';
+      }
+      const parts = [s.detail || ''];
+      if (s.roomId) parts.push(`Oda: ${s.roomId}`);
+      if (s.error) parts.push(`Son hata: ${s.error}`);
+      el.title = parts.filter(Boolean).join(' · ');
+    } catch {
+      el.textContent = 'TikTok: durum alınamadı';
+      el.className = 'err';
+    }
+  }
+
+  // ---------- kartpostal ve timelapse ----------
+  let captureSeq = 0;
+  const pendingCaptures = new Map();
+  window.addEventListener('message', (ev) => {
+    if (ev.origin !== location.origin || !ev.data || ev.data.type !== 'postcard_captured') return;
+    const req = pendingCaptures.get(ev.data.id);
+    if (!req) return;
+    pendingCaptures.delete(ev.data.id);
+    clearTimeout(req.timer);
+    if (ev.data.error) req.reject(new Error(ev.data.error));
+    else req.resolve(ev.data.dataUrl);
+  });
+
+  function capturePostcard() {
+    const frame = $('preview');
+    if (!frame || !frame.contentWindow) return Promise.reject(new Error('Önizleme hazır değil'));
+    const id = ++captureSeq;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        pendingCaptures.delete(id);
+        reject(new Error('Önizleme yanıt vermedi'));
+      }, 5000);
+      pendingCaptures.set(id, { resolve, reject, timer });
+      frame.contentWindow.postMessage({ type: 'capture_postcard', id }, location.origin);
+    });
+  }
+
+  async function refreshPostcards() {
+    const el = $('postcard-info');
+    if (!el) return;
+    try {
+      const info = await (await fetch('/api/postcards')).json();
+      el.textContent = `Biriken kare: ${info.count || 0}`;
+      el.title = info.latest ? `Son kayıt: ${info.latest} (${info.dir})` : `Klasör: ${info.dir || 'data/kartpostallar'}`;
+    } catch {
+      /* sunucu kapalı olabilir */
+    }
+  }
+
+  async function saveTimelapseFrame(silent = false) {
+    try {
+      const dataUrl = await capturePostcard();
+      const res = await post('/api/postcard/save', { dataUrl });
+      if (res && res.ok && res.result) {
+        const el = $('postcard-info');
+        if (el) el.textContent = `Biriken kare: ${res.result.count}`;
+        if (!silent) log('sistem', `🎬 Timelapse karesi kaydedildi: ${res.result.file} (toplam ${res.result.count})`);
+      }
+    } catch (err) {
+      log('hata', `Kartpostal alınamadı: ${err.message}`);
+    }
+  }
+
+  let tlTimer = null;
+  function updateAutoTimelapse() {
+    clearInterval(tlTimer);
+    tlTimer = null;
+    if (!$('tl-auto') || !$('tl-auto').checked) return;
+    const mins = Math.max(1, Number($('tl-min').value) || 5);
+    tlTimer = setInterval(() => saveTimelapseFrame(true), mins * 60 * 1000);
+    log('sistem', `🎬 Otomatik timelapse açık (her ${mins} dk bir kare)`);
+  }
+
+  function bindPostcards() {
+    const dl = $('btn-postcard-dl');
+    const sv = $('btn-postcard-save');
+    if (dl) {
+      dl.addEventListener('click', async () => {
+        try {
+          const dataUrl = await capturePostcard();
+          const a = document.createElement('a');
+          const day = new Date().toISOString().slice(0, 10);
+          a.href = dataUrl;
+          a.download = `sanal-memleket-${day}.png`;
+          a.click();
+          log('sistem', '📸 Köy kartpostalı indirildi');
+        } catch (err) {
+          log('hata', `Kartpostal indirilemedi: ${err.message}`);
+        }
+      });
+    }
+    if (sv) sv.addEventListener('click', () => saveTimelapseFrame(false));
+    if ($('tl-auto')) $('tl-auto').addEventListener('change', updateAutoTimelapse);
+    if ($('tl-min')) $('tl-min').addEventListener('change', () => { if ($('tl-auto').checked) updateAutoTimelapse(); });
+    refreshPostcards();
   }
 
   async function refreshSession() {
@@ -828,7 +989,9 @@
     bind();
     bindView();
     bindLook();
+    bindPostcards();
     renderGifts();
+    renderRoofColors();
     select(roster[0] || null);
     connect();
   }

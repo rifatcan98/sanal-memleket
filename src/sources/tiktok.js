@@ -66,17 +66,25 @@ async function loadLibrary() {
  * Bağlantıyı başlatır. Kopma durumunda artan beklemeyle yeniden dener.
  * Döndürülen nesnenin stop() metodu bağlantıyı kapatır.
  */
-async function connectTikTok({ username, game, logger = console, sessionId }) {
+async function connectTikTok({ username, game, logger = console, sessionId, onStatus }) {
+  const report = (patch) => {
+    if (typeof onStatus === 'function') {
+      onStatus({ username, updatedAt: Date.now(), ...patch });
+    }
+  };
+
   const lib = await loadLibrary();
   if (!lib) {
     logger.warn('[tiktok] "tiktok-live-connector" yüklü değil. Sadece simülatör çalışıyor.');
     logger.warn('[tiktok] Yüklemek için: npm install tiktok-live-connector');
+    report({ state: 'unavailable', roomId: null, detail: 'tiktok-live-connector paketi yüklü değil' });
     return { stop() {}, connected: false };
   }
 
   const Connection = lib.TikTokLiveConnection || lib.WebcastPushConnection;
   if (!Connection) {
     logger.error('[tiktok] Paketin bu sürümü tanınmadı. package.json içindeki sürümü kontrol edin.');
+    report({ state: 'unavailable', roomId: null, detail: 'tiktok-live-connector sürümü tanınmadı' });
     return { stop() {}, connected: false };
   }
   const ev = lib.WebcastEvent || {};
@@ -96,9 +104,17 @@ async function connectTikTok({ username, game, logger = console, sessionId }) {
 
   // Hem "disconnected" olayı hem bağlantı hatası aynı anda gelebilir;
   // tek bir yeniden deneme planlanır.
-  const scheduleRetry = (reason) => {
+  const scheduleRetry = (reason, errMsg = null) => {
     if (stopped || retryTimer) return;
-    logger.warn(`[tiktok] ${reason}, ${delay / 1000} sn sonra yeniden denenecek.`);
+    const retryInSeconds = Math.round(delay / 1000);
+    logger.warn(`[tiktok] ${reason}, ${retryInSeconds} sn sonra yeniden denenecek.`);
+    report({
+      state: 'retrying',
+      roomId: null,
+      retryInSeconds,
+      detail: `${reason} (${retryInSeconds} sn sonra yeniden denenecek)`,
+      error: errMsg,
+    });
     retryTimer = setTimeout(() => {
       retryTimer = null;
       open();
@@ -124,9 +140,14 @@ async function connectTikTok({ username, game, logger = console, sessionId }) {
     c.on('disconnected', () => scheduleRetry('Bağlantı koptu'));
     c.on(names.end, safe('yayın sonu', () => {
       logger.log('[tiktok] Yayın sona erdi; özet gösteriliyor.');
+      report({ state: 'ended', roomId: null, detail: 'Yayın sona erdi', error: null });
       if (game.showSummary) game.showSummary();
     }));
-    c.on('error', (err) => logger.error('[tiktok] Hata:', err && err.message ? err.message : err));
+    c.on('error', (err) => {
+      const msg = err && err.message ? err.message : String(err);
+      logger.error('[tiktok] Hata:', msg);
+      report({ error: msg });
+    });
   };
 
   async function open() {
@@ -134,14 +155,23 @@ async function connectTikTok({ username, game, logger = console, sessionId }) {
     if (conn) conn.removeAllListeners && conn.removeAllListeners();
     conn = new Connection(username, options);
     attach(conn);
+    report({ state: 'connecting', roomId: null, detail: `@${username} yayınına bağlanılıyor…`, error: null });
     try {
       const info = await conn.connect();
       delay = 5000;
-      const roomId = info && (info.roomId || info.room_id);
+      const roomId = info && (info.roomId || info.room_id) ? String(info.roomId || info.room_id) : null;
       logger.log(`[tiktok] @${username} yayınına bağlanıldı${roomId ? ` (oda ${roomId})` : ''}.`);
+      report({
+        state: 'connected',
+        roomId,
+        connectedAt: Date.now(),
+        detail: `@${username} yayınına bağlı${roomId ? ` (oda ${roomId})` : ''}`,
+        error: null,
+      });
     } catch (err) {
-      logger.error(`[tiktok] Bağlanılamadı (@${username} şu an canlı mı?):`, err && err.message ? err.message : err);
-      scheduleRetry('Bağlantı kurulamadı');
+      const msg = err && err.message ? err.message : String(err);
+      logger.error(`[tiktok] Bağlanılamadı (@${username} şu an canlı mı?):`, msg);
+      scheduleRetry('Bağlantı kurulamadı', msg);
     }
   }
 

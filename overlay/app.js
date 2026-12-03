@@ -788,7 +788,7 @@
     const v = hash(b.id);
     const level = Math.max(1, Math.min(3, b.level || 1));
     const wall = WALLS[v % WALLS.length];
-    const roof = ROOFS[(v >>> 4) % ROOFS.length];
+    const roof = b.roofColor || ROOFS[(v >>> 4) % ROOFS.length];
     const two = level >= 2;
     const a = level >= 3 ? 0.29 : 0.27;
     const bb = level >= 3 ? 0.25 : 0.24;
@@ -2657,6 +2657,36 @@
         toast([{ b: e.nick }, ', henüz evin yok. Orta hediyeyle ev yaptırabilirsin!'], false, '🏠');
         Sound.play('soft');
         break;
+      case 'welcome_back': {
+        markActive(e.uid);
+        const homeText = e.buildingType === 'ev'
+          ? (e.level >= 3 ? 'Konağın seni bekliyordu' : e.level === 2 ? '2 katlı evin seni bekliyordu' : 'Evin seni bekliyordu')
+          : 'Binan köyde seni bekliyordu';
+        toast([{ b: e.nick }, ` hoş geldin! ${homeText}`], false, '🏡');
+        Sound.play('soft');
+        break;
+      }
+      case 'roof': {
+        markActive(e.uid);
+        const b = snap && snap.buildings.find((x) => x.id === e.buildingId);
+        if (b) {
+          born.set(b.id, performance.now());
+          sparkle(b);
+        }
+        toast([{ b: e.nick }, e.hex ? ` evinin çatısını ${e.label} yaptı` : ' evinin çatısını varsayılana döndürdü'], false, '🎨');
+        Sound.play('soft');
+        break;
+      }
+      case 'roof_none':
+        markActive(e.uid);
+        toast([{ b: e.nick }, ', çatı boyamak için önce bir evin olmalı!'], false, '🏠');
+        Sound.play('soft');
+        break;
+      case 'roof_help':
+        markActive(e.uid);
+        toast([{ b: e.nick }, `, renk seç: !çatı ${(e.colors || []).slice(0, 5).join(', ')}…`], false, '🎨');
+        Sound.play('soft');
+        break;
       case 'upgrade': {
         const b = e.building;
         markActive(b.owner);
@@ -2779,8 +2809,73 @@
     };
   }
 
+  // Yönetim paneli için 1080×1920 kartpostal / timelapse karesi üretir (yalnızca aynı kaynak).
+  function renderPostcardDataUrl() {
+    const out = document.createElement('canvas');
+    out.width = STAGE_W;
+    out.height = STAGE_H;
+    const g = out.getContext('2d');
+    if (!transparent) {
+      g.fillStyle = '#6fae52';
+      g.fillRect(0, 0, STAGE_W, STAGE_H);
+    }
+    g.drawImage(canvas, 0, 0, STAGE_W, STAGE_H);
+    if (snap) {
+      // Kartpostal üst başlığı (HTML HUD tuvalde olmadığı için özet şeridi burada çizilir).
+      const x = 44;
+      const y = 58;
+      const w = STAGE_W - 88;
+      const h = 138;
+      const r = 34;
+      g.save();
+      g.beginPath();
+      g.moveTo(x + r, y);
+      g.arcTo(x + w, y, x + w, y + h, r);
+      g.arcTo(x + w, y + h, x, y + h, r);
+      g.arcTo(x, y + h, x, y, r);
+      g.arcTo(x, y, x + w, y, r);
+      g.closePath();
+      g.fillStyle = 'rgba(16, 22, 36, .72)';
+      g.fill();
+      g.strokeStyle = 'rgba(255, 255, 255, .2)';
+      g.lineWidth = 2;
+      g.stroke();
+      g.fillStyle = '#fff5dc';
+      g.font = `900 50px ${FONT}`;
+      g.textAlign = 'left';
+      g.textBaseline = 'middle';
+      g.fillText(snap.name || 'Sanal Memleket', x + 32, y + 50, w - 260);
+      const dateText = new Date().toLocaleDateString('tr-TR');
+      g.fillStyle = 'rgba(255, 255, 255, .8)';
+      g.font = `800 24px ${FONT}`;
+      g.textAlign = 'right';
+      g.fillText(`${snap.week}. hafta · ${dateText}`, x + w - 32, y + 48);
+      const info = `${snap.houses} hane · ${snap.buildings.length} bina${snap.muhtar ? ` · Muhtar: ${snap.muhtar.nick}` : ''}`;
+      g.fillStyle = '#ffd36b';
+      g.font = `800 26px ${FONT}`;
+      g.textAlign = 'left';
+      g.fillText(info, x + 32, y + 102, w - 64);
+      g.restore();
+    }
+    return out.toDataURL('image/png');
+  }
+
+  window.addEventListener('message', (ev) => {
+    if (ev.origin !== location.origin || !ev.data || ev.data.type !== 'capture_postcard') return;
+    try {
+      const dataUrl = renderPostcardDataUrl();
+      if (ev.source && typeof ev.source.postMessage === 'function') {
+        ev.source.postMessage({ type: 'postcard_captured', id: ev.data.id, dataUrl }, location.origin);
+      }
+    } catch (err) {
+      if (ev.source && typeof ev.source.postMessage === 'function') {
+        ev.source.postMessage({ type: 'postcard_captured', id: ev.data.id, error: err.message }, location.origin);
+      }
+    }
+  });
+
   // Son yardım baloncuğu sırayla komutları hatırlatır.
-  const TIPS = ['🏠 !evim', '👋 !ben', '👩 !kadın · 👨 !erkek'];
+  const TIPS = ['🏠 !evim', '👋 !ben', '👩 !kadın · 👨 !erkek', '🎨 !çatı mavi'];
   let tip = 0;
   setInterval(() => {
     const el = $('tip-chip');

@@ -127,6 +127,47 @@ function createServer({ config, dataFile, logger = console }) {
   const store = new Store(dataFile, config);
   const game = new Game({ config, store, broadcast, logger });
 
+  const postcardDir = path.join(path.dirname(dataFile), 'kartpostallar');
+  const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const MAX_POSTCARD_BYTES = 5 * 1024 * 1024;
+
+  function listPostcards() {
+    if (!fs.existsSync(postcardDir)) return { count: 0, latest: null, dir: postcardDir };
+    const files = fs.readdirSync(postcardDir).filter((f) => f.endsWith('.png')).sort();
+    return { count: files.length, latest: files[files.length - 1] || null, dir: postcardDir };
+  }
+
+  function savePostcard(dataUrl) {
+    const raw = String(dataUrl || '');
+    const prefix = 'data:image/png;base64,';
+    if (!raw.startsWith(prefix)) throw new Error('Geçerli bir PNG veri adresi (data:image/png;base64,...) gerekli');
+    const buf = Buffer.from(raw.slice(prefix.length), 'base64');
+    if (buf.length < 24 || buf.length > MAX_POSTCARD_BYTES || !buf.subarray(0, 8).equals(PNG_SIG)) {
+      throw new Error('Geçersiz ya da çok büyük PNG görüntüsü');
+    }
+    fs.mkdirSync(postcardDir, { recursive: true });
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const base = `koy-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`;
+    let file = `${base}.png`;
+    let n = 1;
+    while (fs.existsSync(path.join(postcardDir, file))) file = `${base}-${n++}.png`;
+    fs.writeFileSync(path.join(postcardDir, file), buf);
+    return { file, ...listPostcards() };
+  }
+
+  let tiktokStatus = {
+    state: 'simulator',
+    username: null,
+    roomId: null,
+    detail: 'Simülatör modu (TIKTOK_USERNAME boş)',
+    error: null,
+    updatedAt: Date.now(),
+  };
+  const setTikTokStatus = (patch) => {
+    tiktokStatus = { ...tiktokStatus, ...patch, updatedAt: Date.now() };
+  };
+
   const routes = {
     'POST /api/sim/chat': async (body) => game.chat(body),
     'POST /api/sim/like': async (body) => game.like(body),
@@ -136,10 +177,12 @@ function createServer({ config, dataFile, logger = console }) {
     'POST /api/muhtar/set': async (body) => game.setMuhtar(body),
     'POST /api/view/set': async (body) => game.setView(body),
     'POST /api/house/give': async (body) => game.giveHouse(body),
+    'POST /api/house/roof': async (body) => game.setRoofColor(body),
     'POST /api/villager/look': async (body) => game.setLook(body),
     'POST /api/session/start': async () => game.startSession(),
     'POST /api/session/summary': async () => game.showSummary(),
     'POST /api/session/hide': async () => game.hideSummary(),
+    'POST /api/postcard/save': async (body) => savePostcard(body.dataUrl),
     'POST /api/reset': async (body) => {
       if (body.confirm !== 'SIFIRLA') throw new Error('Onay için {"confirm":"SIFIRLA"} gönderin');
       game.reset();
@@ -190,8 +233,16 @@ function createServer({ config, dataFile, logger = console }) {
       }
       if (key === 'GET /api/state') return sendJson(res, 200, game.snapshot());
       if (key === 'GET /api/session') return sendJson(res, 200, village.sessionSummary(game.state));
+      if (key === 'GET /api/tiktok') return sendJson(res, 200, tiktokStatus);
+      if (key === 'GET /api/postcards') return sendJson(res, 200, listPostcards());
       if (key === 'GET /api/config') {
-        return sendJson(res, 200, { gifts: config.gifts, milestones: config.milestones, chat: config.chat, looks: village.LOOKS });
+        return sendJson(res, 200, {
+          gifts: config.gifts,
+          milestones: config.milestones,
+          chat: config.chat,
+          looks: village.LOOKS,
+          roofColors: village.ROOF_COLORS,
+        });
       }
       if (key === 'GET /api/export') {
         const day = new Date().toISOString().slice(0, 10);
@@ -213,7 +264,8 @@ function createServer({ config, dataFile, logger = console }) {
         if (origin && origin !== `http://${req.headers.host}`) {
           return sendJson(res, 403, { ok: false, error: 'Bu kaynaktan istek kabul edilmiyor' });
         }
-        const body = await readBody(req);
+        const limit = key === 'POST /api/postcard/save' ? 7 * 1024 * 1024 : 64 * 1024;
+        const body = await readBody(req, limit);
         const result = await routes[key](body);
         return sendJson(res, 200, { ok: true, result: result || null });
       }
@@ -224,7 +276,7 @@ function createServer({ config, dataFile, logger = console }) {
     }
   });
 
-  return { server, game, clients };
+  return { server, game, clients, setTikTokStatus };
 }
 
 /** .env'deki PORT değerini okur; boşluk ve tırnakları yok sayar, geçersizse açık bir hata verir. */
@@ -244,7 +296,7 @@ async function main() {
   const host = process.env.HOST || '127.0.0.1';
   const port = parsePort(process.env.PORT);
   const dataFile = path.resolve(ROOT, process.env.DATA_FILE || 'data/koy.json');
-  const { server, game, clients } = createServer({ config, dataFile });
+  const { server, game, clients, setTikTokStatus } = createServer({ config, dataFile });
 
   game.start();
   server.listen(port, host, () => {
@@ -255,7 +307,12 @@ async function main() {
   let tiktok = { stop() {} };
   const username = (process.env.TIKTOK_USERNAME || '').replace(/^@/, '').trim();
   if (username) {
-    tiktok = await connectTikTok({ username, game, sessionId: process.env.TIKTOK_SESSION_ID });
+    tiktok = await connectTikTok({
+      username,
+      game,
+      sessionId: process.env.TIKTOK_SESSION_ID,
+      onStatus: setTikTokStatus,
+    });
   } else {
     console.log('[tiktok] TIKTOK_USERNAME boş: sadece simülatör çalışıyor.');
   }

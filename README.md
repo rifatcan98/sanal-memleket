@@ -139,6 +139,8 @@ Sadece tek bir sayfada denemek için adrese saat de yazabilirsiniz (panel ayarı
 - Bir günü 90 saniyede izlemek için: `http://127.0.0.1:3000/overlay/?saat=dongu`
 - Binalarda tuhaf bir görüntü (donmuş duman, eksik parça) görürseniz bina önbelleğini kapatıp
   karşılaştırın: `http://127.0.0.1:3000/overlay/?onbellek=0`
+- Sessiz anlarda kamera köye doğru çok yavaş yaklaşıp uzaklaşır. Kamera hiç oynamasın
+  isterseniz: `http://127.0.0.1:3000/overlay/?kamera=sabit`
 
 Kalabalıkta ekran karışmasın diye köylünün adı yalnızca yorum yazdıktan ya da hediye
 gönderdikten sonraki 10 saniye görünür ve aynı anda en fazla 5 isim (en son yazanlar)

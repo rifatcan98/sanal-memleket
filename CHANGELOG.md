@@ -1,5 +1,27 @@
 # Değişiklik günlüğü
 
+## 0.17.0 — 2026-12-03 · Hayvanlar, mevsim ayrıntıları, düğün süsleri ve canlı HUD
+
+- **Köylü hareketleri:** Yürürken kollar sallanır. Ekranın üst tarafına yürüyen köylü arkadan
+  görünür (yüz yerine saç). Tarladaki köylü çapa, çeşmedeki köylü testi tutar; yaşlılar bastonlu.
+- **Hayvanlar:** Ev sayısı arttıkça köyde kedi, köpek, kaz ve inek dolaşır (en fazla 7). Hangi
+  hayvanın geleceği sabit sıradadır. Hayvanlar yalnızca görseldir, köy kaydına girmez.
+- **Mevsim ayrıntıları:** İlkbahar ve yaz gündüzleri açık havada kelebekler uçuşur. Sonbaharda
+  ekranın üstünden yapraklar süzülür. Kışın meydanın yanında kardan adam durur ve köylüler karda
+  birkaç saniyede kaybolan ayak izi bırakır.
+- **Düğün süsleri:** Halay alanının çevresine direklere gerilmiş renkli üçgen bayraklar. Halayın
+  önünde davul ve zurna çalan iki köylü.
+- **Hediyeye göre efekt:** Efekt hediyenin büyüklüğüne göre hep aynıdır (şans yok): süs hediyesinde
+  süsün yerinde küçük parıltı, binada konfeti, büyük binada (meydan, köprü, düğün salonu, değirmen,
+  okul, hamam) ve konağa yükseltmede ek olarak üç havai fişek. Ekran yanıp sönmez.
+- **Canlı HUD:** Hedef, hasat ve görev sayısı değişince kısa bir zıplama yapar. Dolu çubuklarda
+  yavaşça kayan bir parıltı var. Üst kartta mevsime uygun ince bir renk şeridi ve camda hafif renk
+  (ilkbahar pembe, yaz yeşil, sonbahar turuncu, kış buz mavisi). Sistemde "hareketi azalt" açıksa
+  zıplama ve parıltı çalışmaz.
+- **Kamera nefesi:** Birkaç saniye olay gelmezse kamera köyün ortasına doğru çok yavaş yaklaşıp
+  uzaklaşır (en çok %1,8). Bir olay gelince yumuşakça durur; düğünde ve `!evim` / `!ben`
+  yakınlaştırmasında çalışmaz. İstemeyenler adrese `?kamera=sabit` yazar.
+
 ## 0.16.1 — 2026-12-03 · Otomatik birleştirme PR eşleştirmesi
 
 - Otomatik birleştirme iş akışı, GitHub'ın `workflow_run` olayında PR listesi boş olduğunda da

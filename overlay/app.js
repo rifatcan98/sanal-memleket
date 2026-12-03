@@ -2296,6 +2296,8 @@
       w.gx += (dx / d) * step;
       w.gy += (dy / d) * step;
       w.moving = true;
+      w.back = dx + dy < 0; // ekranda yukarı (uzağa) yürüyor: arkadan görünür
+      leaveFootprint(w, now);
     }
   }
 
@@ -2387,6 +2389,7 @@
       }
     }
 
+    if (!dancing) drawArms(w, x, y, r, swing, female, elder, now);
     const hy = y - r * 2.62;
     const hair = elder ? '#e6e3de' : w.hair;
     // Başın arkasında kalan saç (uzun saç, örgüler)
@@ -2395,11 +2398,15 @@
       roundRect(x - r * 0.66, hy - r * 0.45, r * 1.32, r * 1.35, r * 0.5);
       ctx.fill();
     }
-    ellipse(x, hy, r * 0.55, r * 0.55, w.skin);
+    // Uzağa yürüyen köylünün yüzü görünmez: başın arkası saç rengi.
+    const back = w.back && w.moving && !dancing;
+    ellipse(x, hy, r * 0.55, r * 0.55, back ? hair : w.skin);
     // Yüz: iki göz ve yanaklar (kalabalıkta da sevimli görünsün)
-    ellipse(x - r * 0.18, hy + r * 0.02, r * 0.06, r * 0.07, '#2a2330');
-    ellipse(x + r * 0.18, hy + r * 0.02, r * 0.06, r * 0.07, '#2a2330');
-    if (female) {
+    if (!back) {
+      ellipse(x - r * 0.18, hy + r * 0.02, r * 0.06, r * 0.07, '#2a2330');
+      ellipse(x + r * 0.18, hy + r * 0.02, r * 0.06, r * 0.07, '#2a2330');
+    }
+    if (female && !back) {
       ctx.globalAlpha = 0.45;
       ellipse(x - r * 0.3, hy + r * 0.2, r * 0.09, r * 0.06, '#f07a7a');
       ellipse(x + r * 0.3, hy + r * 0.2, r * 0.09, r * 0.06, '#f07a7a');
@@ -2531,6 +2538,302 @@
     return { x, y, r };
   }
 
+  /**
+   * Kollar yürürken bacaklara ters sallanır. Durduğunda işine göre eşya tutar: tarlada çapa
+   * sallar, çeşmede testi taşır; yaşlılar bastonla yürür.
+   */
+  function drawArms(w, x, y, r, swing, female, elder, now) {
+    const sleeve = female && elder ? '#6d5a7a' : w.shirt;
+    const sy = y - r * 1.95;
+    const working = !w.moving && w.job === 'field';
+    const hands = [];
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = tint(sleeve);
+    ctx.lineWidth = r * 0.24;
+    ctx.beginPath();
+    for (const side of [-1, 1]) {
+      const sx = x + side * r * 0.52;
+      let hx = sx + side * r * 0.12 - swing * 0.55 * side;
+      let hyy = y - r * 1.15;
+      if (working && side === 1) {
+        // Çapa sallayan kol: yukarı kalkıp iner
+        const k = 0.5 + 0.5 * Math.sin(now / 260 + w.phase);
+        hx = sx + r * 0.35;
+        hyy = sy - r * 0.2 * k + r * 0.4;
+      }
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(hx, hyy);
+      hands.push([hx, hyy]);
+    }
+    ctx.stroke();
+    for (const [hx, hyy] of hands) ellipse(hx, hyy, r * 0.13, r * 0.13, w.skin);
+    const [rx, ry] = hands[1];
+    const [lx, ly] = hands[0];
+    ctx.strokeStyle = tint('#7a5236');
+    ctx.lineWidth = Math.max(1, r * 0.12);
+    if (working) {
+      // Çapa: sap ve ucunda demir ağız
+      const k = 0.5 + 0.5 * Math.sin(now / 260 + w.phase);
+      const ex = rx + r * (0.9 - 0.3 * k);
+      const ey = y - r * (0.1 + 0.6 * k);
+      ctx.beginPath();
+      ctx.moveTo(rx - r * 0.2, ry - r * 0.25);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+      poly([[ex, ey], [ex + r * 0.12, ey - r * 0.08], [ex + r * 0.2, ey + r * 0.22], [ex - r * 0.05, ey + r * 0.15]], '#8d939b');
+    } else if (!w.moving && w.job === 'fountain') {
+      // Testi
+      ellipse(lx, ly + r * 0.25, r * 0.28, r * 0.33, '#b5653a');
+      ellipse(lx, ly - r * 0.05, r * 0.12, r * 0.07, '#8f4b28');
+    } else if (elder) {
+      // Baston
+      ctx.beginPath();
+      ctx.moveTo(rx, ry - r * 0.1);
+      ctx.lineTo(rx + r * 0.12, y);
+      ctx.stroke();
+    }
+  }
+
+  // ---------- hayvanlar (yalnızca görsel; sunucuda ve kayıtta yoklar) ----------
+  /*
+   * Köyde ev sayısına göre birkaç hayvan dolaşır: kedi, köpek, kaz, inek. Hangi hayvanın
+   * geleceği sabit sıradadır; yalnızca yürüyüşleri rastgele (görsel). Binaların üstüne çıkmazlar.
+   */
+  const ANIMAL_ORDER = ['kedi', 'kopek', 'kaz', 'kaz', 'inek', 'kedi', 'kopek'];
+  const ANIMAL_SPEED = { kedi: 0.7, kopek: 1.25, kaz: 0.45, inek: 0.22 };
+  const animals = [];
+  function freePoint(occupied) {
+    let q = randomPoint();
+    for (let i = 0; i < 10 && occupied.has(`${Math.floor(q.gx)},${Math.floor(q.gy)}`); i++) q = randomPoint();
+    return q;
+  }
+  function updateAnimals(dt, occupied) {
+    const houses = snap.buildings.filter((b) => b.type === 'ev').length;
+    const want = houses ? Math.min(ANIMAL_ORDER.length, 1 + Math.floor(houses / 3)) : 0;
+    while (animals.length < want) {
+      const q = freePoint(occupied);
+      animals.push({ kind: ANIMAL_ORDER[animals.length], gx: q.gx, gy: q.gy, tgx: q.gx, tgy: q.gy, pause: 1, dir: 1, moving: false, seed: animals.length * 7 + 3 });
+    }
+    animals.length = want;
+    for (const a of animals) {
+      if (a.pause > 0) {
+        a.pause -= dt;
+        a.moving = false;
+        continue;
+      }
+      const dx = a.tgx - a.gx;
+      const dy = a.tgy - a.gy;
+      const d = Math.hypot(dx, dy);
+      if (d < 0.05) {
+        a.pause = 1.5 + Math.random() * (a.kind === 'kedi' ? 8 : 4);
+        const q = freePoint(occupied);
+        a.tgx = q.gx;
+        a.tgy = q.gy;
+        continue;
+      }
+      const step = Math.min(d, ANIMAL_SPEED[a.kind] * dt);
+      a.gx += (dx / d) * step;
+      a.gy += (dy / d) * step;
+      a.moving = true;
+      if (Math.abs(dx - dy) > 0.01) a.dir = dx - dy > 0 ? 1 : -1; // ekranda sağa mı sola mı
+    }
+  }
+
+  function drawAnimal(a, now) {
+    const p = iso(a.gx, a.gy);
+    const r = villagerScale();
+    const v = hash(`hayvan${a.seed}`);
+    const step = a.moving ? Math.sin(now / 90 + a.seed) * r * 0.12 : 0;
+    ctx.globalAlpha = 0.2;
+    ellipse(p.x, p.y, r * (a.kind === 'inek' ? 1.3 : 0.7), r * 0.25, '#1d3312');
+    ctx.globalAlpha = 1;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.scale(a.dir, 1);
+    ctx.lineCap = 'round';
+    const legs = (xs, top, color, wdt) => {
+      ctx.strokeStyle = tint(color);
+      ctx.lineWidth = wdt;
+      ctx.beginPath();
+      xs.forEach((lx, i) => {
+        ctx.moveTo(lx, -top);
+        ctx.lineTo(lx + (i % 2 ? step : -step), 0);
+      });
+      ctx.stroke();
+    };
+    if (a.kind === 'kedi') {
+      const c = ['#e59a4a', '#6b6b72', '#2b2b30', '#f2efe8'][v % 4];
+      legs([-r * 0.35, -r * 0.15, r * 0.2, r * 0.4], r * 0.4, c, r * 0.12);
+      ctx.strokeStyle = tint(c);
+      ctx.lineWidth = r * 0.13;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.5, -r * 0.55);
+      ctx.quadraticCurveTo(-r * 0.95, -r * 0.7, -r * 0.8, -r * (1.15 + 0.1 * Math.sin(now / 400 + a.seed)));
+      ctx.stroke();
+      ellipse(0, -r * 0.55, r * 0.55, r * 0.26, c);
+      ellipse(r * 0.55, -r * 0.82, r * 0.27, r * 0.25, c);
+      poly([[r * 0.38, -r * 0.95], [r * 0.45, -r * 1.2], [r * 0.58, -r * 1.02]], c);
+      poly([[r * 0.6, -r * 1.0], [r * 0.73, -r * 1.2], [r * 0.8, -r * 0.92]], c);
+      ellipse(r * 0.66, -r * 0.84, r * 0.04, r * 0.05, '#1f2a1a');
+    } else if (a.kind === 'kopek') {
+      const c = ['#b07a45', '#e8d3b0', '#4a3a2c'][v % 3];
+      legs([-r * 0.45, -r * 0.2, r * 0.25, r * 0.5], r * 0.5, shade(c, -0.1), r * 0.16);
+      ctx.strokeStyle = tint(c);
+      ctx.lineWidth = r * 0.14;
+      ctx.beginPath();
+      const wag = Math.sin(now / 110 + a.seed) * r * 0.2;
+      ctx.moveTo(-r * 0.65, -r * 0.75);
+      ctx.lineTo(-r * 0.95 + wag * 0.3, -r * 1.1 + wag * 0.2);
+      ctx.stroke();
+      ellipse(0, -r * 0.72, r * 0.72, r * 0.34, c);
+      ellipse(r * 0.72, -r * 1.02, r * 0.32, r * 0.29, c);
+      ellipse(r * 0.98, -r * 0.95, r * 0.16, r * 0.12, shade(c, 0.15));
+      ellipse(r * 1.1, -r * 0.98, r * 0.05, r * 0.05, '#2a2330');
+      ellipse(r * 0.6, -r * 0.98, r * 0.12, r * 0.22, shade(c, -0.3));
+      ellipse(r * 0.8, -r * 1.08, r * 0.04, r * 0.05, '#2a2330');
+    } else if (a.kind === 'kaz') {
+      legs([-r * 0.08, r * 0.1], r * 0.28, '#e8902c', r * 0.08);
+      ctx.strokeStyle = tint('#f4f2ec');
+      ctx.lineWidth = r * 0.18;
+      ctx.beginPath();
+      ctx.moveTo(r * 0.3, -r * 0.6);
+      ctx.quadraticCurveTo(r * 0.55, -r * 0.9, r * 0.45, -r * 1.35);
+      ctx.stroke();
+      ellipse(0, -r * 0.5, r * 0.5, r * 0.3, '#f4f2ec');
+      ellipse(-r * 0.15, -r * 0.55, r * 0.28, r * 0.14, '#dcd8ce');
+      ellipse(r * 0.47, -r * 1.4, r * 0.16, r * 0.14, '#f4f2ec');
+      poly([[r * 0.58, -r * 1.43], [r * 0.82, -r * 1.36], [r * 0.58, -r * 1.32]], '#e8902c');
+      ellipse(r * 0.5, -r * 1.44, r * 0.035, r * 0.04, '#1f1f24');
+    } else {
+      // İnek: beyaz üstüne siyah benekler
+      legs([-r * 0.8, -r * 0.5, r * 0.5, r * 0.8], r * 0.75, '#e9e4da', r * 0.2);
+      ctx.fillStyle = tint('#f3efe6');
+      roundRect(-r * 1.1, -r * 1.65, r * 2.0, r * 0.95, r * 0.4);
+      ctx.fill();
+      ellipse(-r * 0.4, -r * 1.3, r * 0.3, r * 0.2, '#2b2b30');
+      ellipse(r * 0.35, -r * 1.45, r * 0.22, r * 0.15, '#2b2b30');
+      ctx.fillStyle = tint('#f3efe6');
+      roundRect(r * 0.75, -r * 1.95, r * 0.6, r * 0.6, r * 0.22);
+      ctx.fill();
+      ellipse(r * 1.12, -r * 1.45, r * 0.24, r * 0.17, '#f0b8a8');
+      ellipse(r * 1.0, -r * 1.75, r * 0.05, r * 0.06, '#2b2b30');
+      poly([[r * 0.8, -r * 1.92], [r * 0.7, -r * 2.15], [r * 0.92, -r * 1.95]], '#d9cfb5');
+      poly([[r * 1.2, -r * 1.95], [r * 1.35, -r * 2.15], [r * 1.3, -r * 1.9]], '#d9cfb5');
+    }
+    ctx.restore();
+  }
+
+  // ---------- mevsim öğeleri ----------
+  /** Kışın köylüler karda ayak izi bırakır; izler birkaç saniyede kaybolur. */
+  const footprints = [];
+  const FOOT_MS = 9000;
+  function leaveFootprint(w, now) {
+    if (!pal().snow) return;
+    const lp = w.lastPrint;
+    if (lp && Math.hypot(w.gx - lp.gx, w.gy - lp.gy) < 0.16) return;
+    w.side = -(w.side || 1);
+    w.lastPrint = { gx: w.gx, gy: w.gy };
+    footprints.push({ gx: w.gx, gy: w.gy, side: w.side, t: now });
+    if (footprints.length > 260) footprints.shift();
+  }
+  function drawFootprints(now) {
+    if (!footprints.length) return;
+    if (!pal().snow) {
+      footprints.length = 0;
+      return;
+    }
+    const r = villagerScale();
+    while (footprints.length && now - footprints[0].t > FOOT_MS) footprints.shift();
+    for (const f of footprints) {
+      const q = iso(f.gx, f.gy);
+      ctx.globalAlpha = 0.5 * (1 - (now - f.t) / FOOT_MS);
+      ellipse(q.x + f.side * r * 0.2, q.y, r * 0.13, r * 0.07, '#a9b8c8');
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /** Kardan adam: kışın meydana yakın ilk boş karede durur (yeri sabittir). */
+  function snowmanSpot(occupied) {
+    if (!pal().snow) return null;
+    const c = plazaGrid();
+    for (let ring = 2; ring < 6; ring++) {
+      for (let i = 0; i < ring * 8; i++) {
+        const ang = (i / (ring * 8)) * Math.PI * 2 + 1.9; // önce meydanın sol önü (yazıların altına düşmesin)
+        const gx = Math.floor(c.gx + Math.cos(ang) * ring) + 0.5;
+        const gy = Math.floor(c.gy + Math.sin(ang) * ring) + 0.5;
+        const q = { gx, gy };
+        if (gx < L.vx + 1 || gy < L.vy + 1 || gx > L.vx + L.gw - 1 || gy > L.vy + L.gh - 1) continue;
+        if (!occupied.has(`${Math.floor(gx)},${Math.floor(gy)}`) && onScreen(q)) return q;
+      }
+    }
+    return null;
+  }
+  function drawSnowman(q) {
+    const o = iso(q.gx, q.gy);
+    const r = villagerScale();
+    ctx.globalAlpha = 0.2;
+    ellipse(o.x, o.y, r * 0.9, r * 0.32, '#1d3312');
+    ctx.globalAlpha = 1;
+    ellipse(o.x, o.y - r * 0.6, r * 0.75, r * 0.65, '#f7fafc');
+    ellipse(o.x, o.y - r * 1.65, r * 0.55, r * 0.5, '#fbfdff');
+    ellipse(o.x, o.y - r * 2.45, r * 0.4, r * 0.38, '#ffffff');
+    ctx.strokeStyle = tint('#6b4a35');
+    ctx.lineWidth = Math.max(1, r * 0.1);
+    ctx.beginPath();
+    ctx.moveTo(o.x - r * 0.45, o.y - r * 1.75);
+    ctx.lineTo(o.x - r * 1.1, o.y - r * 2.2);
+    ctx.moveTo(o.x + r * 0.45, o.y - r * 1.75);
+    ctx.lineTo(o.x + r * 1.1, o.y - r * 2.15);
+    ctx.stroke();
+    ellipse(o.x - r * 0.13, o.y - r * 2.52, r * 0.05, r * 0.05, '#22242a');
+    ellipse(o.x + r * 0.13, o.y - r * 2.52, r * 0.05, r * 0.05, '#22242a');
+    poly([[o.x, o.y - r * 2.45], [o.x + r * 0.4, o.y - r * 2.38], [o.x, o.y - r * 2.36]], '#ee7d2f');
+    ctx.fillStyle = tint('#d23c3c');
+    ctx.fillRect(o.x - r * 0.42, o.y - r * 2.15, r * 0.84, r * 0.14);
+    ctx.fillStyle = tint('#2d2f36');
+    ctx.fillRect(o.x - r * 0.3, o.y - r * 3.15, r * 0.6, r * 0.45);
+    ctx.fillRect(o.x - r * 0.45, o.y - r * 2.75, r * 0.9, r * 0.08);
+  }
+
+  /** İlkbahar ve yaz gündüzleri köyün üstünde uçuşan kelebekler. */
+  function drawButterflies(now) {
+    const season = currentSeason();
+    if ((season !== 'ilkbahar' && season !== 'yaz') || sky.light < 0.6 || (view().weather || 'acik') !== 'acik') return;
+    const r = villagerScale();
+    const cols = ['#ffd166', '#ff9ec7', '#ffffff', '#9ad0ff', '#f78c6b'];
+    for (let i = 0; i < 6; i++) {
+      const cx = L.vx + 1 + rand01(i * 3.3 + 1) * (L.gw - 2);
+      const cy = L.vy + 1 + rand01(i * 7.1 + 2) * (L.gh - 2);
+      const gx = cx + Math.sin(now / 1700 + i * 2.1) * 1.1;
+      const gy = cy + Math.cos(now / 2300 + i * 1.3) * 1.1;
+      const q = iso(gx, gy, L.tw * (0.45 + 0.15 * Math.sin(now / 500 + i)));
+      const flap = Math.abs(Math.sin(now / 80 + i));
+      const c = cols[i % cols.length];
+      ellipse(q.x - r * 0.26 * flap, q.y, r * 0.28 * flap + 0.6, r * 0.22, c);
+      ellipse(q.x + r * 0.26 * flap, q.y, r * 0.28 * flap + 0.6, r * 0.22, c);
+      ellipse(q.x, q.y, r * 0.05, r * 0.14, '#3a2a1f');
+    }
+  }
+
+  /** Sonbaharda ekranın üstünden süzülerek düşen yapraklar (ekran düzleminde). */
+  function drawFallingLeaves(now) {
+    if (currentSeason() !== 'sonbahar' || (view().weather || 'acik') === 'kar') return;
+    const cols = ['#d9822b', '#c0532b', '#e0b13a', '#a8662c'];
+    const H = STAGE_H + 40;
+    for (let i = 0; i < 22; i++) {
+      const sp = 0.035 + rand01(i * 2.9) * 0.03;
+      const y = ((rand01(i * 1.7) * H + now * sp) % H) - 20;
+      const x = rand01(i * 4.3) * STAGE_W + Math.sin(now / 900 + i) * 40;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.sin(now / 600 + i * 1.9) * 1.2);
+      ctx.globalAlpha = 0.85;
+      ellipse(0, 0, 9, 4.5, cols[i % cols.length]);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+
   // ---------- düğün ----------
   function drawDugunFloor(now) {
     if (!snap.dugun.active) return;
@@ -2552,11 +2855,112 @@
       ellipse(x, y - L.tw * 0.05, L.tw * 0.05, L.tw * 0.05, col, true);
       glow(x, y - L.tw * 0.05, L.tw * 0.35, (0.25 + sky.night * 0.7) * pulse);
     }
+    drawBunting(now, false);
     if (Math.random() < 0.6) {
       particles.push({
         x: Math.random() * STAGE_W, y: iso(L.vx, L.vy).y - L.tw, vx: (Math.random() - 0.5) * 40, vy: 70 + Math.random() * 90,
         life: 4, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 8, color: CONFETTI[(Math.random() * CONFETTI.length) | 0],
       });
+    }
+  }
+
+  /** Halay alanının çevresinde direklere gerilmiş üçgen bayrak zinciri (arka ve ön yarı ayrı çizilir). */
+  function drawBunting(now, front) {
+    const c = plazaGrid();
+    const r = halayRadius(halayOrder().list.length) + 0.75;
+    const o = iso(c.gx, c.gy);
+    const rx = r * L.tw * Math.SQRT1_2;
+    const H = L.tw * 0.55;
+    const N = 10;
+    const top = (i) => {
+      const a = (i / N) * Math.PI * 2 + 0.3;
+      return { x: o.x + Math.cos(a) * rx, y: o.y + (Math.sin(a) * rx) / 2, a };
+    };
+    for (let i = 0; i < N; i++) {
+      const p = top(i);
+      const q = top(i + 1);
+      const mid = Math.sin(p.a) + Math.sin(q.a);
+      if (front !== mid > 0) continue;
+      ctx.strokeStyle = tint('#6b4a35');
+      ctx.lineWidth = Math.max(1.5, L.tw * 0.03);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x, p.y - H);
+      ctx.stroke();
+      // Sarkan ip ve rüzgârda hafifçe sallanan bayraklar
+      const sag = L.tw * 0.16;
+      const at = (t) => ({
+        x: p.x + (q.x - p.x) * t,
+        y: p.y - H + (q.y - p.y) * t + Math.sin(t * Math.PI) * sag,
+      });
+      ctx.strokeStyle = 'rgba(80, 60, 50, .8)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - H);
+      ctx.quadraticCurveTo((p.x + q.x) / 2, (p.y + q.y) / 2 - H + sag * 2, q.x, q.y - H);
+      ctx.stroke();
+      for (let k = 1; k < 6; k++) {
+        const f = at(k / 6);
+        const w = L.tw * 0.07;
+        const sway = Math.sin(now / 300 + i * 2 + k) * w * 0.3;
+        poly([[f.x - w, f.y], [f.x + w, f.y], [f.x + sway, f.y + w * 2.2]], CONFETTI[(i + k) % CONFETTI.length]);
+      }
+    }
+  }
+
+  /** Düğünde halayın önünde davul ve zurna çalan iki köylü. */
+  const MUSICIANS = [
+    { uid: '__davul', gender: 'e', model: 2, phase: 0, shirt: '#c0392b', skin: '#e0ac69', hair: '#3b2a20', scarf: '#ffd36b', pants: '#2d3142', hat: '#6b4a35', inst: 'davul', off: 0.5 },
+    { uid: '__zurna', gender: 'e', model: 4, phase: 1.3, shirt: '#2e86ab', skin: '#c68642', hair: '#1f1a17', scarf: '#ffd36b', pants: '#3d3d3d', hat: '#3c4a63', inst: 'zurna', off: -0.5 },
+  ];
+  function drawMusicians(now) {
+    const c = plazaGrid();
+    const R = halayRadius(halayOrder().list.length) + 1.35;
+    const r = villagerScale();
+    for (const m of MUSICIANS) {
+      const a = Math.PI / 4 + m.off;
+      m.gx = c.gx + Math.cos(a) * R;
+      m.gy = c.gy + Math.sin(a) * R;
+      m.moving = false;
+      const pos = drawVillager(m, now);
+      const x = pos.x;
+      const y = pos.y - r * 1.75;
+      ctx.lineCap = 'round';
+      if (m.inst === 'davul') {
+        // Göğüste davul, tokmak vuruşla iner kalkar
+        const hit = Math.abs(Math.sin(now / 180));
+        ellipse(x, y + r * 0.2, r * 0.75, r * 0.6, '#b5651d');
+        ellipse(x - r * 0.05, y - r * 0.25, r * 0.65, r * 0.2, '#f3e3c3');
+        ctx.strokeStyle = tint('#7a3e12');
+        ctx.lineWidth = Math.max(1, r * 0.08);
+        ctx.beginPath();
+        ctx.moveTo(x - r * 0.7, y - r * 0.1);
+        ctx.lineTo(x + r * 0.6, y + r * 0.6);
+        ctx.moveTo(x + r * 0.7, y - r * 0.1);
+        ctx.lineTo(x - r * 0.6, y + r * 0.6);
+        ctx.stroke();
+        ctx.strokeStyle = tint('#5a3a22');
+        ctx.lineWidth = Math.max(1.5, r * 0.12);
+        ctx.beginPath();
+        ctx.moveTo(x + r * 0.55, y - r * 0.4);
+        ctx.lineTo(x + r * 0.15, y - r * (0.55 + hit * 0.5));
+        ctx.stroke();
+      } else {
+        // Ağızdan öne uzanan zurna: ucu genişleyen boru, iki el üstünde
+        const hy = pos.y - r * 2.62;
+        const sway = Math.sin(now / 400) * r * 0.08;
+        const ex = x + r * 1.25;
+        const ey = hy + r * 0.85 + sway;
+        ctx.strokeStyle = tint('#8a5a2b');
+        ctx.lineWidth = Math.max(2, r * 0.2);
+        ctx.beginPath();
+        ctx.moveTo(x + r * 0.2, hy + r * 0.25);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+        poly([[ex - r * 0.12, ey - r * 0.2], [ex + r * 0.3, ey + r * 0.05], [ex - r * 0.05, ey + r * 0.32]], '#c58b3c');
+        ellipse(x + r * 0.5, hy + r * 0.45 + sway / 3, r * 0.14, r * 0.14, m.skin);
+        ellipse(x + r * 0.85, hy + r * 0.66 + sway / 2, r * 0.14, r * 0.14, m.skin);
+      }
     }
   }
 
@@ -2888,6 +3292,29 @@
     const z = 1 + (Z - 1) * cam.k;
     return { z, sx: cam.px + (STAGE_W / 2 - cam.px) * cam.k, sy: cam.py + (860 - cam.py) * cam.k };
   }
+  /**
+   * Durgun anlarda kamera köyün ortasına doğru çok yavaş "nefes alır" (en çok %1,8 yakınlaşma).
+   * Bir olay gelince yumuşakça durur; `!ben` / `!evim` yakınlaşması sırasında kapalıdır.
+   * Adreste `?kamera=sabit` yazan sayfada hiç çalışmaz. Sahne yeniden çizilmez: tuval CSS ile
+   * ölçeklenir (ekran kartı yapar), böylece önbellekli görüntüler her karede büyütülmez.
+   */
+  const BREATH_OFF = params.get('kamera') === 'sabit';
+  const BREATH_IDLE_MS = 6000;
+  const breath = { quiet: 0, z: 1, x: 0, y: 0, lastEventAt: 0 };
+  function updateBreath(now, dt) {
+    const idle = !BREATH_OFF && !snap.dugun.active && now - breath.lastEventAt > BREATH_IDLE_MS;
+    breath.quiet += ((idle ? 1 : 0) - breath.quiet) * Math.min(1, dt * 0.5);
+    if (breath.quiet < 0.001) breath.quiet = 0;
+    const c = iso(L.vx + L.gw / 2, L.vy + L.gh / 2);
+    breath.x = c.x;
+    breath.y = c.y;
+    const z = 1 + 0.018 * breath.quiet * (1 - cam.k) * (0.5 - 0.5 * Math.cos((now / 16000) * Math.PI * 2));
+    const zr = Math.round(z * 2000) / 2000; // stil yalnızca gözle görülür değişimde yazılır
+    if (zr === breath.z) return;
+    breath.z = zr;
+    canvas.style.transformOrigin = `${breath.x.toFixed(0)}px ${breath.y.toFixed(0)}px`;
+    canvas.style.transform = zr === 1 ? '' : `scale(${zr})`;
+  }
   function applyCam() {
     if (cam.k <= 0) return;
     const { z, sx, sy } = camParams();
@@ -2963,6 +3390,7 @@
     renderGround();
     updateRecent(now);
     updateCamera(now);
+    updateBreath(now, dt);
     ctx.save();
     applyCam();
     ctx.drawImage(groundCv, 0, 0, STAGE_W, STAGE_H);
@@ -2987,6 +3415,7 @@
     }
     fillShadows();
     drawPuddles(now, occupied);
+    drawFootprints(now);
     drawCloudShadows(dt);
 
     // Derinliğe göre sıralı çizim: arkadaki önce.
@@ -2998,6 +3427,10 @@
     }
     const dancing = snap.dugun.active;
     for (const w of walkers.values()) ents.push({ d: w.gx + w.gy, kind: 'w', w, late: dancing });
+    updateAnimals(dt, occupied);
+    for (const a of animals) ents.push({ d: a.gx + a.gy, kind: 'a', a });
+    const snowman = snowmanSpot(occupied);
+    if (snowman) ents.push({ d: snowman.gx + snowman.gy, kind: 's', q: snowman });
     ents.sort((a, b) => a.d - b.d);
 
     const lead = snap.dugun.active ? halayOrder().leadUid : null;
@@ -3013,6 +3446,7 @@
           raising.delete(b.id);
           born.set(b.id, now);
           sparkle(b);
+          if (BIG.has(b.type)) fireworks(b);
         }
         const t0 = born.get(b.id);
         const age = t0 ? (now - t0) / 1000 : 999;
@@ -3047,6 +3481,11 @@
         if (e.item.type === 'agac') drawTree(o, e.item.id, now);
         else if (e.item.type === 'cit') drawFence(o);
         else drawChicken(o, e.item.id, now);
+        if (newDecor.delete(e.item.id)) twinkle(o.x, o.y - L.tw * 0.3);
+      } else if (e.kind === 'a') {
+        drawAnimal(e.a, now);
+      } else if (e.kind === 's') {
+        drawSnowman(e.q);
       } else {
         const w = e.w;
         const pos = drawVillager(w, now, lead);
@@ -3081,15 +3520,20 @@
       ctx.globalAlpha = 1;
       drawDugunFloor(now);
       for (const e of ents) if (e.late) drawEnt(e);
+      drawBunting(now, true);
+      drawMusicians(now);
     }
     if (snap.dugun.active) drawHalayChain(halayOrder().list.map((w) => halayPts.get(w.uid)).filter(Boolean));
     drawFireflies(now);
+    drawButterflies(now);
+    runFireworks(now);
     drawParticles(dt);
     ctx.restore();
     drawGoldenHour();
     drawNightMood();
     drawVignette();
     drawFieldShade();
+    drawFallingLeaves(now);
     drawWeather(now);
     // Yazılar en üstte ve çakışmadan yerleştirilir (kamera yakınlaştırınca konumları taşınır).
     for (const l of labels) {
@@ -3203,6 +3647,41 @@
     }
   }
 
+  /**
+   * Efekt hediyenin büyüklüğüne göre sabittir (şans yok): süs → küçük parıltı, bina → konfeti,
+   * büyük bina ve konak → konfetiye ek havai fişek. Ekran yanıp sönmez; yalnızca parçacıklar.
+   */
+  const newDecor = new Set();
+  function twinkle(x, y) {
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const v = L.tw * 0.7;
+      particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6 - L.tw * 0.4, life: 0.7, g: 10, dot: true, size: 3.5, color: i % 2 ? '#ffffff' : '#ffd36b' });
+    }
+  }
+  const fireworkQueue = [];
+  const FIREWORK_COLORS = ['#ffd36b', '#ff6b9a', '#6bd5ff', '#b6f36b'];
+  function fireworks(b) {
+    const t = performance.now();
+    for (let i = 0; i < 3; i++) fireworkQueue.push({ at: t + 250 + i * 420, b, i });
+  }
+  function runFireworks(now) {
+    for (let k = fireworkQueue.length - 1; k >= 0; k--) {
+      const f = fireworkQueue[k];
+      if (now < f.at) continue;
+      fireworkQueue.splice(k, 1);
+      const dx = [-0.9, 0.9, 0][f.i] * L.tw;
+      const c = iso(f.b.x + 0.5, f.b.y + 0.5, L.tw * (2.1 + 0.35 * f.i));
+      const color = FIREWORK_COLORS[(f.i + f.b.x + f.b.y) % FIREWORK_COLORS.length];
+      const n = 30;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        const v = L.tw * 1.5;
+        particles.push({ x: c.x + dx, y: c.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1.3, g: 28, drag: 1.6, dot: true, size: 4.5, color: i % 3 ? color : '#ffffff' });
+      }
+    }
+  }
+
   function drawParticles(dt) {
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -3213,7 +3692,21 @@
       }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      p.vy += 40 * dt;
+      p.vy += (p.g === undefined ? 40 : p.g) * dt;
+      if (p.drag) {
+        const k = Math.max(0, 1 - p.drag * dt);
+        p.vx *= k;
+        p.vy *= k;
+      }
+      if (p.dot) {
+        ctx.globalAlpha = Math.min(1, p.life * 1.4);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        continue;
+      }
       p.rot += p.vr * dt;
       ctx.save();
       ctx.globalAlpha = Math.min(1, p.life);
@@ -3231,6 +3724,9 @@
     last = now;
     updateSky();
     document.body.classList.toggle('night', sky.night > 0.5);
+    // Üst kartın ince renk şeridi mevsime uyar.
+    const season = snap ? currentSeason() : '';
+    if (document.body.dataset.mevsim !== season) document.body.dataset.mevsim = season;
     ctx.clearRect(0, 0, STAGE_W, STAGE_H);
     if (snap && L) {
       try {
@@ -3458,6 +3954,19 @@
   }
 
   // ---------- başlık, bildirimler ----------
+  /** Sayı değişince kısa bir zıplama (ilk çizimde değil). */
+  function setCount(id, text) {
+    const el = $(id);
+    if (el.textContent === text) return;
+    const first = !el.dataset.ready;
+    el.textContent = text;
+    el.dataset.ready = '1';
+    if (first) return;
+    el.classList.remove('bump');
+    void el.offsetWidth; // animasyonu yeniden başlat
+    el.classList.add('bump');
+  }
+
   function renderHud() {
     $('village-name').textContent = snap.name;
     $('week').textContent = `${snap.week}. hafta`;
@@ -3487,22 +3996,22 @@
     const g = snap.nextMilestone;
     if (g) {
       $('goal-label').textContent = g.id === 'dugun' ? 'Köy düğünü 💃' : `Hedef: ${g.count} ev`;
-      $('goal-count').textContent = `${g.current} / ${g.count}`;
+      setCount('goal-count', `${g.current} / ${g.count}`);
       $('goal-fill').style.width = `${Math.min(100, (g.current / g.count) * 100)}%`;
     } else {
       $('goal-label').textContent = 'Tüm hedefler tamam';
-      $('goal-count').textContent = `${snap.houses} ev`;
+      setCount('goal-count', `${snap.houses} ev`);
       $('goal-fill').style.width = '100%';
     }
     $('crop-fill').style.width = `${Math.round(snap.crop * 100)}%`;
-    $('crop-count').textContent = `${snap.harvests} hasat`;
+    setCount('crop-count', `${snap.harvests} hasat`);
 
     const q = snap.goal;
     $('quest').style.display = q && q.enabled ? '' : 'none';
     if (q && q.enabled) {
       const short = { degirmen: 'Değirmen', okul: 'Okul', hamam: 'Hamam' }[q.reward] || q.rewardLabel;
       $('quest-label').textContent = q.done ? `✅ ${short}` : `${EMOJI[q.reward] || '🤝'} ${short}`;
-      $('quest-count').textContent = q.done ? 'tamam' : `%${Math.floor((q.current / q.target) * 100)}`;
+      setCount('quest-count', q.done ? 'tamam' : `%${Math.floor((q.current / q.target) * 100)}`);
       $('quest-fill').style.width = `${q.done ? 100 : Math.min(100, (q.current / q.target) * 100)}%`;
     }
   }
@@ -3571,6 +4080,7 @@
   }
 
   function handle(e) {
+    breath.lastEventAt = performance.now();
     switch (e.type) {
       case 'home':
         markActive(e.uid);
@@ -3632,6 +4142,7 @@
         markActive(b.owner);
         born.set(b.id, performance.now());
         sparkle(b);
+        if (e.level >= 3) fireworks(b);
         const what = e.level >= 3 ? 'bahçeli konağa çevirdi' : `${e.level} katlı yaptı`;
         if (e.free) toast(['Yayıncıdan hediye: ', { b: b.ownerNick }, e.level >= 3 ? ' artık konakta!' : ` evi ${e.level} katlı oldu!`], true, '🎁');
         else toast([{ b: b.ownerNick }, ` evini ${what}`], e.level >= 3, e.level >= 3 ? '🏡' : '⬆️');
@@ -3670,6 +4181,7 @@
         }
         break;
       case 'decor':
+        newDecor.add(e.decor.id);
         if (e.decor.owner !== '__koy') markActive(e.decor.owner);
         Sound.play('decor');
         batched('decor', e.decor.ownerNick, (first, more) =>

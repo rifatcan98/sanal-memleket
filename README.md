@@ -175,9 +175,9 @@ ilan etmek ve düğünü elle başlatmak buradan yapılır.
   oranı ve bulut gölgesi, baca dumanı, ateş böcekleri, rüzgâr efektleri buradan açılıp kapanır.
 - **Yayıncı hediyesi:** Seçili izleyiciye (canlı yayından gelenler listede 🏠 ile görünür) ödeme
   olmadan ev verir ya da evini büyütür. Haftalık sıralamaya ve muhtarlığa elmas eklemez.
-- **İstenen yapıyı yaptır:** Seçili izleyiciye ya da rastgele test botuna istediğiniz yapıyı
-  (kahvehane, köprü, düğün salonu, fırın, çeşme, ev, okul, hamam vb.) veya süsü tek tıkla
-  (×1–×10) yaptırabilirsiniz; haftalık sıralamaya elmas eklemez.
+- **İstenen yapıyı yaptır:** Seçili izleyiciye, **Köy adına** (canlı yayınlar için anonim) ya da
+  rastgele test botuna istediğiniz yapıyı (kahvehane, köprü, düğün salonu, fırın, çeşme, ev, okul,
+  hamam vb.) veya süsü tek tıkla (×1–×10) yaptırabilirsiniz; haftalık sıralamaya elmas eklemez.
 - **Yapı istatistikleri:** Köy durumu bölümünde her yapı türünün (ev, kahvehane, köprü,
   düğün salonu, çeşme, fırın vb.) ve süslerin ayrı ayrı sayıları görünür.
 - **Ev çatı rengi:** Seçili izleyicinin evinin çatısını panelden de boyayabilir ya da varsayılana döndürebilirsiniz.

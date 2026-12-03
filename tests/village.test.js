@@ -443,4 +443,13 @@ test('panelden istenen yapı veya süs yaptırılır, sıralamaya elmas eklenmez
 
   // Geçersiz tür hata verir.
   assert.throws(() => v.giveBuilding(s, config, { uid: 'bot1', nick: 'Bot 1', type: 'uzay_ussu' }, T0));
+
+  // Köy adına ("__koy") yapılan yapıda ekranda "Köy" adlı köylü oluşturulmaz.
+  const koyEv = v.giveBuilding(s, config, { uid: '__koy', nick: 'Köy', type: 'firin' }, T0);
+  const koyBina = koyEv.find((e) => e.type === 'building').building;
+  assert.equal(koyBina.owner, '__koy');
+  assert.equal(koyBina.ownerNick, 'Köy');
+  assert.equal(s.villagers.__koy, undefined);
+  assert.ok(!koyEv.some((e) => e.type === 'villager_join'));
+  assert.equal(v.snapshot(s, config).counts.firin, 1);
 });

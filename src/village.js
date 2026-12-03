@@ -269,8 +269,9 @@ function giveHouse(state, config, { uid, nick, upgrade = false }, now = Date.now
 }
 
 /**
- * Yayıncı / panel işlemi: seçili izleyici ya da test botu adına istenen yapıyı (veya süsü)
- * ödeme olmadan kurar. Haftalık destekçi tablosuna ve muhtarlığa elmas eklemez.
+ * Yayıncı / panel işlemi: seçili izleyici, test botu ya da köy adına ("__koy")
+ * istenen yapıyı (veya süsü) ödeme olmadan kurar.
+ * Haftalık destekçi tablosuna ve muhtarlığa elmas eklemez.
  */
 function giveBuilding(state, config, { uid, nick, type }, now = Date.now()) {
   const kind = String(type || '').trim();
@@ -278,12 +279,19 @@ function giveBuilding(state, config, { uid, nick, type }, now = Date.now()) {
     throw new Error(`Geçersiz yapı türü: "${kind}"`);
   }
   const events = [];
-  const touched = touchVillager(state, uid, nick, now);
-  if (!touched) return events;
-  const { villager, isNew } = touched;
-  if (isNew) {
-    events.push({ type: 'villager_join', uid: villager.uid, nick: villager.nick });
-    if (state.session) state.session.joined += 1;
+  const rawId = String(uid || '').trim();
+  let villager;
+  if (rawId === '__koy') {
+    // Köy adına yapılan yapılarda ekranda "Köy" adlı bir köylü oluşturulmaz.
+    villager = { uid: '__koy', nick: 'Köy' };
+  } else {
+    const touched = touchVillager(state, uid, nick, now);
+    if (!touched) return events;
+    villager = touched.villager;
+    if (touched.isNew) {
+      events.push({ type: 'villager_join', uid: villager.uid, nick: villager.nick });
+      if (state.session) state.session.joined += 1;
+    }
   }
 
   if (DECOR_TYPES.has(kind)) {

@@ -284,8 +284,18 @@
     return out;
   }
 
+  let tiktokState = 'simulator';
+  function updateBotLiveWarn() {
+    const warn = $('bot-live-warn');
+    if (!warn) return;
+    const isBot = $('build-who') && $('build-who').value === 'bot';
+    warn.style.display = isBot && tiktokState === 'connected' ? 'block' : 'none';
+  }
+
   function buildActor() {
-    if ($('build-who') && $('build-who').value === 'bot') {
+    const mode = $('build-who') ? $('build-who').value : 'actor';
+    if (mode === 'village') return { uid: '__koy', nick: 'Köy' };
+    if (mode === 'bot') {
       if (roster.length === 0) {
         const created = randomViewer();
         renderViewers();
@@ -307,65 +317,91 @@
     }
   }
 
-  function renderBuildButtons() {
+  // Düğmeler ve istatistik satırları bir kez oluşturulur; SSE olaylarında yalnızca sayılar güncellenir.
+  const buildBtnMap = new Map();
+  const statRowMap = new Map();
+
+  function initBuildButtons() {
     const grid = $('build-buttons');
     const decorBox = $('decor-buttons');
     if (!grid || !decorBox) return;
     grid.replaceChildren();
     decorBox.replaceChildren();
+    buildBtnMap.clear();
     const info = buildingInfo();
     const decor = decorSet();
     const unique = uniqueSet();
-    const counts = (snap && snap.counts) || {};
 
     for (const type of orderedTypes()) {
       const meta = info[type];
       if (!meta) continue;
-      const c = counts[type] || 0;
       const b = document.createElement('button');
       if (decor.has(type)) {
         b.textContent = `${meta.emoji} ${cap(meta.label)}`;
-        b.title = `Süs ekle: ${meta.label} (mevcut: ${c})`;
         b.addEventListener('click', () => triggerBuild(type));
         decorBox.append(b);
+        buildBtnMap.set(type, { btn: b, cnt: null, isDecor: true, isUnique: false, meta });
       } else {
         b.className = 'build-btn';
         const left = document.createElement('span');
         left.textContent = `${meta.emoji} ${cap(meta.label)}`;
         const right = document.createElement('span');
         right.className = 'cnt';
-        right.textContent = unique.has(type) && c > 0 ? '✓' : String(c);
+        right.textContent = '0';
         b.append(left, right);
-        if (unique.has(type) && c > 0) {
-          b.disabled = true;
-          b.title = `${cap(meta.label)} köyde zaten var (tekil yapı)`;
-        } else {
-          b.title = `${cap(meta.label)} yaptır (sıralamaya elmas eklemez)`;
-        }
         b.addEventListener('click', () => triggerBuild(type));
         grid.append(b);
+        buildBtnMap.set(type, { btn: b, cnt: right, isDecor: false, isUnique: unique.has(type), meta });
+      }
+    }
+    if ($('build-who')) $('build-who').addEventListener('change', updateBotLiveWarn);
+    updateBotLiveWarn();
+  }
+
+  function updateBuildButtons(s) {
+    const counts = (s && s.counts) || {};
+    for (const [type, entry] of buildBtnMap.entries()) {
+      const c = counts[type] || 0;
+      if (entry.isDecor) {
+        entry.btn.title = `Süs ekle: ${entry.meta.label} (mevcut: ${c})`;
+      } else {
+        entry.cnt.textContent = entry.isUnique && c > 0 ? '✓' : String(c);
+        const locked = entry.isUnique && c > 0;
+        entry.btn.disabled = locked;
+        entry.btn.title = locked
+          ? `${cap(entry.meta.label)} köyde zaten var (tekil yapı)`
+          : `${cap(entry.meta.label)} yaptır (sıralamaya elmas eklemez)`;
       }
     }
   }
 
-  function renderBuildingStats(s) {
+  function initBuildingStats() {
     const box = $('s-building-stats');
     if (!box) return;
     box.replaceChildren();
+    statRowMap.clear();
     const info = buildingInfo();
-    const counts = s.counts || {};
     for (const type of orderedTypes()) {
       const meta = info[type];
       if (!meta) continue;
-      const c = counts[type] || 0;
       const row = document.createElement('div');
-      row.className = 'stat-item' + (c === 0 ? ' zero' : '');
+      row.className = 'stat-item zero';
       const name = document.createElement('span');
       name.textContent = `${meta.emoji} ${cap(meta.label)}`;
       const val = document.createElement('b');
-      val.textContent = type === 'ev' && s.houses > c ? `${c} (${s.houses} hane)` : String(c);
+      val.textContent = '0';
       row.append(name, val);
       box.append(row);
+      statRowMap.set(type, { row, val });
+    }
+  }
+
+  function updateBuildingStats(s) {
+    const counts = (s && s.counts) || {};
+    for (const [type, entry] of statRowMap.entries()) {
+      const c = counts[type] || 0;
+      entry.row.classList.toggle('zero', c === 0);
+      entry.val.textContent = type === 'ev' && s.houses > c ? `${c} (${s.houses} hane)` : String(c);
     }
   }
 
@@ -480,10 +516,16 @@
     switch (e.type) {
       case 'say': return log('yorum', `💬 ${e.nick}: ${e.text}`);
       case 'villager_join': return log('yorum', `👋 ${e.nick} köye taşındı`);
-      case 'building': if (e.free) return log('sistem', `🎁 Yayıncı hediyesi: ${e.building.ownerNick} adına ücretsiz ${e.label} yapıldı (${e.building.x},${e.building.y})`);
+      case 'building': if (e.free) {
+        if (e.building.owner === '__koy') return log('sistem', `🏘️ Köy adına ${e.label} yapıldı (${e.building.x},${e.building.y})`);
+        return log('sistem', `🎁 Yayıncı hediyesi: ${e.building.ownerNick} adına ücretsiz ${e.label} yapıldı (${e.building.x},${e.building.y})`);
+      }
         return log('hediye', `🏗️ ${e.building.ownerNick} adına ${e.label} yapıldı (${e.building.x},${e.building.y})`);
       case 'building_unique': return log('sistem', `ℹ️ ${e.label} köyde zaten var (tekil yapı)`);
-      case 'decor': if (e.free) return log('sistem', `🎁 Yayıncı hediyesi: ${e.decor.ownerNick} adına ücretsiz ${e.label} eklendi`);
+      case 'decor': if (e.free) {
+        if (e.decor.owner === '__koy') return log('sistem', `🏘️ Köy adına ${e.label} eklendi`);
+        return log('sistem', `🎁 Yayıncı hediyesi: ${e.decor.ownerNick} adına ücretsiz ${e.label} eklendi`);
+      }
         return log('hediye', `🌳 ${e.decor.ownerNick} köye ${e.label} ekledi`);
       case 'harvest': return log('sistem', `🌾 ${e.harvests}. hasat`);
       case 'milestone': return log('sistem', `🏁 ${e.message}`);
@@ -541,8 +583,8 @@
       li.textContent = `${r.nick} · ${r.diamonds} elmas`;
       board.append(li);
     }
-    renderBuildingStats(s);
-    renderBuildButtons();
+    updateBuildingStats(s);
+    updateBuildButtons(s);
   }
 
   // ---------- otomatik simülasyon ----------
@@ -948,6 +990,8 @@
     if (!el) return;
     try {
       const s = await (await fetch('/api/tiktok')).json();
+      tiktokState = s.state || 'simulator';
+      updateBotLiveWarn();
       el.className = '';
       if (s.state === 'connected') {
         el.textContent = `TikTok: Bağlı (@${s.username})`;
@@ -1111,7 +1155,8 @@
     bindLook();
     bindPostcards();
     renderGifts();
-    renderBuildButtons();
+    initBuildButtons();
+    initBuildingStats();
     renderRoofColors();
     select(roster[0] || null);
     connect();

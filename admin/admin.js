@@ -808,7 +808,8 @@
       renderState(snapshot);
       renderView(snapshot.view);
       renderLook();
-      const key = snapshot.villagers.map((v) => v.uid).join('|') + snapshot.leaderboard.map((l) => l.diamonds).join('|');
+      const key = snapshot.villagers.map((v) => `${v.uid}:${v.nick}:${v.gender || ''}`).join('|')
+        + '#' + snapshot.leaderboard.map((l) => `${l.uid}:${l.diamonds}`).join('|');
       if (key !== lastViewerKey) {
         lastViewerKey = key;
         renderViewers();

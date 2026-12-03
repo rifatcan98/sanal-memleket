@@ -16,19 +16,22 @@ function pick(...values) {
 }
 
 function userOf(data) {
-  const u = data.user || {};
+  const d = data || {};
+  const u = d.user || {};
   return {
-    uid: String(pick(data.uniqueId, u.uniqueId, data.userId, u.userId, '') || ''),
-    nick: pick(data.nickname, u.nickname, data.uniqueId, u.uniqueId),
+    uid: String(pick(d.uniqueId, u.uniqueId, d.userId, u.userId, '') || ''),
+    nick: pick(d.nickname, u.nickname, d.uniqueId, u.uniqueId),
   };
 }
 
 function normalizeChat(data) {
-  return { ...userOf(data), text: pick(data.comment, data.content, '') };
+  const d = data || {};
+  return { ...userOf(d), text: pick(d.comment, d.content, '') };
 }
 
 function normalizeLike(data) {
-  return { ...userOf(data), count: Number(pick(data.likeCount, data.count, 1)) };
+  const d = data || {};
+  return { ...userOf(d), count: Number(pick(d.likeCount, d.count, 1)) };
 }
 
 /**
@@ -37,15 +40,16 @@ function normalizeLike(data) {
  * Seri olmayan hediyeyse null yerine olay döner.
  */
 function normalizeGift(data) {
-  const details = data.giftDetails || data.gift || {};
-  const giftType = Number(pick(data.giftType, details.giftType, 0));
-  if (giftType === 1 && !data.repeatEnd) return null;
-  const count = Math.max(1, Number(pick(data.repeatCount, 1)));
-  const perGift = Number(pick(data.diamondCount, details.diamondCount, details.diamond_count, 0));
+  const d = data || {};
+  const details = d.giftDetails || d.gift || {};
+  const giftType = Number(pick(d.giftType, details.giftType, 0));
+  if (giftType === 1 && !d.repeatEnd) return null;
+  const count = Math.max(1, Number(pick(d.repeatCount, 1)));
+  const perGift = Number(pick(d.diamondCount, details.diamondCount, details.diamond_count, 0));
   return {
-    ...userOf(data),
+    ...userOf(d),
     diamonds: perGift * count,
-    giftName: pick(data.giftName, details.giftName, details.name),
+    giftName: pick(d.giftName, details.giftName, details.name),
     count,
   };
 }
@@ -102,18 +106,26 @@ async function connectTikTok({ username, game, logger = console, sessionId }) {
     delay = Math.min(delay * 2, 120000);
   };
 
+  const safe = (label, fn) => (d) => {
+    try {
+      fn(d);
+    } catch (err) {
+      logger.error(`[tiktok] ${label} işlenemedi:`, err && err.message ? err.message : err);
+    }
+  };
+
   const attach = (c) => {
-    c.on(names.chat, (d) => game.chat(normalizeChat(d)));
-    c.on(names.like, (d) => game.like(normalizeLike(d)));
-    c.on(names.gift, (d) => {
+    c.on(names.chat, safe('yorum', (d) => game.chat(normalizeChat(d))));
+    c.on(names.like, safe('beğeni', (d) => game.like(normalizeLike(d))));
+    c.on(names.gift, safe('hediye', (d) => {
       const g = normalizeGift(d);
       if (g) game.gift(g);
-    });
+    }));
     c.on('disconnected', () => scheduleRetry('Bağlantı koptu'));
-    c.on(names.end, () => {
+    c.on(names.end, safe('yayın sonu', () => {
       logger.log('[tiktok] Yayın sona erdi; özet gösteriliyor.');
       if (game.showSummary) game.showSummary();
-    });
+    }));
     c.on('error', (err) => logger.error('[tiktok] Hata:', err && err.message ? err.message : err));
   };
 

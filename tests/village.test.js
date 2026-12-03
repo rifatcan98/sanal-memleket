@@ -289,3 +289,34 @@ test('!ben yazan köylüyü bulmak için find olayı döner', () => {
   assert.ok(e.some((x) => x.type === 'find' && x.uid === 'ali'));
   assert.ok(s.villagers.ali);
 });
+
+test('katılım kelimesi varken !ben yazan yeni köylü için villager_join ve oturum sayacı işlenir', () => {
+  const cfg = { ...config, chat: { ...config.chat, joinKeywords: ['KÖY'] } };
+  const s = v.createState(cfg, T0);
+  const e = v.handleChat(s, cfg, { uid: 'veli', nick: 'Veli', text: '!ben' }, T0);
+  assert.ok(e.some((x) => x.type === 'villager_join' && x.uid === 'veli'));
+  assert.ok(e.some((x) => x.type === 'find' && x.uid === 'veli'));
+  assert.equal(s.session.joined, 1);
+});
+
+test('!isim komutu uid başındaki/sonundaki boşluklara rağmen muhtarı tanır', () => {
+  const s = fresh();
+  v.handleGift(s, config, { uid: 'b', nick: 'Burcu', diamonds: 50 }, T0);
+  v.closeWeek(s, T0);
+  const e = v.handleChat(s, config, { uid: ' b ', nick: 'Burcu', text: '!isim Yeniad' }, T0);
+  assert.equal(s.name, 'Yeniad');
+  assert.equal(e.find((x) => x.type === 'rename').name, 'Yeniad');
+});
+
+test('çok yüksek beğeni sayısı hızlı hesaplanır ve sıfır adım ayarında kilitlenmez', () => {
+  const s = fresh();
+  const perHarvest = config.likes.likesPerCropStep * config.likes.cropStepsPerHarvest;
+  const e = v.handleLike(s, config, { uid: 'a', count: perHarvest * 100000 + 25 }, T0);
+  assert.equal(s.likes.harvests, 100000);
+  assert.equal(e.filter((x) => x.type === 'harvest').length, 1);
+
+  const badCfg = { ...config, likes: { likesPerCropStep: 0, cropStepsPerHarvest: 20 } };
+  const s2 = v.createState(badCfg, T0);
+  const e2 = v.handleLike(s2, badCfg, { uid: 'a', count: 500 }, T0);
+  assert.equal(e2.find((x) => x.type === 'crop').progress, 0);
+});

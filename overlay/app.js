@@ -1878,6 +1878,10 @@
         break;
       }
     }
+    if (lastSlot.size > 200) {
+      const activeKeys = new Set(items.map((item) => item.key).filter(Boolean));
+      for (const k of lastSlot.keys()) if (!activeKeys.has(k)) lastSlot.delete(k);
+    }
     return placed;
   }
 
@@ -2099,9 +2103,17 @@
   // Halka ve ok yalnızca en son yazan birkaç kişide (aynı anda çok kişi gelirse ekran dolmasın).
   let recentSet = new Set();
   function updateRecent(now) {
+    const active = [];
+    for (const [uid, t] of lastActive.entries()) {
+      const age = now - t;
+      if (age >= NAME_SHOW_MS) {
+        lastActive.delete(uid);
+        continue;
+      }
+      if (age < HIGHLIGHT_MS) active.push([uid, t]);
+    }
     recentSet = new Set(
-      [...lastActive.entries()]
-        .filter(([, t]) => now - t < HIGHLIGHT_MS)
+      active
         .sort((a, b) => b[1] - a[1])
         .slice(0, MAX_NAMES)
         .map(([uid]) => uid),
@@ -2147,6 +2159,7 @@
         const o = iso(b.x + 0.5, b.y + 0.5);
         const t0 = born.get(b.id);
         const age = t0 ? (now - t0) / 1000 : 999;
+        if (t0 && age >= NEW_BUILDING_LABEL_S) born.delete(b.id);
         const s = popScale(Math.min(1, age / 0.6));
         let top;
         if (s !== 1) {
@@ -2725,6 +2738,7 @@
         walkers.clear();
         bubbles.clear();
         lastActive.clear();
+        lastSlot.clear();
         break;
       default:
         break;
@@ -2756,7 +2770,13 @@
     const es = new EventSource('/events');
     es.onopen = () => { $('offline').style.display = 'none'; };
     es.onerror = () => { $('offline').style.display = 'block'; };
-    es.onmessage = (m) => apply(JSON.parse(m.data));
+    es.onmessage = (m) => {
+      try {
+        apply(JSON.parse(m.data));
+      } catch (err) {
+        console.error(err);
+      }
+    };
   }
 
   // Son yardım baloncuğu sırayla komutları hatırlatır.

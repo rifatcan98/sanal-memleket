@@ -465,7 +465,13 @@ function handleChat(state, config, { uid, nick, text }, now = Date.now()) {
   const find = (config.chat.findCommands || ['!ben', '!neredeyim']).map((c) => c.toLocaleLowerCase('tr'));
   if (find.includes(word)) {
     const v = touchVillager(state, uid, nick, now);
-    if (v) events.push({ type: 'find', uid: v.villager.uid, nick: v.villager.nick });
+    if (v) {
+      if (v.isNew) {
+        events.push({ type: 'villager_join', uid: v.villager.uid, nick: v.villager.nick });
+        if (state.session) state.session.joined += 1;
+      }
+      events.push({ type: 'find', uid: v.villager.uid, nick: v.villager.nick });
+    }
   }
 
   const home = (config.chat.homeCommand || '!evim').toLocaleLowerCase('tr');
@@ -484,7 +490,8 @@ function handleChat(state, config, { uid, nick, text }, now = Date.now()) {
 
   const cmd = config.chat.renameCommand;
   if (cmd && lower.startsWith(cmd.toLocaleLowerCase('tr') + ' ')) {
-    if (state.muhtar && state.muhtar.uid === String(uid)) {
+    const id = String(uid || '').trim();
+    if (state.muhtar && state.muhtar.uid === id) {
       const newName = cleanName(comment.slice(cmd.length), config.chat.maxVillageNameLength);
       if (newName) {
         state.name = newName;
@@ -499,19 +506,23 @@ function handleLike(state, config, { uid, nick, count }, now = Date.now()) {
   const events = [];
   const n = Math.max(0, Math.floor(Number(count) || 0));
   if (n === 0) return events;
-  if (uid && state.villagers[String(uid)]) touchVillager(state, uid, nick, now);
+  const id = String(uid || '').trim();
+  if (id && state.villagers[id]) touchVillager(state, id, nick, now);
 
   state.likes.total += n;
   state.likes.carry += n;
   if (state.session) state.session.likes += n;
   events.push(...advanceGoal(state, config, n, now));
-  const per = config.likes.likesPerCropStep;
-  while (state.likes.carry >= per) {
-    state.likes.carry -= per;
-    state.likes.cropSteps += 1;
-    if (state.likes.cropSteps >= config.likes.cropStepsPerHarvest) {
-      state.likes.cropSteps = 0;
-      state.likes.harvests += 1;
+  const per = Number(config.likes.likesPerCropStep);
+  const stepsPerHarvest = Number(config.likes.cropStepsPerHarvest);
+  if (per > 0 && stepsPerHarvest > 0 && state.likes.carry >= per) {
+    const gainedSteps = Math.floor(state.likes.carry / per);
+    state.likes.carry -= gainedSteps * per;
+    const totalSteps = state.likes.cropSteps + gainedSteps;
+    const gainedHarvests = Math.floor(totalSteps / stepsPerHarvest);
+    state.likes.cropSteps = totalSteps % stepsPerHarvest;
+    if (gainedHarvests > 0) {
+      state.likes.harvests += gainedHarvests;
       events.push({ type: 'harvest', harvests: state.likes.harvests });
     }
   }
@@ -579,8 +590,11 @@ function placeTile(state, config, type, events, villager) {
 }
 
 function cropProgress(state, config) {
-  const steps = state.likes.cropSteps + state.likes.carry / config.likes.likesPerCropStep;
-  return Math.min(1, steps / config.likes.cropStepsPerHarvest);
+  const per = Number(config.likes.likesPerCropStep);
+  const stepsPerHarvest = Number(config.likes.cropStepsPerHarvest);
+  if (!(per > 0 && stepsPerHarvest > 0)) return 0;
+  const steps = state.likes.cropSteps + state.likes.carry / per;
+  return Math.min(1, steps / stepsPerHarvest);
 }
 
 /**

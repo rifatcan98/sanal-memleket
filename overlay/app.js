@@ -941,25 +941,37 @@
    * Alttaki tarla binlerce başaktan oluşur; her karede çizmek pahalı. Başaklar ekin durumu, ışık
    * ya da yerleşim değişince bir kez ayrı tuvale çizilir. Rüzgâr açıksa tarla ince yatay
    * şeritler hâlinde, her şerit biraz farklı kaydırılarak kopyalanır (dalga gibi sallanır).
+   *
+   * Ekin oranı her beğenide biraz artar. Tarla o oranla yeniden çizilseydi yoğun beğenide
+   * önbellek her olayda bozulur, kare süresi fırlardı. Bu yüzden büyüme FIELD_STEPS kademeye
+   * yuvarlanır: bir kademe 1 pikselden az boy farkı, gözle seçilmez.
    */
   const fieldCv = document.createElement('canvas');
   let fieldKey = '';
   const FIELD_PAD = 12; // şeritler kayınca kenarda boşluk kalmasın
   const FIELD_BAND = 12;
+  const FIELD_STEPS = 20;
 
   function drawField(now) {
     const top = L.fieldTop;
     if (top > STAGE_H - 10) return;
-    const g = snap.crop;
+    const g = Math.round(Math.max(0, Math.min(1, Number(snap.crop) || 0)) * FIELD_STEPS) / FIELD_STEPS;
     const grow = 0.35 + 0.65 * g;
     const rTop = Math.floor(top - 40);
     const pr = pixelRatio;
     const key = `${g}|${tintKey}|${rTop}|${pr}|${currentSeason()}`;
     if (key !== fieldKey) {
       fieldKey = key;
-      fieldCv.width = Math.ceil((STAGE_W + FIELD_PAD * 2) * pr);
-      fieldCv.height = Math.ceil((STAGE_H - rTop) * pr);
+      const cw = Math.ceil((STAGE_W + FIELD_PAD * 2) * pr);
+      const ch = Math.ceil((STAGE_H - rTop) * pr);
       const fc = fieldCv.getContext('2d');
+      if (fieldCv.width !== cw || fieldCv.height !== ch) {
+        fieldCv.width = cw;
+        fieldCv.height = ch;
+      } else {
+        fc.setTransform(1, 0, 0, 1, 0, 0);
+        fc.clearRect(0, 0, cw, ch);
+      }
       fc.setTransform(pr, 0, 0, pr, FIELD_PAD * pr, -rTop * pr);
       const prev = ctx;
       ctx = fc;

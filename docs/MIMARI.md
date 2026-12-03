@@ -204,6 +204,10 @@ saklar; `since` eskiyse ya da sunucu yeniden başladıysa tam durum döner.
   `snowMounds` (kış) zemin önbelleğine çizilir. Her karede: `drawStream` (dere; kışın buz),
   `drawPuddles` (yalnızca yağmurda, boş karelerde), kapı önü patikaları (`addDoorPath`) ve duvar
   dibi koyuluğu (`aoInner`/`aoOuter`) gölgelerle birlikte `fillShadows`'ta tek seferde boyanır.
+- **Ev süsleri:** `houseExtra` (biber dizisi, kilim, çamaşır ipi, leylek yuvası) ve nazar boncuğu
+  `hash(b.id)` bitlerinden sabit seçilir. Kiremit sıraları `gable` içinde.
+- **İnşaat:** `building` olayı `raising`'e eklenir; `BUILD_S` boyunca `drawScaffold` iskeleyi çizer
+  (gölge düşmez), sonra bina `born` ile zıplayarak belirir ve `sparkle` çalışır.
 - **Vinyet:** `drawVignette` gündüz kenarları karartır (gece `drawNightMood`).
 - **Gölgeler:** `sunShadow` saate göre gölge yönünü ve boyunu verir; `addShadow` her binanın
   (`SHADOW` tablosundaki taban ve yükseklikle) gölgesini tek bir yola ekler, `fillShadows` bir kez boyar.

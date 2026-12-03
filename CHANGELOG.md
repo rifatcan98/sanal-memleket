@@ -1,5 +1,16 @@
 # Değişiklik günlüğü
 
+## 0.15.0 — 2026-12-03 · Köy süsleri, kiremitler ve inşaat animasyonu
+
+- **Köy süsleri:** Evlerin yarısında kapının üstünde nazar boncuğu. Bazı evlerde kapı yanında
+  kırmızı biber dizisi, üst kat penceresinden sarkan kilim, yan tarafta çamaşır ipi ya da
+  mahyada leylek yuvası (kışın leylek göç etmiş, yuva boş). Süs ev numarasından sabit seçilir;
+  her açılışta aynı evde aynı süs durur (rastgele ödül değildir).
+- **Kiremitler:** Beşik çatılarda saçağa paralel kiremit sıraları (karlı kısımda yok).
+- **İnşaat animasyonu:** Yeni bina önce yaklaşık bir saniyelik bir inşaat gösterir: iskele
+  yükselir, içinde duvarlar örülür, dipte toz kalkar. Ardından bina zıplayarak belirir ve
+  parıltı çıkar. Ev büyütme ve çatı rengi değişikliği eskisi gibi doğrudan zıplar.
+
 ## 0.14.0 — 2026-12-03 · Zemin, su, yağmur ve kış ayrıntıları
 
 - **Kış zemini:** Karda ok (˅) gibi görünen çimen işaretleri yerine yassı kar tümsekleri.

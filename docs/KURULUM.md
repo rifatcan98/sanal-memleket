@@ -1,7 +1,8 @@
 # Kurulum ve kullanım kılavuzu
 
-Bu kılavuz Windows içindir ve hiç kurulum yapılmamış bir bilgisayarı varsayar.
-macOS/Linux'ta `npm.cmd` yerine `npm`, `copy` yerine `cp` yazmanız yeterli.
+Bu kılavuz Windows için yazıldı ve hiç kurulum yapılmamış bir bilgisayarı varsayar.
+macOS'taki farklar için [macOS'ta kullanım](#macosta-kullanım) bölümüne bakın.
+
 
 ## 1. Gerekenler
 
@@ -60,6 +61,15 @@ Ekranda şunu görmelisiniz:
 
 ## 4. Yayına çıkmadan test etme
 
+> **Deneme köyü:** Denemeler asıl köyünüze karışmasın isterseniz sunucuyu ayrı bir kayıt
+> dosyasıyla başlatın. Bu ayar yalnızca o pencerede geçerlidir; `baslat.bat` her zaman asıl köyü açar.
+>
+> | Nerede | Komut |
+> | --- | --- |
+> | Komut İstemi (cmd) | `set "DATA_FILE=data/deneme.json"` ardından `npm.cmd start` |
+> | PowerShell | `$env:DATA_FILE="data/deneme.json"; npm.cmd start` |
+> | macOS Terminal | `DATA_FILE=data/deneme.json npm start` |
+
 Tarayıcıda <http://127.0.0.1:3000/admin/> adresini açın. Panelin ortasında overlay'in
 telefonda nasıl görüneceği canlı olarak gösterilir.
 
@@ -100,15 +110,63 @@ Yayına girince şunu görmelisiniz:
 > yapılır ve bu sürümde gerçek bir yayında henüz denenmedi. İlk gerçek yayından önce kısa,
 > birkaç kişilik bir deneme yayını açın.
 
+### Deneme yayını: önce bağlantıyı test edin
+
+Overlay'i yayına eklemeden önce TikTok'tan olayların geldiğini görmek en kolay yoldur:
+
+1. Sunucuyu başlatın ve yönetim panelini açın.
+2. **Telefondan** normal bir canlı yayın açın. Sunucu kullanıcı adınızla yayını dinler;
+   yayının nereden yapıldığı fark etmez.
+3. Sunucu penceresinde `yayınına bağlanıldı` satırını görün.
+4. Bir arkadaşınız yayına girip yorum yazsın, `!kadın 2`, `!ben`, `!evim` yazsın, beğeni ve
+   gül göndersin. Panelin olay günlüğünde ve önizlemede köye yansımalı.
+5. Ev denemesi için para harcamayın: panelde izleyiciyi seçip **🏠 Ücretsiz ev ver**'e basın.
+6. Yayını kapatınca yayın sonu özeti kendiliğinden açılmalı.
+
+### Canlı yayın izni (yeni hesaplar)
+
+TikTok canlı yayını her hesaba açmaz. Kurallar ülkeye göre değişir ve TikTok bunları
+zaman zaman günceller. 2026 sonu itibarıyla üçüncü taraf kaynaklarda genellikle şu şartlar geçer
+(resmi değildir):
+
+- Canlı yayın için **18 yaş** ve yaklaşık **1.000 takipçi**.
+- **TikTok LIVE Studio** için ayrıca hesabın en az 30 günlük olması; bazı ülkelerde ya da içerik
+  türlerinde daha yüksek takipçi şartı (10.000'e kadar).
+- **OBS için yayın anahtarı** (stream key) şartları sağlayan herkese hemen verilmeyebilir.
+
+LIVE Studio "erişiminiz yok" diyorsa başka bir yayın programı bu engeli aşmaz; hepsi aynı
+hesap iznine bakar. Durumunuzu LIVE Studio'daki **CANLI Yayın erişimi** bölümünde görebilirsiniz.
+Hesap ya da "LIVE erişimi" satan kişi ve ajanslardan uzak durun; TikTok kurallarına aykırıdır.
+
+**Telefondan ekran paylaşımı:** Telefon uygulamasında **CANLI** düğmesi varsa köyü telefonun
+ekranından yayınlayabilirsiniz:
+
+1. Bilgisayarda sunucuyu ve [Cloudflare Tunnel](INTERNET.md)'ı çalıştırın.
+2. Telefonun tarayıcısında tünel adresini açın: `https://…/overlay/`.
+3. Otomatik kilidi kapatın, bildirimler yayına çıkmasın diye **Rahatsız Etme**'yi açın.
+4. TikTok'ta **CANLI → Mobil oyun / ekran paylaşımı** ile yayını başlatın ve tarayıcıya dönün.
+
+Ses, telefonun ekran paylaşımı ayarlarına göre yayına gitmeyebilir.
+
 ## 6. Overlay'i yayına ekleme
 
 ### TikTok LIVE Studio
 
-1. Bir sahne açın ve yeni kaynak ekleyin; kaynak türü olarak **Link / Tarayıcı** seçin
-   (menü adları sürüme göre değişebilir).
-2. Adres: `http://127.0.0.1:3000/overlay/`
-3. Boyut: **1080 × 1920**, yayın yönü **dikey**.
-4. Kaynağı sahnenin tamamını kaplayacak şekilde yerleştirin.
+1. Yayın yönünü **dikey** seçin.
+2. **Kaynak ekle → Bağlantı** (Link / Tarayıcı; menü adları sürüme göre değişebilir).
+3. Adres: `http://127.0.0.1:3000/overlay/`
+4. **Özel çözünürlük** açık, **1080 × 1920**; **Her zaman aktif tut** açık; **Sesi aç** açık.
+5. Kaynağı sahnenin tamamını kaplayacak şekilde yerleştirin.
+
+> **"Doğru URL'yi girin" hatası:** LIVE Studio `http://127.0.0.1:3000` ve `http://localhost:3000`
+> gibi yerel adresleri kabul etmeyebilir. Çözüm: [Cloudflare Tunnel](INTERNET.md) ile overlay'e
+> `https://` bir adres verin ve LIVE Studio'ya o adresi yazın. İnternetten yalnızca overlay görünür;
+> yönetim paneli yine yalnızca bu bilgisayardan açılır.
+>
+> Tünel kurmak istemezseniz **pencere yakalama** da olur: köyü ayrı bir pencerede açın
+> (`start chrome --app=http://127.0.0.1:3000/overlay/ --window-size=540,980`) ve LIVE Studio'da
+> **Pencere yakalama** kaynağıyla o pencereyi seçin. Bu yolda saydam arka plan çalışmaz,
+> pencereyi simge durumuna küçültmeyin, ses için masaüstü sesini açmanız gerekebilir.
 
 ### OBS
 
@@ -130,15 +188,21 @@ Kapalı alanları görmek için: `http://127.0.0.1:3000/overlay/?guides=1`
 
 ## 7. Her yayında yapılacaklar
 
-1. `baslat.bat` ile (veya `npm.cmd start`) sunucuyu başlatın.
+1. `baslat.bat` ile (veya `npm.cmd start`) sunucuyu başlatın. Tünel kullanıyorsanız onu da açın.
 2. TikTok LIVE Studio / OBS'i açın, overlay kaynağının göründüğünü kontrol edin.
-3. Yönetim panelini ayrı bir sekmede açık tutun.
+3. Yönetim panelini ayrı bir sekmede açık tutun ve kontrol edin:
+   - **▶ Yayına başla**: bu yayının sayaçlarını sıfırlar (yayın sonu özeti sıfırdan sayar).
+   - **Görünüm**: test için saati sabitlediyseniz **Gerçek saat**'e alın. Gece yayınlarında
+     **Gece karanlığı** %60–70 telefonda daha okunur.
+   - **Ses**: OBS / LIVE Studio'da kaynağın sesi açık mı? Paneldeki önizleme her zaman sessizdir.
 4. Yayına girin; sunucu penceresinde "yayınına bağlanıldı" yazısını görün.
 5. Haftanın son yayınında panelden **Haftayı kapat**'a basın; en büyük destekçi muhtar olur.
    (Otomatik kapatma için `config/local.json` içinde `weeklyClose` ayarını açabilirsiniz.)
 6. Yayın bitince sunucu penceresinde **Ctrl+C**; köy otomatik kaydedilir.
 
 ## 8. Güncelleme
+
+Önce sunucuyu kapatın (pencerede **Ctrl+C**). Sonra:
 
 ```powershell
 cd $HOME\sanal-memleket
@@ -147,8 +211,36 @@ npm.cmd install
 npm.cmd start
 ```
 
-Tarayıcıda ve TikTok LIVE Studio'da overlay'i yenileyin (tarayıcıda **Ctrl+F5**). Köy kaydınız
-(`data/` klasörü) güncellemeden etkilenmez.
+Tarayıcıda ve TikTok LIVE Studio'da overlay'i yenileyin (tarayıcıda **Ctrl+F5**, LIVE Studio /
+OBS'te kaynağın **önbelleği yenile** düğmesi). Köy kaydınız (`data/` klasörü) ve `.env`
+güncellemeden etkilenmez; eski kayıtlar yeni sürüme kendiliğinden uyarlanır.
+
+### Hangi sürüm kurulu?
+
+```powershell
+findstr version package.json
+```
+
+macOS'ta: `grep version package.json`. En son sürümü [CHANGELOG.md](../CHANGELOG.md)'nin en
+üstünde görebilirsiniz. `git log --oneline -1` son indirilen değişikliği gösterir.
+
+### `git pull` "untracked working tree files would be overwritten" diyorsa
+
+```
+error: The following untracked working tree files would be overwritten by merge:
+        package-lock.json
+```
+
+`package-lock.json` dosyasını npm kendisi oluşturur; silmek güvenlidir:
+
+```powershell
+Remove-Item package-lock.json
+git pull
+npm.cmd install
+```
+
+(Komut İstemi'nde `del package-lock.json`, macOS'ta `rm package-lock.json`.)
+Başka bir dosya adı yazıyorsa o dosyayı silmeden önce bir kopyasını alın.
 
 ## 9. Köy kaydı ve yedekler
 
@@ -160,16 +252,52 @@ Tarayıcıda ve TikTok LIVE Studio'da overlay'i yenileyin (tarayıcıda **Ctrl+F
 Bir yedeğe dönmek için sunucuyu durdurun, yedek dosyayı `data/koy.json` adıyla kopyalayın ve
 sunucuyu başlatın. Panelden **Kaydı indir** ile o anki kaydı da indirebilirsiniz.
 
+**İki bilgisayar kullanıyorsanız** (ör. Mac ve Windows) her birinin köyü ayrıdır; bir
+bilgisayarda yapılan evler diğerinde görünmez. Köyü taşımak için iki bilgisayarda da sunucuyu
+kapatın ve `data/koy.json` dosyasını diğer bilgisayarın `data/` klasörüne kopyalayın.
+Yayını hangi bilgisayardan yapacaksanız köyü orada büyütün.
+
 ## 10. Sorun giderme
 
 | Belirti | Çözüm |
 | --- | --- |
 | `npm.ps1 cannot be loaded because running scripts is disabled` | `npm` yerine `npm.cmd` yazın ya da Komut İstemi (cmd) kullanın. Kalıcı çözüm: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
 | `bad option: --env-file-if-exists` | Node sürümünüz eski. nodejs.org'dan güncel LTS'i kurun. |
+| `git pull`: `untracked working tree files would be overwritten by merge: package-lock.json` | `package-lock.json`'u silip tekrar `git pull` ([ayrıntı](#git-pull-untracked-working-tree-files-would-be-overwritten-diyorsa)). |
+| `git pull` sonrası sürüm hâlâ eski | `git status` ile `main` dalında olduğunuzu kontrol edin (`git checkout main`), sonra `git pull`. |
+| `ERR_SOCKET_BAD_PORT` ya da `PORT değeri geçersiz` | `.env` içindeki satır tam olarak `PORT=3000` gibi olmalı; boşluk, tırnak ya da başka karakter olmasın. |
 | `EADDRINUSE: address already in use :::3000` | Sunucu zaten açık ya da 3000 portu dolu. Açık pencereyi kapatın veya `.env` içinde `PORT=3001` yapın (adreslerde de 3001 kullanın). |
 | Overlay eski görünüyor | `git pull` sonrası sunucuyu yeniden başlatın, tarayıcıda Ctrl+F5 yapın. |
 | Overlay'de "bağlantı yok" yazıyor | Sunucu kapalı. `baslat.bat` / `npm.cmd start` ile başlatın. |
 | Köy yeni düzende (18×18) görünmüyor | Eski köyler eski ızgarayla kaydedilir. Panelden **Köyü sıfırla**. |
 | `[tiktok] "tiktok-live-connector" yüklü değil` | `npm.cmd install` çalıştırın. |
 | TikTok'a bağlanmıyor | Canlı yayında olduğunuzdan ve kullanıcı adının `@` olmadan yazıldığından emin olun. Bazı hesaplarda `.env` içine `TIKTOK_SESSION_ID` gerekebilir (bu değer hesabınıza erişim sağlar, kimseyle paylaşmayın). Paketi güncelleyin: `npm.cmd update tiktok-live-connector`. |
+| LIVE Studio "Doğru URL'yi girin" diyor | Yerel adres kabul edilmiyor. [Cloudflare Tunnel](INTERNET.md) ile `https://` adres kullanın ya da pencere yakalama kullanın ([6. bölüm](#6-overlayi-yayına-ekleme)). |
+| LIVE Studio yayına izin vermiyor | Hesabın canlı yayın izni yok (yeni hesap, takipçi sayısı). Başka program bunu aşmaz; [Canlı yayın izni](#canlı-yayın-izni-yeni-hesaplar) bölümüne bakın. |
+| Tünel adresinde `/admin/` 403 veriyor | Doğru: panel internetten kapalıdır. Paneli bu bilgisayarda `http://127.0.0.1:3000/admin/` adresinden açın. |
+| Tünel penceresinde `stream … canceled` / `Request failed … /events` | Zararsız: bir tarayıcı sekmesi kapanınca ya da yenilenince canlı bağlantı kesilir. |
+| Tünel adresi 502 / "Bad gateway" | Sunucu kapalı ya da port farklı. Önce `npm.cmd start`, sonra tünel. |
+| Overlay'de deneme köylüleri görünüyor | `.env`'de `TIKTOK_USERNAME` boşsa yalnızca simülatör çalışır. Test köyünü temizlemek için panelden **Köyü sıfırla** ya da ayrı bir kayıt dosyası kullanın ([4. bölüm](#4-yayına-çıkmadan-test-etme)). |
 | Hediyeler köye işlenmiyor | Seri (combo) hediyeler seri bitince işlenir; birkaç saniye bekleyin. Sunucu penceresinde hata var mı bakın. |
+
+## macOS'ta kullanım
+
+Komutlar aynıdır; yalnızca şu farklar vardır:
+
+| Windows | macOS |
+| --- | --- |
+| `npm.cmd start` | `npm start` |
+| `copy .env.example .env` | `cp .env.example .env` |
+| `notepad .env` | `open -e .env` |
+| `findstr version package.json` | `grep version package.json` |
+| `Remove-Item package-lock.json` | `rm package-lock.json` |
+| `baslat.bat` | Terminal'de `npm start` (çift tıklanan dosya yok) |
+| Tarayıcıda yenileme: **Ctrl+F5** | **Cmd+Shift+R** |
+| Ekran kaydı: **Win+Alt+R** | **Cmd+Shift+5** |
+
+Node.js'i <https://nodejs.org> adresinden (macOS kurulum dosyası) ya da Homebrew ile kurabilirsiniz:
+`brew install node`. Sunucu çalışırken Terminal penceresini kapatmayın; durdurmak için **Ctrl+C**.
+
+TikTok LIVE Studio'nun macOS sürümü her ülkede bulunmayabilir. Mac'te sunucu ve
+[Cloudflare Tunnel](INTERNET.md) çalışırken yayını başka bir bilgisayardaki LIVE Studio'dan,
+tünel adresiyle yapabilirsiniz.

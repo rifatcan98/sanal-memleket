@@ -22,6 +22,13 @@
   uzaklaşır (en çok %1,8). Bir olay gelince yumuşakça durur; düğünde ve `!evim` / `!ben`
   yakınlaştırmasında çalışmaz. İstemeyenler adrese `?kamera=sabit` yazar.
 
+## 0.16.1 — 2026-12-03 · Otomatik birleştirme PR eşleştirmesi
+
+- Otomatik birleştirme iş akışı, GitHub'ın `workflow_run` olayında PR listesi boş olduğunda da
+  test edilen commit SHA'sı üzerinden açık PR'ı bulur.
+- Aynı depoda, aynı commit ile `main` dalına açılmış PR bulunduğunda otomatik birleştirme isteği
+  oluşturulur; PR bulunamazsa iş akışı bunu açıkça bildirir.
+
 ## 0.16.0 — 2026-12-03 · PR kontrolleri ve otomatik birleştirme
 
 - **Otomatik PR kontrolleri:** GitHub Actions, PR'larda `npm test` ve overlay kontrolünü çalıştırır.

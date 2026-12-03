@@ -1,5 +1,13 @@
 # Değişiklik günlüğü
 
+## 0.8.4 — 2026-12-03 · Kayıt düzeltmeleri
+
+- Windows'ta köy dosyası kilitliyse kayıt artık hemen arka arkaya değil, 50, 100 ve 200 ms
+  arayla yeniden denenir; kısa süren kilitlerde kopyalamaya gerek kalmadan güvenli (atomik) yazılır.
+- Sunucu kapanırken son kayıt yapılamazsa kapanış hata vermeden tamamlanır; bir önceki kayıt
+  diskte kalır ve durum günlüğe yazılır.
+- `docs/MIMARI.md`: kayıt modülünün kilit durumundaki davranışı belgelendi.
+
 ## 0.8.3 — 2026-12-03 · Yayın kararlılığı ve küçük düzeltmeler
 
 - **Sunucu kararlılığı:** Tünelden ya da dışarıdan gelen bozuk URL istekleri sunucuyu çökertmek

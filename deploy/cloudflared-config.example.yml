@@ -1,0 +1,14 @@
+# Cloudflare Tunnel ayarı. /etc/cloudflared/config.yml olarak kopyalanır.
+# TUNEL-KIMLIGI: "cloudflared tunnel create sanal-memleket" komutunun verdiği kimlik
+#                (ör. 6ff42ae2-765d-4adf-8112-31c55c1551ef).
+# koy.alanadiniz.com: Cloudflare'deki alan adınızın altında seçtiğiniz adres.
+
+tunnel: TUNEL-KIMLIGI
+credentials-file: /etc/cloudflared/TUNEL-KIMLIGI.json
+
+ingress:
+  # Sunucu yalnızca bu cihazda (127.0.0.1) dinler; tünel onu internete açar.
+  # Tünelden gelen isteklere sunucu yalnızca overlay'i gösterir, panel ve API 403 döner.
+  - hostname: koy.alanadiniz.com
+    service: http://127.0.0.1:3000
+  - service: http_status:404

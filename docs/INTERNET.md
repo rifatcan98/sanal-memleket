@@ -84,6 +84,9 @@ https://koy.alanadiniz.com/overlay/
 
 `.env` içinde `PORT` değerini değiştirdiyseniz komutlardaki `3000` yerine onu yazın.
 
+Sunucuyu ve tüneli bilgisayar yerine evde sürekli açık duran bir Raspberry Pi'de çalıştırmak için
+[Raspberry Pi kılavuzuna](RASPBERRY.md) bakın.
+
 ## 4. TikTok LIVE Studio
 
 1. **Kaynak ekle → Bağlantı**: adres `https://…/overlay/`.

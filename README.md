@@ -48,6 +48,7 @@ böyle tutun.
 | Belge | İçerik |
 | --- | --- |
 | [Kurulum ve kullanım kılavuzu](docs/KURULUM.md) | Windows'ta sıfırdan kurulum, test, TikTok bağlama, TikTok LIVE Studio / OBS'e ekleme, her yayında yapılacaklar, güncelleme, yedekler, sorun giderme |
+| [Raspberry Pi'de 7/24 sunucu](docs/RASPBERRY.md) | Sunucuyu evdeki bir Raspberry Pi'de sürekli çalıştırma, kalıcı tünel, panele SSH ile erişim, yedek ve güncelleme |
 | [Overlay'i internete açma](docs/INTERNET.md) | LIVE Studio yerel adresi kabul etmezse Cloudflare Tunnel ile `https://` adres |
 | [Nasıl çalışır?](docs/MIMARI.md) | Sistem şeması, dosyalar, oyun kuralları, olaylar, API, yeni bina / hediye ekleme |
 | [Konsept notları](docs/KONSEPT.md) | Neden bu oyun, haftalık yayın akışı önerisi |
@@ -275,6 +276,7 @@ admin/                 Yönetim ve test paneli
 config/default.json    Varsayılan ayarlar
 tests/                 Testler (npm test, npm run test:overlay)
 docs/                  Kurulum kılavuzu, mimari, konsept, ekran görüntüleri
+deploy/                Raspberry Pi / Linux servis dosyaları ve güncelleme betiği
 baslat.bat             Windows'ta çift tıklayarak başlatma
 CHANGELOG.md           Değişiklik günlüğü
 ```

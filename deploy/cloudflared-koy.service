@@ -1,0 +1,17 @@
+# Cloudflare Tunnel (kalıcı adres) için systemd servisi.
+# Kurulum: docs/RASPBERRY.md → "7. Kalıcı tünel".
+# __CLOUDFLARED__ kurulum komutunda otomatik doldurulur.
+
+[Unit]
+Description=Sanal Memleket Cloudflare Tunnel
+After=network-online.target sanal-memleket.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=__CLOUDFLARED__ --no-autoupdate --config /etc/cloudflared/config.yml tunnel run
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

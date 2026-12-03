@@ -151,7 +151,7 @@
   function updateSky() {
     const h = clockHours();
     const light = h < 12 ? smooth(5, 7.5, h) : 1 - smooth(18.5, 21, h);
-    const warm = Math.min(1, Math.max(0, 1 - Math.abs(h - 7) / 1.6) + Math.max(0, 1 - Math.abs(h - 19.3) / 1.6));
+    const warm = Math.min(1, Math.max(0, 1 - Math.abs(h - 7) / 1.8) + Math.max(0, 1 - Math.abs(h - 19.3) / 1.8));
     // Renk önbelleği boşa dolmasın diye ışık değerleri kademelendirilir.
     const darkness = view().nightDarkness === undefined ? 1 : Number(view().nightDarkness);
     sky.night = Math.round((1 - light) * 40) / 40;
@@ -179,7 +179,8 @@
     let [r, g, b] = parseHex(hex);
     const n = sky.dark;
     const w = sky.warm * (1 - n * 0.6);
-    r *= 1 + 0.1 * w; g *= 1 + 0.01 * w; b *= 1 - 0.18 * w;
+    // Sabah ve akşamüstü: turuncu-pembe altın saat.
+    r *= 1 + 0.13 * w; g *= 1 - 0.03 * w; b *= 1 - 0.12 * w;
     if (sky.over) {
       const o = sky.over;
       const lum = r * 0.3 + g * 0.55 + b * 0.15;
@@ -306,12 +307,15 @@
     const gw = view.w;
     const gh = view.h;
     const span = gw + gh;
+    const crop = sideCrop(view);
     // Elmas genişliği: span·tw/2; yüksekliği: span·tw/4 + üstte bina payı + altta toprak kalınlığı.
-    const tw = Math.min((STAGE_W - 40) * 2 / span, availH / (span / 4 + 1.9));
+    // Adanın sol ve sağ uçları (yalnızca boş çimen) ekranın dışına taşabilir; köy böylece daha büyük görünür.
+    const HEADROOM = 1.1;
+    const tw = Math.min((STAGE_W - 40) * 2 / (span - crop * 2), availH / (span / 4 + HEADROOM + 0.5));
     const hw = tw / 2;
     const hh = tw / 4;
     const D = Math.max(14, tw * 0.5);
-    const headroom = tw * 1.4;
+    const headroom = tw * HEADROOM;
     const mapH = headroom + span * hh + D;
     const oy = top + (availH - mapH) / 2 + headroom;
     const ox = STAGE_W / 2 - (gw - gh) * hh;
@@ -348,6 +352,25 @@
     const x = Math.max(0, Math.min(G.width - w, Math.round(cx - w / 2)));
     const y = Math.max(0, Math.min(G.height - h, Math.round(cy - h / 2)));
     return { x, y, w, h, key: `${x},${y},${w},${h}` };
+  }
+
+  /**
+   * Adanın sol ve sağ köşesinden ekran dışına taşabilecek kısım (ızgara birimi, en fazla 1).
+   * Köşelerde bina varsa kırpılmaz: en dıştaki binayla köşe arasında yarım kare pay bırakılır.
+   */
+  function sideCrop(v) {
+    let slack = Infinity;
+    for (const b of snap.buildings) {
+      const d = (b.x - v.x) - (b.y - v.y);
+      slack = Math.min(slack, d - 1 + v.h, v.w - (d + 1));
+    }
+    return Math.max(0, Math.min(1, slack - 0.5));
+  }
+
+  /** Nokta ekranda görünüyor mu (adanın kırpılan uçlarında köylü durmasın). */
+  function onScreen(q) {
+    const x = iso(q.gx, q.gy).x;
+    return x > 30 && x < STAGE_W - 30;
   }
 
   // gx, gy: ızgaradaki mutlak konum; ekranda kameranın köşesine göre çizilir.
@@ -394,6 +417,36 @@
   }
 
   /**
+   * Şeklin dış hattına ince koyu kontur: iç içe duran binalar birbirinden ayrılsın.
+   * Noktaların dış bükey zarfı çizilir (kutu, çatı ve piramit için tam dış hat budur).
+   */
+  const OUTLINE = 'rgba(40,28,30,.42)';
+  function outline(pts) {
+    const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lower = [];
+    const upper = [];
+    for (const q of p) {
+      while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], q) <= 0) lower.pop();
+      lower.push(q);
+    }
+    for (let i = p.length - 1; i >= 0; i--) {
+      const q = p[i];
+      while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], q) <= 0) upper.pop();
+      upper.push(q);
+    }
+    const hull = lower.slice(0, -1).concat(upper.slice(0, -1));
+    if (hull.length < 3) return;
+    path(hull);
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = Math.max(1, L.tw * 0.014);
+    const join = ctx.lineJoin;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.lineJoin = join;
+  }
+
+  /**
    * İzometrik kutu. a, b: ızgara biriminde yarı genişlik; cx, cy: karedeki konum;
    * z0, h: piksel. Sol ön yüz (+b) orta, sağ ön yüz (+a) koyu, üst yüz açık tonda.
    */
@@ -406,6 +459,7 @@
     poly([pt(o, A0, B1, z0), pt(o, A1, B1, z0), pt(o, A1, B1, z1), pt(o, A0, B1, z1)], shade(color, -0.06));
     poly([pt(o, A1, B0, z0), pt(o, A1, B1, z0), pt(o, A1, B1, z1), pt(o, A1, B0, z1)], shade(color, -0.22));
     if (top !== null) poly([pt(o, A0, B0, z1), pt(o, A1, B0, z1), pt(o, A1, B1, z1), pt(o, A0, B1, z1)], top || shade(color, 0.08));
+    outline([pt(o, A0, B1, z0), pt(o, A1, B1, z0), pt(o, A1, B0, z0), pt(o, A1, B0, z1), pt(o, A0, B0, z1), pt(o, A0, B1, z1)]);
   }
 
   /** Beşik çatı: mahya +b yönünde uzanır, alın üçgeni sol ön yüzde görünür. */
@@ -425,6 +479,7 @@
       poly([pt(o, cx - a * k, B0, za), pt(o, cx, B0, zr), pt(o, cx, B1, zr), pt(o, cx - a * k, B1, za)], '#f4f8fb');
       poly([pt(o, cx, B0, zr), pt(o, cx + a * k, B0, za), pt(o, cx + a * k, B1, za), pt(o, cx, B1, zr)], '#dfe8f0');
     }
+    outline([pt(o, A0, B0, zw), pt(o, cx, B0, zr), pt(o, A1, B0, zw), pt(o, A1, B1, zw), pt(o, cx, B1, zr), pt(o, A0, B1, zw)]);
     // Saçak çizgisi
     ctx.strokeStyle = tint(shade(roof, -0.35));
     ctx.lineWidth = Math.max(1, L.tw * 0.025);
@@ -453,6 +508,7 @@
       poly([m(c10), m(c11), apex], '#dfe8f0');
       poly([m(c00), m(c01), apex], '#eef3f7');
     }
+    outline([c00, c10, c11, c01, apex]);
   }
 
   const faceB = (o, B, u0, u1, z0, z1, cx = 0) => [pt(o, cx + u0, B, z0), pt(o, cx + u1, B, z0), pt(o, cx + u1, B, z1), pt(o, cx + u0, B, z1)];
@@ -753,7 +809,12 @@
   // ---------- binalar ----------
   function shadowUnder(o, a, b) {
     ctx.globalAlpha = 0.12 + 0.1 * sky.light;
-    poly([pt(o, -a + 0.1, -b, 0), pt(o, a + 0.14, -b, 0), pt(o, a + 0.14, b + 0.06, 0), pt(o, -a + 0.1, b + 0.06, 0)], '#1d3312');
+    // Sabah ve akşamüstü güneş alçakta: gölge uzar (sabah sağ öne, akşam sol öne).
+    const ext = sky.warm * sky.light * 0.42;
+    const morning = sky.hours < 12;
+    const ea = morning ? ext : 0;
+    const eb = morning ? 0 : ext;
+    poly([pt(o, -a + 0.1, -b, 0), pt(o, a + 0.14 + ea, -b, 0), pt(o, a + 0.14 + ea, b + 0.06 + eb, 0), pt(o, -a + 0.1, b + 0.06 + eb, 0)], '#1d3312');
     ctx.globalAlpha = 1;
   }
 
@@ -1382,7 +1443,12 @@
   }
 
   function randomPoint() {
-    return { gx: L.vx + 0.3 + Math.random() * (L.gw - 0.6), gy: L.vy + 0.3 + Math.random() * (L.gh - 0.6) };
+    let q;
+    for (let i = 0; i < 8; i++) {
+      q = { gx: L.vx + 0.3 + Math.random() * (L.gw - 0.6), gy: L.vy + 0.3 + Math.random() * (L.gh - 0.6) };
+      if (onScreen(q)) return q;
+    }
+    return q;
   }
 
   function syncWalkers() {
@@ -1468,7 +1534,7 @@
         : { gx: L.vx + 0.6 + Math.random() * (L.gw - 1.2), gy: L.vy + L.gh - 0.35 };
       stay = 5 + Math.random() * 8;
     }
-    const inView = (q) => q.gx > L.vx + 0.15 && q.gy > L.vy + 0.15 && q.gx < L.vx + L.gw - 0.15 && q.gy < L.vy + L.gh - 0.15;
+    const inView = (q) => q.gx > L.vx + 0.15 && q.gy > L.vy + 0.15 && q.gx < L.vx + L.gw - 0.15 && q.gy < L.vy + L.gh - 0.15 && onScreen(q);
     if (!dest || !inView(dest)) {
       dest = randomPoint();
       job = 'wander';
@@ -1537,8 +1603,9 @@
     if (uid) lastActive.set(uid, performance.now());
   }
 
+  // Köylüler evlerin yaklaşık üçte ikisi boyunda olsun (eskiden ev kadar büyüktü).
   function villagerScale() {
-    return Math.max(8, L.tw * 0.17);
+    return Math.max(8, L.tw * 0.125);
   }
 
   function drawVillager(w, now, lead) {
@@ -2248,6 +2315,8 @@
     drawFireflies(now);
     drawParticles(dt);
     ctx.restore();
+    drawGoldenHour();
+    drawFieldShade();
     drawWeather(now);
     // Yazılar en üstte ve çakışmadan yerleştirilir (kamera yakınlaştırınca konumları taşınır).
     for (const l of labels) {
@@ -2255,6 +2324,47 @@
       if (l.ax !== undefined) [l.ax, l.ay] = camMap(l.ax, l.ay);
     }
     drawOverlays(placeOverlays(labels));
+  }
+
+  /** Sabah ve akşamüstü bütün sahneye yukarıdan yumuşak turuncu-pembe ışık. */
+  function drawGoldenHour() {
+    const w = sky.warm * (1 - sky.night * 0.7);
+    if (w < 0.05 || transparent) return;
+    ctx.save();
+    // Pembe-mor alt ton (yeşili zeytine çevirmemek için turuncu değil).
+    const grad = ctx.createLinearGradient(0, 0, 0, STAGE_H);
+    grad.addColorStop(0, `rgba(255,140,150,${0.32 * w})`);
+    grad.addColorStop(1, `rgba(140,90,170,${0.22 * w})`);
+    ctx.globalCompositeOperation = 'soft-light';
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+    // Güneşin olduğu üst köşeden sıcak ışık: sabah solda, akşam sağda.
+    const sx = sky.hours < 12 ? STAGE_W * 0.1 : STAGE_W * 0.9;
+    const sun = ctx.createRadialGradient(sx, 260, 0, sx, 260, 1400);
+    sun.addColorStop(0, `rgba(255,178,110,${0.42 * w})`);
+    sun.addColorStop(0.5, `rgba(255,150,110,${0.16 * w})`);
+    sun.addColorStop(1, 'rgba(255,140,110,0)');
+    ctx.globalCompositeOperation = 'screen';
+    ctx.fillStyle = sun;
+    ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+    ctx.restore();
+  }
+
+  /**
+   * TikTok'un yorumları ekranın altına (y > 1300) yazılır. Alttaki tarla orada sönük ve koyu
+   * durur ki yorumlar okunabilsin. Yalnızca çizilmiş yerler koyulaşır (saydam arka plan bozulmaz).
+   */
+  const FIELD_SHADE_TOP = 1290;
+  function drawFieldShade() {
+    const a = 0.42 * (1 - sky.night * 0.5);
+    const grad = ctx.createLinearGradient(0, FIELD_SHADE_TOP, 0, FIELD_SHADE_TOP + 180);
+    grad.addColorStop(0, 'rgba(18,24,16,0)');
+    grad.addColorStop(1, `rgba(18,24,16,${a})`);
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, FIELD_SHADE_TOP, STAGE_W, STAGE_H - FIELD_SHADE_TOP);
+    ctx.restore();
   }
 
   /** Görünüm değişince köylünün etrafında kısa bir parıltı. */

@@ -157,11 +157,13 @@ saklar; `since` eskiyse ya da sunucu yeniden başladıysa tam durum döner.
 
 - **Kamera görünümü** (`computeView`): ızgaranın tamamı değil, binaların kapladığı alan + 2 kare
   kenar boşluğu (en az 9×9) gösterilir. Köy büyüdükçe uzaklaşır. `computeLayout` kare boyunu (`L.tw`)
-  ve ekrandaki konumu hesaplar.
+  ve ekrandaki konumu hesaplar. Adanın sol ve sağ ucu en fazla bir kare ekran dışına taşabilir
+  (`sideCrop`; uçlarda bina varsa taşmaz). Köylüler ekran dışındaki uçlara gitmez (`onScreen`).
 - **Koordinatlar:** `iso(gx, gy, z)` ızgara konumunu ekrana çevirir (2:1 izometrik).
   Bina çizerken `pt(o, a, b, z)` kullanılır: `o` karenin merkezi, `a`/`b` kare içindeki ızgara
   birimi, `z` piksel yüksekliği. `+b` yüzü sol ön, `+a` yüzü sağ öndür.
-- **Temel şekiller:** `box` (kutu, yüzler otomatik gölgelenir), `gable` (beşik çatı), `pyramid`,
+- **Temel şekiller:** `box` (kutu, yüzler otomatik gölgelenir), `gable` (beşik çatı), `pyramid`
+  (üçü de `outline` ile dış hatlarına ince koyu kontur çizer),
   `faceA`/`faceB` (duvara pencere, kapı), `windowQ` (gece yanan pencere), `smoke`.
 - **Binalar:** her tür için bir `drawX(o, b, now)` fonksiyonu vardır ve `DRAW` tablosunda kayıtlıdır;
   çizdiği yüksekliği döndürür (etiket konumu için). Tabloda olmayan tür ev gibi çizilir.
@@ -180,6 +182,10 @@ saklar; `since` eskiyse ya da sunucu yeniden başladıysa tam durum döner.
   çekilir. Sonuçlar önbelleğe alınır. Gece yanan şeyler (`windowQ`, fenerler) `raw` renkle ve
   `glow()` ile çizilir, `tint`'ten geçmez. Yeni bir renk eklerken `poly(pts, '#rrggbb')` kullanın.
 - `pal()` mevsimin renk paletini verir (`PALETTES`); kışın çatılara kar `gable`/`pyramid` içinde eklenir.
+- Sabah ve akşamüstü (`sky.warm`) `drawGoldenHour` sahneye pembe alt ton ve güneş köşesinden
+  sıcak ışık ekler (saydam arka planda çizilmez); `shadowUnder` gölgeleri uzatır.
+- `drawFieldShade` TikTok yorumlarının çıktığı alt alanı (y > `FIELD_SHADE_TOP`) yalnızca çizilmiş
+  piksellerde koyulaştırır.
 - `drawWeather` yağmur ve karı ekran düzleminde çizer.
 
 ### Köylüler

@@ -1,5 +1,18 @@
 # Değişiklik günlüğü
 
+## 0.11.0 — 2026-12-03 · Daha okunur ve sıcak köy görünümü
+
+- **Köylü boyu:** Köylüler artık evler kadar büyük değil, evlerin yaklaşık üçte ikisi boyunda.
+  Köy orantılı görünüyor; yazan kişiyi gösteren halka ve ok aynen duruyor.
+- **Bina konturu:** Binaların, çatıların ve kulelerin dış hattına ince koyu bir çizgi eklendi.
+  Yan yana sıkışık duran evler birbirinden ayrılıyor, gece de seçiliyor.
+- **Daha yakın kamera:** Köy ekranda daha büyük çiziliyor. Adanın yalnızca boş çimen olan sol ve
+  sağ ucu ekranın dışına taşabilir; uçlarda bina varsa ada kırpılmaz, köylüler de ekran dışında durmaz.
+- **Yorum alanı sönük:** TikTok yorumlarının çıktığı alt kısımdaki (1300 px altı) tarla
+  yumuşakça koyulaştırıldı; yorumlar daha rahat okunur. Saydam arka planda yalnızca tarla koyulaşır.
+- **Altın saat:** Sabah ve akşamüstü artık belirgin: sahne pembe-turuncu tona bürünür, güneşin
+  olduğu köşeden (sabah sol, akşam sağ) sıcak ışık gelir ve binaların gölgesi uzar.
+
 ## 0.10.2 — 2026-12-03 · Telefonda / tünelde overlay'in boş kalması
 
 - Cloudflare Tunnel üzerinden telefonda açılan overlay köyü çizmiyordu: canlı olay akışı

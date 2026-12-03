@@ -84,6 +84,7 @@ Her birleştirilen değişiklikte:
    - Kurulum, yayın, sorun giderme: [docs/KURULUM.md](docs/KURULUM.md)
    - Kod, olaylar, API: [docs/MIMARI.md](docs/MIMARI.md)
    - İnternete açma: [docs/INTERNET.md](docs/INTERNET.md)
+   - Raspberry Pi / sunucu kurulumu: [docs/RASPBERRY.md](docs/RASPBERRY.md) ve `deploy/`
 
 ## Dal ve PR düzeni
 

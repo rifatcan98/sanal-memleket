@@ -1,5 +1,13 @@
 # Değişiklik günlüğü
 
+## Belgeler — 2026-12-03 · Raspberry Pi
+
+- [docs/RASPBERRY.md](docs/RASPBERRY.md): sunucuyu Raspberry Pi'de (Pi 2 ve sonrası) 7/24 çalıştırma.
+  SD kart hazırlama, ARMv7 için Node.js 22, systemd servisi, kendi alan adıyla kalıcı Cloudflare
+  Tunnel, yönetim paneline SSH ile erişim, köy taşıma, yedek, güncelleme ve sorun giderme.
+- `deploy/`: `sanal-memleket.service` ve `cloudflared-koy.service` systemd dosyaları,
+  `cloudflared-config.example.yml` ve `guncelle.sh` güncelleme betiği. Kodda değişiklik yok.
+
 ## 0.10.2 — 2026-12-03 · Telefonda / tünelde overlay'in boş kalması
 
 - Cloudflare Tunnel üzerinden telefonda açılan overlay köyü çizmiyordu: canlı olay akışı

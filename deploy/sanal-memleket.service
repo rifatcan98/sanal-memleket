@@ -1,0 +1,22 @@
+# Sanal Memleket sunucusu için systemd servisi (Raspberry Pi / Linux).
+# Kurulum: docs/RASPBERRY.md → "6. Sunucuyu servis yap".
+# __KULLANICI__ ve __KLASOR__ kurulum komutunda otomatik doldurulur.
+
+[Unit]
+Description=Sanal Memleket köy sunucusu
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__KULLANICI__
+WorkingDirectory=__KLASOR__
+ExecStart=__NODE__ --env-file-if-exists=.env src/server.js
+Restart=always
+RestartSec=5
+# Sunucu SIGTERM'de köyü kaydedip kapanır.
+KillSignal=SIGTERM
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

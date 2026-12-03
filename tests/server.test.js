@@ -44,6 +44,7 @@ test('internetten (tünelden) gelen istek yalnızca overlay\'i görür; panel ve
     assert.equal(await request(port, { pathname: '/api/tiktok', headers: tunnel }), 403);
     assert.equal(await request(port, { pathname: '/api/postcards', headers: tunnel }), 403);
     assert.equal(await request(port, { method: 'POST', pathname: '/api/sim/gift', headers: { ...tunnel, ...json }, body: '{"uid":"x","diamonds":500}' }), 403);
+    assert.equal(await request(port, { method: 'POST', pathname: '/api/building/give', headers: { ...tunnel, ...json }, body: '{"uid":"x","type":"kahvehane"}' }), 403);
     assert.equal(await request(port, { method: 'POST', pathname: '/api/house/roof', headers: { ...tunnel, ...json }, body: '{"uid":"x","color":"mavi"}' }), 403);
     assert.equal(await request(port, { method: 'POST', pathname: '/api/postcard/save', headers: { ...tunnel, ...json }, body: '{"dataUrl":"data:image/png;base64,AA=="}' }), 403);
     assert.equal(await request(port, { method: 'POST', pathname: '/api/reset', headers: { host: 'koy.ornek.com', ...json }, body: '{"confirm":"SIFIRLA"}' }), 403);
@@ -127,7 +128,7 @@ function requestJson(port, { method = 'GET', pathname, headers = {}, body }) {
 
 test('TikTok durumu, çatı rengi ve kartpostal kaydetme uçları yerel isteklerle çalışır', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-'));
-  const { server, setTikTokStatus } = createServer({ config: loadConfig(), dataFile: path.join(dir, 'koy.json'), logger: { log() {}, warn() {}, error() {} } });
+  const { server, game, setTikTokStatus } = createServer({ config: loadConfig(), dataFile: path.join(dir, 'koy.json'), logger: { log() {}, warn() {}, error() {} } });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const { port } = server.address();
   const json = { 'content-type': 'application/json' };
@@ -156,7 +157,17 @@ test('TikTok durumu, çatı rengi ve kartpostal kaydetme uçları yerel istekler
     const list = await requestJson(port, { pathname: '/api/postcards' });
     assert.equal(list.status, 200);
     assert.equal(list.json.count, 1);
+
+    // Panelden istenen yapı yaptırma (yerel istek)
+    const built = await requestJson(port, { method: 'POST', pathname: '/api/building/give', headers: json, body: JSON.stringify({ uid: 'bot1', nick: 'Bot 1', type: 'kahvehane' }) });
+    assert.equal(built.status, 200);
+    const st = await requestJson(port, { pathname: '/api/state' });
+    assert.equal(st.json.counts.kahvehane, 1);
+
+    const badType = await requestJson(port, { method: 'POST', pathname: '/api/building/give', headers: json, body: JSON.stringify({ uid: 'bot1', nick: 'Bot 1', type: 'yok_boyle_bina' }) });
+    assert.equal(badType.status, 400);
   } finally {
+    game.stop();
     server.close();
     fs.rmSync(dir, { recursive: true, force: true });
   }

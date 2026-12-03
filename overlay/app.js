@@ -2714,19 +2714,24 @@
         bubbles.set(e.uid, { text: e.text, until: performance.now() + BUBBLE_MS });
         break;
       case 'building':
-        markActive(e.building.owner);
+        if (e.building.owner !== '__koy') markActive(e.building.owner);
         born.set(e.building.id, performance.now());
         sparkle(e.building);
         if (e.free) {
-          toast(['Yayıncıdan hediye: ', { b: e.building.ownerNick }, ' artık ev sahibi!'], true, '🎁');
-          Sound.play('building');
+          const msg = e.building.owner === '__koy'
+            ? ['Köye yeni ', { b: LABEL[e.building.type] || e.label }, ' eklendi!']
+            : e.building.type === 'ev'
+              ? ['Yayıncıdan hediye: ', { b: e.building.ownerNick }, ' artık ev sahibi!']
+              : ['Yayıncıdan hediye: ', { b: e.building.ownerNick }, ` adına ${LABEL[e.building.type] || e.label} yapıldı!`];
+          toast(msg, true, e.building.type === 'ev' && e.building.owner !== '__koy' ? '🎁' : (EMOJI[e.building.type] || '🎁'));
+          Sound.play(BIG.has(e.building.type) ? 'fanfare' : 'building');
         } else if (e.tier !== 'gorev') {
           toast([{ b: e.building.ownerNick }, ` ${LABEL[e.building.type] || e.label} yaptırdı`], BIG.has(e.building.type), EMOJI[e.building.type] || '🏠');
           Sound.play(BIG.has(e.building.type) ? 'fanfare' : 'building');
         }
         break;
       case 'decor':
-        markActive(e.decor.owner);
+        if (e.decor.owner !== '__koy') markActive(e.decor.owner);
         Sound.play('decor');
         batched('decor', e.decor.ownerNick, (first, more) =>
           toast([{ b: first }, more ? ` ve ${more} kişi köyü süsledi` : ` ${LABEL[e.decor.type] || e.label} ekledi`], false, more ? '🌳' : EMOJI[e.decor.type] || '🌿'));

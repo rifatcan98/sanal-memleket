@@ -78,6 +78,7 @@ Sunucu her değişiklikte `/events` akışına `{ events: [...], snapshot: {...}
 | `look` | Köylünün görünümü değişti (`gender`, `model`) |
 | `find` | `!ben` yazıldı (kamera köylüye gider) |
 | `house_max` | Yayıncı büyütmek istedi ama ev zaten en üst seviyede |
+| `building_unique` | Panelden tekil bir yapı (ör. köy meydanı) ikinci kez yapılmak istendi |
 | `home`, `home_none` | `!evim` yazıldı (kamera eve gider / evi yok) |
 | `welcome_back` | Önceki yayından binası olan izleyici yeni yayında ilk kez yazdı |
 | `roof`, `roof_none`, `roof_help` | `!çatı` ile çatı rengi değişti / evi yok / renk listesi |
@@ -108,6 +109,7 @@ göndermesini engeller.
 | `GET /api/tiktok` | TikTok LIVE bağlantı durumu (`simulator`, `connecting`, `connected`, `retrying`, `ended`, `unavailable`) |
 | `GET /api/postcards` | `data/kartpostallar/` klasöründe biriken timelapse kare sayısı ve son dosya adı |
 | `POST /api/house/give` | `{ uid, nick, upgrade }` yayıncı hediyesi: ücretsiz ev ya da ev büyütme |
+| `POST /api/building/give` | `{ uid, nick, type }` yayıncı / bot işlemi: ödeme ve elmas olmadan istenen yapıyı veya süsü kurar (`uid: "__koy"` köy adına anonim kurar) |
 | `POST /api/house/roof` | `{ uid, nick, color }` evi olan izleyicinin çatı rengini değiştirir (`null` varsayılana döndürür) |
 | `POST /api/villager/look` | `{ uid, nick, gender: "e" \| "k" \| null, model: 1–6 }` köylü görünümü |
 | `POST /api/postcard/save` | `{ dataUrl }` 1080×1920 PNG görüntüyü `data/kartpostallar/` klasörüne kaydeder |

@@ -22,6 +22,13 @@
   #tt-status.err { background: #4a2a2a; color: #f3c2c2; border-color: #7a3e3e; }
   .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; border: 1px solid rgba(255,255,255,.35); }
   .postcard-bar { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+  .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; margin-top: 6px; }
+  .stat-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 8px; border-radius: 6px; background: var(--panel2); border: 1px solid var(--line); font-size: 12px; }
+  .stat-item.zero { opacity: .55; }
+  .stat-item b { color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .build-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .build-btn { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; font-size: 12px; text-align: left; }
+  .build-btn .cnt { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
   header.top .spacer { flex: 1; }
   main { display: grid; grid-template-columns: 380px minmax(320px, 1fr) 420px; gap: 14px; padding: 14px; align-items: start; }
   @media (max-width: 1350px) { main { grid-template-columns: 1fr 1fr; } #preview-col { grid-column: 1 / -1; order: -1; } }
@@ -187,6 +194,26 @@
       </div>
       <p class="hint">Canlı yayından gelen izleyiciler listede 🏠 ile görünür; birini seçip butona basın.</p>
 
+      <label class="f">İstenen yapıyı yaptır <small>(ödeme yok · sıralamaya elmas eklemez)</small></label>
+      <div class="row" style="margin-bottom:6px">
+        <span style="color:var(--muted);font-size:12px">Kim:</span>
+        <select id="build-who">
+          <option value="actor">Seçili izleyici</option>
+          <option value="village">Köy adına</option>
+          <option value="bot">Rastgele bot</option>
+        </select>
+        <span style="color:var(--muted);font-size:12px">Adet:</span>
+        <select id="build-count">
+          <option value="1">×1</option>
+          <option value="3">×3</option>
+          <option value="5">×5</option>
+          <option value="10">×10</option>
+        </select>
+      </div>
+      <p class="hint" id="bot-live-warn" style="display:none;color:#f5d38c;margin:0 0 6px">⚠️ Canlı yayında bot isimleri gerçek izleyici gibi görünür. Gerçek yayında <b>Köy adına</b> seçeneğini kullanmanız önerilir.</p>
+      <div class="build-grid" id="build-buttons"></div>
+      <div class="chips" id="decor-buttons" style="margin-top:6px"></div>
+
       <label class="f">Ev çatı rengi</label>
       <div class="chips" id="roof-colors"></div>
       <p class="hint">Evi olan izleyiciler sohbete <b>!çatı mavi</b>, <b>!çatı kırmızı</b> yazarak kendileri de boyayabilir.</p>
@@ -251,6 +278,8 @@
         <dt>Düğün</dt><dd id="s-dugun">-</dd>
         <dt>Ortak görev</dt><dd><span id="s-goal">-</span><div class="progress"><div id="s-goal-bar"></div></div></dd>
       </dl>
+      <label class="f" style="margin-top:12px">Yapı istatistikleri</label>
+      <div class="stat-grid" id="s-building-stats"></div>
       <ol id="board"></ol>
       <div class="row" style="margin-top:10px">
         <button class="primary" id="btn-week">Haftayı kapat</button>

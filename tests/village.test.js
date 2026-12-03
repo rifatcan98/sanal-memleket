@@ -409,3 +409,47 @@ test('büyük harfli ve ASCII yazılan Türkçe komutlar tanınır, metin ve kö
   v.handleChat(s2, cfg, { uid: 'can', nick: 'Can', text: 'KOY selam' }, T0);
   assert.ok(s2.villagers.can);
 });
+
+test('panelden istenen yapı veya süs yaptırılır, sıralamaya elmas eklenmez ve sayılar doğru raporlanır', () => {
+  const s = fresh();
+  const e1 = v.giveBuilding(s, config, { uid: 'bot1', nick: 'Bot 1', type: 'kahvehane' }, T0);
+  assert.equal(e1.find((e) => e.type === 'building').building.type, 'kahvehane');
+  assert.equal(e1.find((e) => e.type === 'building').free, true);
+
+  v.giveBuilding(s, config, { uid: 'bot1', nick: 'Bot 1', type: 'kopru' }, T0);
+  v.giveBuilding(s, config, { uid: 'bot2', nick: 'Bot 2', type: 'dugun_salonu' }, T0);
+  v.giveBuilding(s, config, { uid: 'bot2', nick: 'Bot 2', type: 'meydan' }, T0);
+  // Tekil yapı (meydan) ikinci kez yapılmaz.
+  const dup = v.giveBuilding(s, config, { uid: 'bot1', nick: 'Bot 1', type: 'meydan' }, T0);
+  assert.ok(dup.some((e) => e.type === 'building_unique' && e.buildingType === 'meydan'));
+
+  // Süsleme ızgarada yer kaplamaz, decor katmanına eklenir.
+  const dec = v.giveBuilding(s, config, { uid: 'bot1', nick: 'Bot 1', type: 'tavuk' }, T0);
+  assert.equal(dec.find((e) => e.type === 'decor').decor.type, 'tavuk');
+
+  // Haftalık destekçi tablosuna ve elmas toplamına ekleme yapılmaz.
+  assert.equal(Object.keys(s.week.supporters).length, 0);
+  assert.equal(s.totals.diamonds, 0);
+  assert.equal(s.totals.gifts, 0);
+
+  // Snapshot içindeki counts her yapının sayısını doğru verir.
+  const snap = v.snapshot(s, config);
+  assert.equal(snap.counts.kahvehane, 1);
+  assert.equal(snap.counts.kopru, 1);
+  assert.equal(snap.counts.dugun_salonu, 1);
+  assert.equal(snap.counts.meydan, 1);
+  assert.equal(snap.counts.tavuk, 1);
+  assert.equal(snap.counts.firin, 0);
+
+  // Geçersiz tür hata verir.
+  assert.throws(() => v.giveBuilding(s, config, { uid: 'bot1', nick: 'Bot 1', type: 'uzay_ussu' }, T0));
+
+  // Köy adına ("__koy") yapılan yapıda ekranda "Köy" adlı köylü oluşturulmaz.
+  const koyEv = v.giveBuilding(s, config, { uid: '__koy', nick: 'Köy', type: 'firin' }, T0);
+  const koyBina = koyEv.find((e) => e.type === 'building').building;
+  assert.equal(koyBina.owner, '__koy');
+  assert.equal(koyBina.ownerNick, 'Köy');
+  assert.equal(s.villagers.__koy, undefined);
+  assert.ok(!koyEv.some((e) => e.type === 'villager_join'));
+  assert.equal(v.snapshot(s, config).counts.firin, 1);
+});

@@ -1,5 +1,14 @@
 # Değişiklik günlüğü
 
+## 0.9.1 — 2026-12-03 · Türkçe büyük/küçük harf komut düzeltmesi ve net kartpostal
+
+- **Komut ve renk eşleştirme düzeltmesi:** Telefonda büyük harfle ya da Türkçe karakter olmadan
+  yazılan `!CATI mor`, `!EVIM`, `!NEREDEYIM`, `!ISIM Yeni Ad`, `!KADIN 2`, `!Kız`, `!çatı SARI`
+  gibi komutlar artık sorunsuz tanınır; ekranda gösterilen yorum metni ve yeni köy adı olduğu gibi korunur.
+- **Tam çözünürlüklü kartpostal / timelapse:** Yönetim panelindeki küçük telefon önizlemesinden
+  alınan kartpostallar artık düşük ölçekli önizleme tuvalinden değil, doğrudan **1080×1920** tam
+  çözünürlükte çizilerek kaydedilir.
+
 ## 0.9.0 — 2026-12-03 · TikTok durum göstergesi, hoş geldin, çatı rengi ve kartpostal
 
 - **Panelde TikTok bağlantı göstergesi:** Yönetim panelinin üst çubuğunda TikTok bağlantısının

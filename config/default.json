@@ -18,9 +18,7 @@
     "homeCommand": "!evim",
     "femaleCommands": [
       "!kadın",
-      "!kadin",
-      "!kız",
-      "!kiz"
+      "!kız"
     ],
     "maleCommands": [
       "!erkek",
@@ -31,8 +29,7 @@
       "!neredeyim"
     ],
     "roofCommands": [
-      "!çatı",
-      "!cati"
+      "!çatı"
     ]
   },
   "likes": {

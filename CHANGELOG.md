@@ -1,5 +1,13 @@
 # Değişiklik günlüğü
 
+## Belgeler — 2026-12-03
+
+- [Kurulum kılavuzu](docs/KURULUM.md) genişletildi: deneme köyü (`DATA_FILE`), telefondan deneme
+  yayını, yeni hesaplarda canlı yayın izni ve telefondan ekran paylaşımı, LIVE Studio'nun yerel
+  adresi reddetmesi (Cloudflare Tunnel / pencere yakalama), her yayın öncesi kontrol listesi,
+  sürüm kontrolü, `git pull` sırasında `package-lock.json` hatası, iki bilgisayar arasında köy taşıma,
+  yeni sorun giderme satırları ve macOS farkları tablosu.
+
 ## 0.8.2 — 2026-11-28 · İnternete açma
 
 - [Overlay'i internete açma](docs/INTERNET.md) kılavuzu: TikTok LIVE Studio yerel adresi kabul

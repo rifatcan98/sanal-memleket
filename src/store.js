@@ -9,11 +9,21 @@ const { migrate } = require('./village');
  * yapılır, sonra yeniden adlandırılır; yayın sırasında elektrik gitse bile
  * dosya yarım kalmaz. Her gün bir yedek alınır.
  */
+/** Kilitli dosyada yeniden adlandırma denemeleri arasındaki bekleme (ms). Toplam en fazla 350 ms. */
+const RETRY_DELAYS_MS = [50, 100, 200];
+const LOCK_CODES = ['EPERM', 'EACCES', 'EBUSY'];
+
+/** Eşzamanlı kısa bekleme: kayıt eşzamanlı yapıldığı için olay döngüsü dışında beklemek gerekir. */
+function sleepSync(ms) {
+  if (ms > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
 class Store {
-  constructor(filePath, config, { debounceMs = 1000 } = {}) {
+  constructor(filePath, config, { debounceMs = 1000, retryDelaysMs = RETRY_DELAYS_MS } = {}) {
     this.filePath = filePath;
     this.config = config;
     this.debounceMs = debounceMs;
+    this.retryDelaysMs = retryDelaysMs;
     this.timer = null;
     this.state = null;
   }
@@ -58,18 +68,21 @@ class Store {
   }
 
   /**
-   * Windows'ta antivirüs ya da eşitleme araçları hedef dosyayı anlık kilitleyebilir;
-   * yeniden adlandırma EPERM/EACCES/EBUSY verirse kısa süre tekrar dener, yine olmazsa kopyalar.
+   * Windows'ta antivirüs ya da eşitleme araçları hedef dosyayı anlık kilitleyebilir.
+   * Yeniden adlandırma EPERM/EACCES/EBUSY verirse artan aralıklarla (50, 100, 200 ms) tekrar
+   * dener; yine olmazsa geçici dosyayı hedefin üzerine kopyalar.
    */
   replaceFile(tmp, target) {
     let lastErr = null;
-    for (let i = 0; i < 3; i++) {
+    const delays = this.retryDelaysMs || [];
+    for (let i = 0; i <= delays.length; i++) {
       try {
         fs.renameSync(tmp, target);
         return;
       } catch (err) {
         lastErr = err;
-        if (!['EPERM', 'EACCES', 'EBUSY'].includes(err.code)) throw err;
+        if (!LOCK_CODES.includes(err.code)) throw err;
+        if (i < delays.length) sleepSync(delays[i]);
       }
     }
     try {

@@ -30,7 +30,12 @@ class Game {
   stop() {
     for (const t of this.timers) clearInterval(t);
     this.timers = [];
-    this.store.saveNow();
+    try {
+      this.store.saveNow();
+    } catch (err) {
+      // Kapanışta dosya kilitliyse bir önceki kayıt diskte durur; kapanış hatasız tamamlanır.
+      this.logger.error('[kayıt] Kapanışta köy kaydedilemedi, son kayıt korunuyor:', err.message);
+    }
   }
 
   snapshot() {

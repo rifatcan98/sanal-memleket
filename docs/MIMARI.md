@@ -23,7 +23,7 @@ flowchart LR
 | --- | --- |
 | `src/village.js` | Bütün oyun kuralları. Ağ, dosya veya zamanlayıcı kullanmaz; durum nesnesini değiştirir ve gösterilecek olayların listesini döndürür. Testler buna yazılır. |
 | `src/game.js` | Kuralları çağırır, sonucu kaydettirir ve yayınlar. Saniyede bir `tick` (düğün süresi), dakikada bir köylü temizliği ve otomatik hafta kapanışı. |
-| `src/store.js` | `data/koy.json`'a atomik yazma (önce `.tmp`, sonra yeniden adlandırma), günlük yedek, bozuk dosyayı ayırma. |
+| `src/store.js` | `data/koy.json`'a güvenli yazma: önce `.tmp` dosyasına yazar, sonra yeniden adlandırır (atomik). Windows'ta antivirüs ya da eşitleme aracı dosyayı kilitlerse (`EPERM`/`EACCES`/`EBUSY`) 50, 100, 200 ms arayla tekrar dener, yine olmazsa `.tmp`'yi hedefin üzerine kopyalar. Kayıt hatası sunucuyu durdurmaz (zamanlanmış kayıtta ve kapanışta günlüğe yazılır, son başarılı kayıt diskte kalır). Günlük yedek, bozuk dosyayı ayırma. |
 | `src/server.js` | HTTP sunucusu: statik dosyalar, `/events` (Server-Sent Events), yönetim API'si, ayar yükleme. Tünelden gelen isteklere yalnızca overlay'i açar (`isRemote`, `isPublicPath`). |
 | `src/sources/tiktok.js` | `tiktok-live-connector` 1.x ve 2.x olaylarını tek biçime çevirir; seri hediyeleri seri bitince toplar; kopunca artan beklemeyle yeniden bağlanır. |
 | `overlay/` | 1080×1920 sabit sahne; izometrik köy çizimi, gece-gündüz, mevsim, ses, kamera, isim yerleşimi, bildirimler (ayrıntı aşağıda). |

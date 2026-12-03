@@ -650,7 +650,11 @@
     grad.addColorStop(1, tint(P.meadow[1]));
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, STAGE_W, STAGE_H);
-    // Çimen öbekleri ve kır çiçekleri
+    // Çimen öbekleri ve kır çiçekleri (kışın kar tümsekleri)
+    if (P.snow) {
+      snowMounds(170, (i) => [rand01(i * 3.1) * STAGE_W, rand01(i * 7.7 + 1) * STAGE_H], 10);
+      return;
+    }
     ctx.strokeStyle = tint(P.meadowTuft);
     ctx.lineWidth = 3;
     ctx.lineCap = 'round';
@@ -670,6 +674,19 @@
       const x = rand01(i * 5.3 + 2) * STAGE_W;
       const y = rand01(i * 2.9 + 3) * STAGE_H;
       ellipse(x, y, 4, 3, flowers[i % flowers.length]);
+    }
+  }
+
+  /** Kar tümsekleri: altta mavi gölge, üstte beyaz kubbe ve küçük parıltı. */
+  function snowMounds(count, at, size) {
+    for (let i = 0; i < count; i++) {
+      const [x, y] = at(i);
+      const r = size * (0.7 + rand01(i * 5.9) * 0.6);
+      ctx.globalAlpha = 0.7;
+      ellipse(x + r * 0.3, y + r * 0.1, r * 1.1, r * 0.3, '#d2dde8');
+      ctx.globalAlpha = 1;
+      ellipse(x, y, r, r * 0.3, '#f8fbfd');
+      ellipse(x - r * 0.35, y - r * 0.08, r * 0.3, r * 0.08, '#ffffff');
     }
   }
 
@@ -738,6 +755,8 @@
 
     // Çimen üst yüzey ve hafif kareli doku
     poly([[n.x, n.y], [e.x, e.y], [s.x, s.y], [w.x, w.y]], P.top);
+    // Kareli doku yarı saydam: ızgara hissi verir ama göze batmaz.
+    ctx.globalAlpha = P.snow ? 0.35 : 0.5;
     ctx.fillStyle = tint(P.check);
     for (let ty = vy; ty < vy + gh; ty++) {
       for (let tx = vx + (ty % 2); tx < vx + gw; tx += 2) {
@@ -749,6 +768,7 @@
         ctx.fill();
       }
     }
+    ctx.globalAlpha = 1;
 
     // Meydandan dört yöne toprak yol ve meydan alanı
     const p = plazaGrid();
@@ -765,13 +785,19 @@
     const rx = 1.35 * tw * Math.SQRT1_2;
     ellipse(c.x, c.y + 2, rx, rx / 2, edge);
     ellipse(c.x, c.y, rx, rx / 2, path1);
+    drawRoadDetail(p, pw, edge);
+    drawCobbles(c, rx, path1);
 
-    // Çimen öbekleri
+    // Çimen öbekleri (kışın kar tümsekleri)
+    if (P.snow) {
+      const count = Math.min(220, gw * gh * 0.45);
+      snowMounds(count, (i) => { const q = iso(vx + rand01(i * 1.7 + 9) * gw, vy + rand01(i * 4.3 + 5) * gh); return [q.x, q.y]; }, tw * 0.07);
+    }
     ctx.strokeStyle = tint(P.tuft);
     ctx.lineWidth = Math.max(1.5, tw * 0.04);
     ctx.lineCap = 'round';
     ctx.beginPath();
-    const tufts = Math.min(400, gw * gh * 0.7);
+    const tufts = P.snow ? 0 : Math.min(400, gw * gh * 0.7);
     for (let i = 0; i < tufts; i++) {
       const q = iso(vx + rand01(i * 1.7 + 9) * gw, vy + rand01(i * 4.3 + 5) * gh);
       const k = tw * 0.08;
@@ -786,6 +812,50 @@
       for (let i = 0; i < n; i++) {
         const q = iso(vx + rand01(i * 3.7 + 2) * gw, vy + rand01(i * 6.1 + 7) * gh);
         ellipse(q.x, q.y, tw * 0.035, tw * 0.02, cols[i % cols.length]);
+      }
+    }
+  }
+
+  /** Toprak yolda iki tekerlek izi ve serpiştirilmiş çakıllar (zemin önbelleğinde). */
+  function drawRoadDetail(p, pw, edge) {
+    const { vx, vy, gw, gh, tw } = L;
+    const line = (x0, y0, x1, y1) => {
+      const a = iso(x0, y0);
+      const b = iso(x1, y1);
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+    };
+    ctx.strokeStyle = tint(shade(edge, -0.08));
+    ctx.lineWidth = Math.max(1, tw * 0.018);
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = 0.55;
+    ctx.beginPath();
+    for (const k of [-0.07, 0.07]) {
+      line(vx, p.gy + k, vx + gw, p.gy + k);
+      line(p.gx + k, vy, p.gx + k, vy + gh);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    const pebbles = Math.round((gw + gh) * 3);
+    for (let i = 0; i < pebbles; i++) {
+      const along = rand01(i * 2.9 + 3);
+      const across = (rand01(i * 6.7 + 1) - 0.5) * pw * 1.7;
+      const q = i % 2 ? iso(vx + along * gw, p.gy + across) : iso(p.gx + across, vy + along * gh);
+      ellipse(q.x, q.y, tw * 0.018, tw * 0.011, shade(edge, (i % 3) * 0.1 - 0.12));
+    }
+  }
+
+  /** Meydan çevresinde halka halka arnavut kaldırımı taşları. */
+  function drawCobbles(c, rx, base) {
+    const tw = L.tw;
+    for (let ring = 0; ring < 4; ring++) {
+      const k = 0.94 - ring * 0.13;
+      const count = Math.round(34 * k);
+      for (let i = 0; i < count; i++) {
+        const ang = ((i + (ring % 2) * 0.5) / count) * Math.PI * 2;
+        const x = c.x + Math.cos(ang) * rx * k;
+        const y = c.y + Math.sin(ang) * (rx / 2) * k;
+        ellipse(x, y, tw * 0.05, tw * 0.024, shade(base, ((i + ring) % 3) * 0.05 - 0.1));
       }
     }
   }
@@ -991,6 +1061,9 @@
     meydan: [0.12, 0.12, 1.25],
   };
   let shadowPath = null;
+  let aoInner = null;
+  let aoOuter = null;
+  let dirtPath = null;
   let sunDir = { da: 0, db: 0 };
   function addShadow(o, b) {
     const key = b.type === 'ev' && (b.level || 1) >= 2 ? 'ev2' : b.type;
@@ -1005,13 +1078,37 @@
     shadowPath.moveTo(h[0][0], h[0][1]);
     for (let i = 1; i < h.length; i++) shadowPath.lineTo(h[i][0], h[i][1]);
     shadowPath.closePath();
+    // Duvar dibinde ön iki kenar boyunca yumuşak koyuluk: bina yere otursun.
+    // (Arka kenarlar binanın altında kalır; dikdörtgen yalnızca öne doğru genişletilir.)
+    for (const [path, e] of [[aoInner, 0.035], [aoOuter, 0.085]]) {
+      const q = [pt(o, -A, -B, 0), pt(o, A + e, -B, 0), pt(o, A + e, B + e, 0), pt(o, -A, B + e, 0)];
+      path.moveTo(q[0][0], q[0][1]);
+      for (let i = 1; i < 4; i++) path.lineTo(q[i][0], q[i][1]);
+      path.closePath();
+    }
   }
   function fillShadows() {
-    ctx.globalAlpha = 0.1 + 0.15 * sky.light;
+    // Kapı önü patikaları gölgelerin altında kalır.
+    ctx.globalAlpha = 0.75;
+    ctx.fillStyle = tint(pal().path);
+    ctx.fill(dirtPath);
     ctx.fillStyle = tint('#1d3312');
+    ctx.globalAlpha = 0.1 + 0.15 * sky.light;
     ctx.fill(shadowPath);
+    ctx.globalAlpha = 0.08;
+    ctx.fill(aoOuter);
+    ctx.globalAlpha = 0.14;
+    ctx.fill(aoInner);
     ctx.globalAlpha = 1;
-    shadowPath = null;
+    shadowPath = aoInner = aoOuter = dirtPath = null;
+  }
+
+  /** Evin kapısından karenin ön kenarına uzanan kısa toprak patika. */
+  function addDoorPath(o, bb) {
+    const q = [pt(o, -0.06, bb, 0), pt(o, 0.06, bb, 0), pt(o, 0.08, 0.5, 0), pt(o, -0.08, 0.5, 0)];
+    dirtPath.moveTo(q[0][0], q[0][1]);
+    for (let i = 1; i < 4; i++) dirtPath.lineTo(q[i][0], q[i][1]);
+    dirtPath.closePath();
   }
 
   /** Binanın zemin katmanı (meydan taşları, dere, gölge) — köylülerden önce çizilir. */
@@ -1031,29 +1128,101 @@
         }
         break;
       }
-      case 'kopru': {
-        const water = [pt(o, -0.24, -0.5, 0), pt(o, 0.24, -0.5, 0), pt(o, 0.24, 0.5, 0), pt(o, -0.24, 0.5, 0)];
-        poly([pt(o, -0.3, -0.5, 0), pt(o, 0.3, -0.5, 0), pt(o, 0.3, 0.5, 0), pt(o, -0.3, 0.5, 0)], '#b99b6c');
-        poly(water, '#3f9fd8');
-        ctx.strokeStyle = tint('#a9dcf7');
-        ctx.lineWidth = Math.max(1, u * 0.025);
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        for (let k = 0; k < 4; k++) {
-          const t = ((now / 2600) + k / 4) % 1;
-          const gb = -0.45 + t * 0.9;
-          const ga = -0.12 + (k % 2) * 0.16;
-          ctx.moveTo(...pt(o, ga, gb, 0));
-          ctx.lineTo(...pt(o, ga + 0.08, gb, 0));
-        }
-        ctx.stroke();
+      case 'kopru':
+        drawStream(o, now);
         break;
-      }
       default:
         break;
     }
     if (b.type !== 'kopru') addShadow(o, b);
+    if (b.type === 'ev' && !pal().snow) addDoorPath(o, (b.level || 1) >= 3 ? 0.25 : 0.24);
     if (sky.night > 0.1) groundLights(b, o);
+  }
+
+  /**
+   * Yağmurda boş karelerde su birikintileri: gökyüzünü yansıtan yassı elips ve düşen damlaların
+   * halkaları. Yerleri kare konumundan hesaplanır (her açılışta aynı yerde).
+   */
+  function drawPuddles(now, occupied) {
+    if ((view().weather || 'acik') !== 'yagmur' || pal().snow) return;
+    const { vx, vy, gw, gh, tw } = L;
+    ctx.lineWidth = Math.max(1, tw * 0.012);
+    let n = 0;
+    for (let i = 0; i < 40 && n < 12; i++) {
+      const gx = vx + 0.5 + rand01(i * 3.7 + 11) * (gw - 1);
+      const gy = vy + 0.5 + rand01(i * 5.3 + 17) * (gh - 1);
+      if (occupied.has(`${Math.floor(gx)},${Math.floor(gy)}`)) continue;
+      n++;
+      const q = iso(gx, gy);
+      const r = tw * (0.14 + rand01(i * 2.1) * 0.1);
+      ctx.globalAlpha = 0.45;
+      ellipse(q.x, q.y, r, r * 0.45, '#5f7b96');
+      ctx.globalAlpha = 0.35;
+      ellipse(q.x - r * 0.25, q.y - r * 0.1, r * 0.45, r * 0.12, '#c9dbea');
+      // Damla halkaları: her birikintide farklı zamanda büyüyüp kaybolur.
+      for (let k = 0; k < 2; k++) {
+        const t = ((now / 1100) + rand01(i * 9.1 + k)) % 1;
+        const rx = q.x + (rand01(i * 4.4 + k) - 0.5) * r;
+        ctx.globalAlpha = (1 - t) * 0.7;
+        ctx.strokeStyle = tint('#e2eef8');
+        ctx.beginPath();
+        ctx.ellipse(rx, q.y, r * 0.5 * t + 1, r * 0.22 * t + 0.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /** Köprünün altındaki dere: kıyı, kıyı taşları, akan parıltılar ve kıyı köpüğü; kışın buz. */
+  function drawStream(o, now) {
+    const u = L.tw;
+    const ice = pal().snow;
+    poly([pt(o, -0.3, -0.5, 0), pt(o, 0.3, -0.5, 0), pt(o, 0.3, 0.5, 0), pt(o, -0.3, 0.5, 0)], ice ? '#cfc6b6' : '#b99b6c');
+    poly([pt(o, -0.24, -0.5, 0), pt(o, 0.24, -0.5, 0), pt(o, 0.24, 0.5, 0), pt(o, -0.24, 0.5, 0)], ice ? '#cfe6f2' : '#3f9fd8');
+    // Ortası daha derin (koyu), kıyıya doğru açılır.
+    if (!ice) poly([pt(o, -0.1, -0.5, 0), pt(o, 0.1, -0.5, 0), pt(o, 0.1, 0.5, 0), pt(o, -0.1, 0.5, 0)], '#3489c4');
+    for (let i = 0; i < 6; i++) {
+      const gb = -0.42 + i * 0.17;
+      const side = i % 2 ? 0.27 : -0.27;
+      const [x, y] = pt(o, side, gb, 0);
+      ellipse(x, y, u * 0.035, u * 0.02, i % 3 ? '#9a9286' : '#b5ad9f');
+    }
+    ctx.lineCap = 'round';
+    ctx.lineWidth = Math.max(1, u * 0.02);
+    ctx.beginPath();
+    if (ice) {
+      // Buz çatlakları (sabit)
+      ctx.strokeStyle = tint('#9fc3d8');
+      for (const [a0, b0, a1, b1] of [[-0.18, -0.4, 0.05, -0.15], [0.05, -0.15, -0.02, 0.2], [-0.02, 0.2, 0.18, 0.42], [0.05, -0.15, 0.2, -0.05]]) {
+        ctx.moveTo(...pt(o, a0, b0, 0));
+        ctx.lineTo(...pt(o, a1, b1, 0));
+      }
+      ctx.stroke();
+      return;
+    }
+    // Akıntıyla kayan parıltılar
+    ctx.strokeStyle = tint('#bfe6fb');
+    for (let k = 0; k < 6; k++) {
+      const t = ((now / 2600) + k / 6) % 1;
+      const gb = -0.46 + t * 0.92;
+      const ga = -0.16 + (k % 3) * 0.12;
+      ctx.moveTo(...pt(o, ga, gb, 0));
+      ctx.lineTo(...pt(o, ga + 0.07, gb, 0));
+    }
+    ctx.stroke();
+    // Kıyı köpüğü: iki kıyı boyunca hafifçe titreşen açık çizgi
+    ctx.strokeStyle = tint('#e4f4fc');
+    ctx.globalAlpha = 0.6 + 0.2 * Math.sin(now / 700);
+    ctx.beginPath();
+    for (const ga of [-0.23, 0.23]) {
+      for (let i = 0; i < 5; i++) {
+        const b0 = -0.48 + i * 0.2 + ((now / 5200) % 0.2);
+        ctx.moveTo(...pt(o, ga, b0, 0));
+        ctx.lineTo(...pt(o, ga, Math.min(0.5, b0 + 0.1), 0));
+      }
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
   }
 
   /** Gece fenerlerin ve yanan pencerelerin yere düşen sıcak ışığı (köylülerin altında kalır). */
@@ -1349,10 +1518,18 @@
     const u = L.tw;
     const stone = '#c9c1b2';
     box(o, { a: 0.32, b: 0.32, h: u * 0.11 }, stone, '#ddd6c8');
+    const ice = pal().snow; // Kışın havuz donar, su fışkırmaz; tasın kenarında buz sarkıtları olur.
     const shimmer = 0.5 + 0.5 * Math.sin(now / 500);
-    poly([pt(o, -0.26, -0.26, u * 0.11), pt(o, 0.26, -0.26, u * 0.11), pt(o, 0.26, 0.26, u * 0.11), pt(o, -0.26, 0.26, u * 0.11)], lerpHex('#4aa6dc', '#7cc8ee', shimmer));
+    poly([pt(o, -0.26, -0.26, u * 0.11), pt(o, 0.26, -0.26, u * 0.11), pt(o, 0.26, 0.26, u * 0.11), pt(o, -0.26, 0.26, u * 0.11)], ice ? '#d4eaf5' : lerpHex('#4aa6dc', '#7cc8ee', shimmer));
     box(o, { a: 0.05, b: 0.05, z0: u * 0.11, h: u * 0.3 }, '#e2dccf');
-    box(o, { a: 0.13, b: 0.13, z0: u * 0.41, h: u * 0.05 }, stone, '#6dbbe8');
+    box(o, { a: 0.13, b: 0.13, z0: u * 0.41, h: u * 0.05 }, stone, ice ? '#e2f1f8' : '#6dbbe8');
+    if (ice) {
+      for (const [ga, gb] of [[-0.1, 0.13], [0, 0.13], [0.1, 0.13], [0.13, -0.05], [0.13, 0.06]]) {
+        const [x, y] = pt(o, ga, gb, u * 0.41);
+        poly([[x - u * 0.012, y], [x + u * 0.012, y], [x, y + u * 0.06]], '#e8f6fd');
+      }
+      return u * 0.5;
+    }
     for (let k = 0; k < 8; k++) {
       const ang = (k / 8) * Math.PI * 2;
       const t = ((now / 900) + k / 8) % 1;
@@ -2668,6 +2845,9 @@
       for (const id of spriteCache.keys()) if (!ids.has(id)) spriteCache.delete(id);
     }
     shadowPath = new Path2D();
+    aoInner = new Path2D();
+    aoOuter = new Path2D();
+    dirtPath = new Path2D();
     sunDir = sunShadow();
     for (const b of snap.buildings) {
       const o = iso(b.x + 0.5, b.y + 0.5);
@@ -2675,6 +2855,7 @@
       drawBuildingGround(b, o, now);
     }
     fillShadows();
+    drawPuddles(now, occupied);
     drawCloudShadows(dt);
 
     // Derinliğe göre sıralı çizim: arkadaki önce.
@@ -2767,6 +2948,7 @@
     ctx.restore();
     drawGoldenHour();
     drawNightMood();
+    drawVignette();
     drawFieldShade();
     drawWeather(now);
     // Yazılar en üstte ve çakışmadan yerleştirilir (kamera yakınlaştırınca konumları taşınır).
@@ -2799,6 +2981,19 @@
     ctx.fillStyle = sun;
     ctx.fillRect(0, 0, STAGE_W, STAGE_H);
     ctx.restore();
+  }
+
+  /** Gündüz kenarlarda hafif kararma: göz köye çekilsin. Saydam arka planda çizilmez. */
+  function drawVignette() {
+    const a = 0.2 * (1 - sky.night);
+    if (a < 0.02 || transparent) return;
+    const c0 = iso(L.vx + L.gw / 2, L.vy + L.gh / 2, L.tw * 0.6);
+    const [cx, cy] = camMap(c0.x, c0.y);
+    const g = ctx.createRadialGradient(cx, cy, 480, cx, cy, 1300);
+    g.addColorStop(0, 'rgba(16,24,12,0)');
+    g.addColorStop(1, `rgba(16,24,12,${a})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, STAGE_W, STAGE_H);
   }
 
   /** Gece: köyün üstüne soğuk ay ışığı, ekran kenarlarına yumuşak karanlık (sahne düz görünmesin). */

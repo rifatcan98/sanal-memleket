@@ -1,5 +1,17 @@
 # Değişiklik günlüğü
 
+## 0.14.0 — 2026-12-03 · Zemin, su, yağmur ve kış ayrıntıları
+
+- **Kış zemini:** Karda ok (˅) gibi görünen çimen işaretleri yerine yassı kar tümsekleri.
+- **Yumuşak ızgara:** Adanın kareli deseni yarı saydam; ızgara hissi kalıyor ama göze batmıyor.
+- **Yollar:** Toprak yollarda tekerlek izleri ve çakıllar, meydan çevresinde arnavut kaldırımı.
+  Evlerin kapısından yola kısa toprak patikalar (kışın karla kaplı, görünmez).
+- **Bina dibi gölgesi:** Duvarların yere değdiği ön kenarlarda yumuşak koyuluk; binalar yere oturuyor.
+- **Su:** Köprü altındaki derede kıyı taşları, derin orta kısım, akıntıyla kayan parıltılar ve kıyı
+  köpüğü. Kışın dere ve çeşme donar (buz çatlakları, buz sarkıtları; çeşme fışkırmaz).
+- **Yağmur:** Boş karelerde su birikintileri ve düşen damlaların halkaları.
+- **Vinyet:** Gündüz ekran kenarları hafifçe kararır, göz köye çekilir (saydam arka planda yok).
+
 ## 0.13.0 — 2026-12-03 · Güneşe göre gölgeler, canlı gece, ada kenarı ve ev seviyeleri
 
 - **Güneşe göre gölgeler:** Binaların ve ağaçların gölgesi saate göre döner ve boyu değişir:

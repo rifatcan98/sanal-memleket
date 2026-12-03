@@ -200,6 +200,11 @@ saklar; `since` eskiyse ya da sunucu yeniden başladıysa tam durum döner.
   sıcak ışık ekler (saydam arka planda çizilmez); `shadowUnder` gölgeleri uzatır.
 - `drawFieldShade` TikTok yorumlarının çıktığı alt alanı (y > `FIELD_SHADE_TOP`) yalnızca çizilmiş
   piksellerde koyulaştırır.
+- **Zemin ayrıntıları:** `drawRoadDetail` (tekerlek izi, çakıl), `drawCobbles` (meydan taşları) ve
+  `snowMounds` (kış) zemin önbelleğine çizilir. Her karede: `drawStream` (dere; kışın buz),
+  `drawPuddles` (yalnızca yağmurda, boş karelerde), kapı önü patikaları (`addDoorPath`) ve duvar
+  dibi koyuluğu (`aoInner`/`aoOuter`) gölgelerle birlikte `fillShadows`'ta tek seferde boyanır.
+- **Vinyet:** `drawVignette` gündüz kenarları karartır (gece `drawNightMood`).
 - **Gölgeler:** `sunShadow` saate göre gölge yönünü ve boyunu verir; `addShadow` her binanın
   (`SHADOW` tablosundaki taban ve yükseklikle) gölgesini tek bir yola ekler, `fillShadows` bir kez boyar.
 - **Gece:** `groundLights` fener ve pencere ışığını yere düşürür (zemin katmanında, köylülerin altında);

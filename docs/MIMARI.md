@@ -172,6 +172,16 @@ saklar; `since` eskiyse ya da sunucu yeniden başladıysa tam durum döner.
   çizilir. Düğünde köy hafifçe karartılır, halay alanı ve oyuncular en üste çizilir.
 - **Zemin önbelleği** (`renderGround`): çayır, tarla toprağı ve ada ayrı bir canvas'a çizilir;
   yalnızca görünüm, ışık ya da mevsim değişince yeniden çizilir.
+- **Tarla önbelleği** (`drawField`): başaklar ekin durumu, ışık ya da yerleşim değişince bir kez
+  çizilir; rüzgâr açıksa ince yatay şeritler farklı kaydırılarak kopyalanır.
+- **Bina önbelleği** (`drawBuildingCached`, `renderSprite`): binanın durağan kısmı küçük bir tuvale
+  bir kez çizilir ve her karede kopyalanır. Çizim modu `paint` ile seçilir: `'static'` önbelleğe
+  çizer, `'live'` yalnızca canlı parçaları çizer (diğer komutlar `nullCtx`'e gider). **Animasyonlu
+  ya da her karede değişen bir parça eklerken onu `live(() => { ... })` içine yazın**; `glow` ve
+  `smoke` kendiliğinden canlıdır. Önbellek anahtarı ışık (`tintKey`, `sky.night`), mevsim, konum,
+  kare boyu, ev seviyesi ve çatı rengidir; çizimi başka bir duruma bağlarsanız anahtara ekleyin.
+  Kamera yakınlaştırırken, bina doğarken ve `NO_CACHE` türlerinde (çeşme) önbellek kullanılmaz.
+  Bir karede en fazla `SPRITE_BUDGET` bina yeniden çizilir.
 
 ### Işık, mevsim ve hava
 
@@ -216,7 +226,8 @@ saklar; `since` eskiyse ya da sunucu yeniden başladıysa tam durum döner.
 ### Adres parametreleri
 
 `?bg=transparent` (arka plan saydam), `?guides=1` (TikTok'un kapattığı alanlar), `?saat=22`
-(saati sabitler), `?saat=dongu` (90 saniyede bir gün), `?sessiz=1` (ses yok).
+(saati sabitler), `?saat=dongu` (90 saniyede bir gün), `?sessiz=1` (ses yok), `?onbellek=0`
+(bina önbelleği kapalı; görüntü farkı ararken karşılaştırmak için).
 
 ## Sık yapılacak değişiklikler
 
@@ -227,7 +238,8 @@ saklar; `since` eskiyse ya da sunucu yeniden başladıysa tam durum döner.
    Büyük binaysa `BIG` kümesine de ekleyin.
 3. `overlay/app.js`'te `drawKuyu(o, b, now)` gibi bir çizim fonksiyonu yazıp `DRAW` tablosuna
    ekleyin. `drawFountain` ya da `drawBakery` iyi bir başlangıç örneğidir; çizilen yüksekliği
-   döndürün. Fonksiyon yazılmazsa bina ev gibi görünür.
+   döndürün. Fonksiyon yazılmazsa bina ev gibi görünür. Hareketli parçaları (`now`'a bağlı olanlar)
+   `live(() => { ... })` içine alın; yoksa bina önbelleğinde donup kalırlar.
 4. `config/local.json`'da (ya da varsayılan olacaksa `config/default.json`'da) bir kademenin
    `buildings` listesine yazın.
 5. Panelden o kademede hediye göndererek gündüz, gece ve kış görünümünde kontrol edin.

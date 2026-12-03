@@ -1,5 +1,18 @@
 # Değişiklik günlüğü
 
+## 0.12.0 — 2026-12-03 · Daha akıcı overlay (bina ve tarla önbelleği)
+
+- **Bina önbelleği:** Her binanın durağan kısmı (duvar, çatı, pencere, kontur) bir kez ayrı bir
+  resme çizilip her karede yalnızca kopyalanıyor. Duman, bayrak, değirmen pervanesi, saat kulesinin
+  akrep ve yelkovanı, fırın koru, düğün salonunun kalbi ve ışık hâleleri her karede canlı çiziliyor.
+  Işık, mevsim, ev seviyesi ya da çatı rengi değişince o binanın resmi kendiliğinden yenileniyor.
+  Kamera bir eve yaklaşırken ve yeni bina doğarken binalar önbelleksiz (net) çiziliyor.
+- **Tarla önbelleği:** Alttaki tarlanın binlerce başağı her karede yeniden çizilmiyor; rüzgârda
+  ince şeritler hâlinde dalgalanıyor.
+- 150 binalık bir köyde bir karenin çizimi ortalama 8 ms'den 2 ms civarına indi. Bu, yeni görsel
+  detaylar eklemek için pay bırakıyor ve zayıf bilgisayarlarda OBS'i rahatlatıyor.
+- Sorun olursa overlay adresine `?onbellek=0` eklenerek bina önbelleği kapatılabilir.
+
 ## 0.11.0 — 2026-12-03 · Daha okunur ve sıcak köy görünümü
 
 - **Köylü boyu:** Köylüler artık evler kadar büyük değil, evlerin yaklaşık üçte ikisi boyunda.

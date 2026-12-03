@@ -364,3 +364,48 @@ test('!çatı komutu evi olanın çatı rengini değiştirir, evi olmayana bilgi
   assert.equal(reset.find((e) => e.type === 'roof').hex, null);
   assert.equal(s.buildings[0].roofColor, undefined);
 });
+
+test('büyük harfli ve ASCII yazılan Türkçe komutlar tanınır, metin ve köy adı korunur', () => {
+  const s = fresh();
+  v.handleGift(s, config, { uid: 'ali', nick: 'Ali', diamonds: 50 }, T0);
+  v.closeWeek(s, T0);
+
+  // !CATI mor
+  const cati = v.handleChat(s, config, { uid: 'ali', nick: 'Ali', text: '!CATI mor' }, T0);
+  assert.equal(cati.find((e) => e.type === 'roof').color, 'mor');
+  assert.equal(s.buildings[0].roofColor, v.ROOF_COLORS.mor.hex);
+  assert.equal(cati.find((e) => e.type === 'say').text, '!CATI mor');
+
+  // !çatı SARI ve !cati sari aynı rengi verir
+  const sari1 = v.handleChat(s, config, { uid: 'ali', nick: 'Ali', text: '!çatı SARI' }, T0);
+  assert.equal(sari1.find((e) => e.type === 'roof').color, 'sari');
+  const sari2 = v.handleChat(s, config, { uid: 'ali', nick: 'Ali', text: '!cati sari' }, T0);
+  assert.equal(sari2.find((e) => e.type === 'roof').color, 'sari');
+
+  // !EVIM
+  const evim = v.handleChat(s, config, { uid: 'ali', nick: 'Ali', text: '!EVIM' }, T0);
+  assert.equal(evim.find((e) => e.type === 'home').buildingId, s.buildings[0].id);
+
+  // !NEREDEYIM
+  const neredeyim = v.handleChat(s, config, { uid: 'ali', nick: 'Ali', text: '!NEREDEYIM' }, T0);
+  assert.equal(neredeyim.find((e) => e.type === 'find').uid, 'ali');
+
+  // !ISIM Yeni Ad (muhtar olarak) — köy adının Türkçe harfleri ve büyük/küçük biçimi korunur
+  const isim = v.handleChat(s, config, { uid: 'ali', nick: 'Ali', text: '!ISIM Çiçekli Köy' }, T0);
+  assert.equal(isim.find((e) => e.type === 'rename').name, 'Çiçekli Köy');
+  assert.equal(s.name, 'Çiçekli Köy');
+
+  // !KADIN 2 ve !Kız
+  const kadin = v.handleChat(s, config, { uid: 'ayse', nick: 'Ayşe', text: '!KADIN 2' }, T0);
+  assert.equal(kadin.find((e) => e.type === 'look').gender, 'k');
+  assert.equal(kadin.find((e) => e.type === 'look').model, 2);
+
+  const kiz = v.handleChat(s, config, { uid: 'zeynep', nick: 'Zeynep', text: '!Kız' }, T0);
+  assert.equal(kiz.find((e) => e.type === 'look').gender, 'k');
+
+  // joinKeywords de büyük/ASCII farkını tolere eder
+  const cfg = { ...config, chat: { ...config.chat, joinKeywords: ['KÖY'] } };
+  const s2 = v.createState(cfg, T0);
+  v.handleChat(s2, cfg, { uid: 'can', nick: 'Can', text: 'KOY selam' }, T0);
+  assert.ok(s2.villagers.can);
+});

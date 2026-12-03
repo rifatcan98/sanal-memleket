@@ -488,18 +488,19 @@
     const key = `${L.viewKey}|${L.tw.toFixed(2)}|${tintKey}|${pixelRatio}|${JSON.stringify(plazaGrid())}|${transparent}|${currentSeason()}`;
     if (key === groundKey) return;
     groundKey = key;
-    groundCv.width = canvas.width;
-    groundCv.height = canvas.height;
+    groundCv.width = Math.round(STAGE_W * pixelRatio);
+    groundCv.height = Math.round(STAGE_H * pixelRatio);
     const g = groundCv.getContext('2d');
     g.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     g.clearRect(0, 0, STAGE_W, STAGE_H);
+    const prevCtx = ctx;
     ctx = g;
     try {
       if (!transparent) drawMeadow();
       drawFieldSoil();
       drawIsland();
     } finally {
-      ctx = mainCtx;
+      ctx = prevCtx;
     }
   }
 
@@ -2819,7 +2820,25 @@
       g.fillStyle = '#6fae52';
       g.fillRect(0, 0, STAGE_W, STAGE_H);
     }
-    g.drawImage(canvas, 0, 0, STAGE_W, STAGE_H);
+    if (snap && L) {
+      // Panel önizlemesi küçük olduğu için pixelRatio düşük olabilir; kartpostalı
+      // geçici olarak tam 1080×1920 (pixelRatio = 1) çözünürlükte ayrı tuvale çiz.
+      const prevCtx = ctx;
+      const prevRatio = pixelRatio;
+      ctx = g;
+      pixelRatio = 1;
+      groundKey = '';
+      try {
+        updateSky();
+        drawWorld(performance.now(), 0);
+      } finally {
+        ctx = prevCtx;
+        pixelRatio = prevRatio;
+        groundKey = '';
+      }
+    } else {
+      g.drawImage(canvas, 0, 0, STAGE_W, STAGE_H);
+    }
     if (snap) {
       // Kartpostal üst başlığı (HTML HUD tuvalde olmadığı için özet şeridi burada çizilir).
       const x = 44;

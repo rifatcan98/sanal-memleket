@@ -33,25 +33,44 @@ const LOOKS = {
 };
 const GENDER_LABEL = { e: 'erkek', k: 'kadın' };
 
+/**
+ * Komut, renk ve katılım kelimesi karşılaştırmaları için metni sadeleştirir
+ * (Türkçe I/ı ve aksan farklarını giderir). Yalnızca eşleştirmede kullanılır;
+ * ekranda gösterilen yorum metni ve köy adı değiştirilmez.
+ */
+function normalizeCommand(value) {
+  return String(value ?? '')
+    .toLocaleLowerCase('tr')
+    .replace(/ı/g, 'i')
+    .replace(/ç/g, 'c')
+    .replace(/ğ/g, 'g')
+    .replace(/ö/g, 'o')
+    .replace(/ş/g, 's')
+    .replace(/ü/g, 'u')
+    .replace(/\u0307/g, '');
+}
+
 /** Ev çatı renkleri: izleyici !çatı <renk> yazarak evinin çatısını boyar. */
 const ROOF_COLORS = {
-  kirmizi: { label: 'kırmızı', hex: '#c7483b', aliases: ['kırmızı', 'kirmizi', 'al'] },
+  kirmizi: { label: 'kırmızı', hex: '#c7483b', aliases: ['kırmızı', 'al'] },
   mavi:    { label: 'mavi',    hex: '#4674a8', aliases: ['mavi', 'lacivert'] },
-  yesil:   { label: 'yeşil',   hex: '#458760', aliases: ['yeşil', 'yesil'] },
+  yesil:   { label: 'yeşil',   hex: '#458760', aliases: ['yeşil'] },
   turuncu: { label: 'turuncu', hex: '#d47934', aliases: ['turuncu', 'kiremit'] },
   mor:     { label: 'mor',     hex: '#7d56a3', aliases: ['mor', 'lila', 'eflatun'] },
-  pembe:   { label: 'pembe',   hex: '#c96288', aliases: ['pembe', 'gül', 'gul'] },
-  sari:    { label: 'sarı',    hex: '#cfa032', aliases: ['sarı', 'sari', 'altın', 'altin'] },
+  pembe:   { label: 'pembe',   hex: '#c96288', aliases: ['pembe', 'gül'] },
+  sari:    { label: 'sarı',    hex: '#cfa032', aliases: ['sarı', 'altın'] },
   siyah:   { label: 'antrasit', hex: '#3d4552', aliases: ['siyah', 'gri', 'antrasit', 'koyu'] },
 };
 
-const ROOF_RESET = new Set(['otomatik', 'varsayılan', 'varsayilan', 'normal', 'sıfırla', 'sifirla']);
+const ROOF_RESET = new Set(['otomatik', 'varsayilan', 'normal', 'sifirla']);
 
 function resolveRoofColor(input) {
-  const raw = String(input || '').trim().toLocaleLowerCase('tr');
+  const raw = normalizeCommand(input).trim();
   if (!raw) return null;
   for (const [key, info] of Object.entries(ROOF_COLORS)) {
-    if (key === raw || info.aliases.includes(raw)) return { key, ...info };
+    if (normalizeCommand(key) === raw || info.aliases.some((a) => normalizeCommand(a) === raw)) {
+      return { key, ...info };
+    }
   }
   return null;
 }
@@ -266,7 +285,7 @@ function setRoofColor(state, { uid, nick, color }, now = Date.now()) {
     events.push({ type: 'roof_none', uid: villager.uid, nick: villager.nick });
     return events;
   }
-  const raw = color === null || color === undefined ? '' : String(color).trim().toLocaleLowerCase('tr');
+  const raw = color === null || color === undefined ? '' : normalizeCommand(color).trim();
   if (color === null || ROOF_RESET.has(raw)) {
     for (const h of houses) {
       delete h.roofColor;
@@ -512,10 +531,10 @@ function tick(state, now = Date.now()) {
 function handleChat(state, config, { uid, nick, text }, now = Date.now()) {
   const events = [];
   const comment = String(text || '').trim();
-  const keywords = (config.chat.joinKeywords || []).map((k) => k.toLocaleLowerCase('tr'));
-  const lower = comment.toLocaleLowerCase('tr');
+  const keywords = (config.chat.joinKeywords || []).map(normalizeCommand).filter(Boolean);
+  const normalized = normalizeCommand(comment);
   const alreadyIn = Boolean(state.villagers[String(uid || '').trim()]);
-  const wantsJoin = keywords.length === 0 || keywords.some((k) => lower.includes(k));
+  const wantsJoin = keywords.length === 0 || keywords.some((k) => normalized.includes(k));
 
   state.totals.comments += 1;
   if (state.session) state.session.comments += 1;
@@ -559,19 +578,19 @@ function handleChat(state, config, { uid, nick, text }, now = Date.now()) {
     }
   }
 
-  const female = (config.chat.femaleCommands || ['!kadın', '!kadin', '!kız', '!kiz']).map((c) => c.toLocaleLowerCase('tr'));
-  const male = (config.chat.maleCommands || ['!erkek', '!adam']).map((c) => c.toLocaleLowerCase('tr'));
-  const [word, arg] = lower.split(/\s+/);
+  const female = (config.chat.femaleCommands || ['!kadın', '!kız']).map(normalizeCommand);
+  const male = (config.chat.maleCommands || ['!erkek', '!adam']).map(normalizeCommand);
+  const [word, arg] = normalized.split(/\s+/);
   if (female.includes(word) || male.includes(word)) {
     events.push(...setLook(state, { uid, nick, gender: female.includes(word) ? 'k' : 'e', model: arg }, now));
   }
 
-  const roofCmds = (config.chat.roofCommands || ['!çatı', '!cati']).map((c) => c.toLocaleLowerCase('tr'));
+  const roofCmds = (config.chat.roofCommands || ['!çatı']).map(normalizeCommand);
   if (roofCmds.includes(word)) {
     events.push(...setRoofColor(state, { uid, nick, color: arg }, now));
   }
 
-  const find = (config.chat.findCommands || ['!ben', '!neredeyim']).map((c) => c.toLocaleLowerCase('tr'));
+  const find = (config.chat.findCommands || ['!ben', '!neredeyim']).map(normalizeCommand);
   if (find.includes(word)) {
     const v = touchVillager(state, uid, nick, now);
     if (v) {
@@ -583,8 +602,8 @@ function handleChat(state, config, { uid, nick, text }, now = Date.now()) {
     }
   }
 
-  const home = (config.chat.homeCommand || '!evim').toLocaleLowerCase('tr');
-  if (lower === home || lower.startsWith(home + ' ')) {
+  const home = normalizeCommand(config.chat.homeCommand || '!evim');
+  if (normalized === home || normalized.startsWith(home + ' ')) {
     const id = String(uid || '').trim();
     const nickName = cleanName(nick || id) || 'Köylü';
     const own = state.buildings
@@ -598,10 +617,12 @@ function handleChat(state, config, { uid, nick, text }, now = Date.now()) {
   }
 
   const cmd = config.chat.renameCommand;
-  if (cmd && lower.startsWith(cmd.toLocaleLowerCase('tr') + ' ')) {
+  const renameNorm = cmd ? normalizeCommand(cmd) : '';
+  if (renameNorm && normalized.startsWith(renameNorm + ' ')) {
     const id = String(uid || '').trim();
     if (state.muhtar && state.muhtar.uid === id) {
-      const newName = cleanName(comment.slice(cmd.length), config.chat.maxVillageNameLength);
+      const rawAfterCmd = cmd.includes(' ') ? comment.slice(cmd.length) : comment.replace(/^\S+/, '');
+      const newName = cleanName(rawAfterCmd, config.chat.maxVillageNameLength);
       if (newName) {
         state.name = newName;
         events.push({ type: 'rename', name: newName, by: state.muhtar.nick });
@@ -881,6 +902,7 @@ module.exports = {
   createState,
   migrate,
   cleanName,
+  normalizeCommand,
   handleChat,
   handleLike,
   handleGift,

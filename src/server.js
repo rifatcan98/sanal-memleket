@@ -101,9 +101,27 @@ function isPublicPath(method, pathname) {
 
 function createServer({ config, dataFile, logger = console }) {
   const clients = new Set();
+  const dropClient = (res) => {
+    clients.delete(res);
+    try {
+      res.destroy();
+    } catch {
+      /* zaten kapalı */
+    }
+  };
   const broadcast = (message) => {
     const line = `data: ${JSON.stringify(message)}\n\n`;
-    for (const res of clients) res.write(line);
+    for (const res of [...clients]) {
+      try {
+        if (res.writableEnded || res.destroyed) {
+          clients.delete(res);
+          continue;
+        }
+        res.write(line);
+      } catch {
+        dropClient(res);
+      }
+    }
   };
 
   const store = new Store(dataFile, config);
@@ -129,10 +147,10 @@ function createServer({ config, dataFile, logger = console }) {
   };
 
   const server = http.createServer(async (req, res) => {
-    const url = new URL(req.url, 'http://localhost');
-    const key = `${req.method} ${url.pathname}`;
-
     try {
+      const url = new URL(req.url, 'http://localhost');
+      const key = `${req.method} ${url.pathname}`;
+
       if (isRemote(req) && !isPublicPath(req.method, url.pathname)) {
         // Yönetim paneli ve API yalnızca yayıncının bilgisayarından kullanılabilir.
         return sendJson(res, 403, { ok: false, error: 'Bu sayfa yalnızca yayıncının bilgisayarından açılabilir.' });
@@ -149,11 +167,25 @@ function createServer({ config, dataFile, logger = console }) {
         });
         res.write(`retry: 2000\n\ndata: ${JSON.stringify({ events: [{ type: 'hello' }], snapshot: game.snapshot() })}\n\n`);
         clients.add(res);
-        const ping = setInterval(() => res.write(': ping\n\n'), 25000);
-        req.on('close', () => {
+        let closed = false;
+        const cleanup = () => {
+          if (closed) return;
+          closed = true;
           clearInterval(ping);
           clients.delete(res);
-        });
+        };
+        const ping = setInterval(() => {
+          try {
+            if (res.writableEnded || res.destroyed) return cleanup();
+            res.write(': ping\n\n');
+          } catch {
+            cleanup();
+            dropClient(res);
+          }
+        }, 25000);
+        req.on('close', cleanup);
+        res.on('close', cleanup);
+        res.on('error', cleanup);
         return;
       }
       if (key === 'GET /api/state') return sendJson(res, 200, game.snapshot());
@@ -212,7 +244,7 @@ async function main() {
   const host = process.env.HOST || '127.0.0.1';
   const port = parsePort(process.env.PORT);
   const dataFile = path.resolve(ROOT, process.env.DATA_FILE || 'data/koy.json');
-  const { server, game } = createServer({ config, dataFile });
+  const { server, game, clients } = createServer({ config, dataFile });
 
   game.start();
   server.listen(port, host, () => {
@@ -232,6 +264,13 @@ async function main() {
     console.log('\n[sunucu] Kapatılıyor, köy kaydediliyor...');
     tiktok.stop();
     game.stop();
+    for (const res of [...clients]) {
+      try {
+        res.end();
+      } catch {
+        /* zaten kapalı */
+      }
+    }
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(0), 2000).unref();
   };

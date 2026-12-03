@@ -1,5 +1,21 @@
 # Değişiklik günlüğü
 
+## 0.8.3 — 2026-12-03 · Yayın kararlılığı ve küçük düzeltmeler
+
+- **Sunucu kararlılığı:** Tünelden ya da dışarıdan gelen bozuk URL istekleri sunucuyu çökertmek
+  yerine 400 döner; kopan bir overlay/panel bağlantısı diğer açık ekranlara olay gitmesini engellemez
+  ve sunucu kapanırken açık bağlantılar temizce sonlandırılır.
+- **Windows kayıt güvenliği:** Antivirüs veya eşitleme araçlarının dosyayı anlık kilitlemesi
+  durumunda kayıt işlemi tekrar denenir ve hata sunucuyu kapatmaz.
+- **TikTok olay koruması:** Beklenmedik ya da eksik TikTok olayları canlı yayını durdurmak yerine
+  günlüğe yazılır.
+- **Uzun yayın performansı:** Overlay'de süresi dolan isim ve animasyon kayıtları temizlenir;
+  saatler süren kalabalık yayınlarda bellek ve işlemci kullanımı büyümez.
+- **Panel ve komut düzeltmeleri:** `!kadın` / `!erkek` sonrası yönetim panelindeki izleyici
+  listesindeki rozet anında güncellenir; katılım kelimesi açıkken `!ben` yazan yeni köylü oturum
+  sayacına eklenir; yüksek beğeni sayıları tek adımda hesaplanır; `baslat.bat` `.env` içindeki
+  `PORT` değerindeki tırnak ve boşlukları temizler.
+
 ## Belgeler — 2026-12-03 · Geliştiriciler için
 
 - [CONTRIBUTING.md](CONTRIBUTING.md): geliştirme ortamı, testler, değişmemesi gereken kurallar

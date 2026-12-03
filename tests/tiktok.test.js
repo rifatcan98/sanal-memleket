@@ -39,3 +39,9 @@ test('seri olmayan hediye hemen işlenir, 2.x giftDetails alanları okunur', () 
   assert.equal(g.diamonds, 100);
   assert.equal(g.giftName, 'Büyük');
 });
+
+test('boş ya da eksik TikTok olayları hata fırlatmaz', () => {
+  assert.equal(normalizeChat(null).uid, '');
+  assert.equal(normalizeLike(undefined).count, 1);
+  assert.equal(normalizeGift(null).diamonds, 0);
+});

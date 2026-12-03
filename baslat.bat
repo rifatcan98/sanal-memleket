@@ -22,6 +22,9 @@ if not exist .env (
 
 set "PANEL_PORT=3000"
 for /f "usebackq tokens=1,* delims==" %%a in (".env") do if /i "%%a"=="PORT" if not "%%b"=="" set "PANEL_PORT=%%b"
+set "PANEL_PORT=%PANEL_PORT:"=%"
+set "PANEL_PORT=%PANEL_PORT: =%"
+if "%PANEL_PORT%"=="" set "PANEL_PORT=3000"
 
 echo Yonetim paneli birazdan tarayicida acilacak: http://127.0.0.1:%PANEL_PORT%/admin/
 start "" /min cmd /c "timeout /t 2 /nobreak >nul & start http://127.0.0.1:%PANEL_PORT%/admin/"

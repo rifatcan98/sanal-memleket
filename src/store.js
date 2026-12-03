@@ -38,7 +38,11 @@ class Store {
     if (this.timer) return;
     this.timer = setTimeout(() => {
       this.timer = null;
-      this.saveNow();
+      try {
+        this.saveNow();
+      } catch (err) {
+        console.error('[kayıt] Köy kaydedilemedi:', err.message);
+      }
     }, this.debounceMs);
   }
 
@@ -49,17 +53,49 @@ class Store {
     }
     const tmp = `${this.filePath}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(this.state, null, 2));
-    fs.renameSync(tmp, this.filePath);
+    this.replaceFile(tmp, this.filePath);
     this.dailyBackup();
   }
 
+  /**
+   * Windows'ta antivirüs ya da eşitleme araçları hedef dosyayı anlık kilitleyebilir;
+   * yeniden adlandırma EPERM/EACCES/EBUSY verirse kısa süre tekrar dener, yine olmazsa kopyalar.
+   */
+  replaceFile(tmp, target) {
+    let lastErr = null;
+    for (let i = 0; i < 3; i++) {
+      try {
+        fs.renameSync(tmp, target);
+        return;
+      } catch (err) {
+        lastErr = err;
+        if (!['EPERM', 'EACCES', 'EBUSY'].includes(err.code)) throw err;
+      }
+    }
+    try {
+      fs.copyFileSync(tmp, target);
+      try {
+        fs.unlinkSync(tmp);
+      } catch {
+        /* geçici dosya sonraki kayıtta üzerine yazılır */
+      }
+    } catch {
+      throw lastErr;
+    }
+  }
+
   dailyBackup() {
-    const day = new Date().toISOString().slice(0, 10);
-    const dir = path.join(path.dirname(this.filePath), 'yedekler');
-    const target = path.join(dir, `koy-${day}.json`);
-    if (fs.existsSync(target)) return;
-    fs.mkdirSync(dir, { recursive: true });
-    fs.copyFileSync(this.filePath, target);
+    try {
+      if (!fs.existsSync(this.filePath)) return;
+      const day = new Date().toISOString().slice(0, 10);
+      const dir = path.join(path.dirname(this.filePath), 'yedekler');
+      const target = path.join(dir, `koy-${day}.json`);
+      if (fs.existsSync(target)) return;
+      fs.mkdirSync(dir, { recursive: true });
+      fs.copyFileSync(this.filePath, target);
+    } catch (err) {
+      console.error('[kayıt] Günlük yedek alınamadı:', err.message);
+    }
   }
 }
 

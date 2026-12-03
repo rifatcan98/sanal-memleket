@@ -1,5 +1,29 @@
 # Değişiklik günlüğü
 
+## 0.18.0 — 2026-12-03 · Güncel belgeler, belge uyum testi ve yeni ekran görüntüleri
+
+- **Yeni ekran görüntüleri:** README'deki görüntüler 0.5.0'dan kalmaydı. Güncel görünümle
+  (gölgeler, ortak görev çubuğu, düğün bayrakları) yenilendi. Artık `npm run ekran-goruntuleri`
+  geçici bir örnek köy kurup ikisini de yeniden üretir; gerçek köye dokunmaz.
+- **Belge uyum testi (`tests/docs.test.js`):** `npm test` artık belgelerin kodla uyumunu da
+  dener: sürüm numarası `package.json`, `package-lock.json` ve CHANGELOG'da aynı mı; her API
+  ucu, olay, overlay adres parametresi ve test dosyası belgede yazıyor mu; belgede adı geçen
+  fonksiyonlar kodda hâlâ var mı. İlk çalıştırmada 5 eski / eksik bilgi buldu, hepsi düzeltildi.
+- **Belgeler güncellendi:**
+  - README: yeni görsel özellikler, `!neredeyim`, büyük binada havai fişek, isimlerin güncel
+    öncelik sırası, eksik ayarlar (`chat.findCommands`, `chat.renameCommand`, `village.maxDecor`,
+    `likes`, `dugun.durationSeconds`), proje yapısı ve yol haritası.
+  - `docs/MIMARI.md`: `/overlay/poll` API tablosunda, kayıt ve belge testleri test tablosunda.
+    Kaldırılmış `shadowUnder` yerine `sunShadow` yazıldı. Tünelden açık uçlar API bölümünde.
+  - `overlay/app.js` başındaki açıklamaya `?sessiz=1` ve `?kamera=sabit` eklendi.
+- **Kurallar:** CONTRIBUTING, AGENTS ve CLAUDE'a şunlar eklendi:
+  - `package-lock.json` sürümü de artırılır.
+  - PR'dan önce `main` birleştirilir; aynı anda açık PR'lar aynı sürüm numarasını almaz.
+  - Yeni görsel özellik README'ye yazılır; görünüm değişince ekran görüntüleri yenilenir.
+  - Geçen PR otomatik birleştiği için yarım iş taslak PR olarak açılır.
+- **`baslat.bat`:** Node.js 22.9'dan eskiyse anlaşılır bir uyarı verip durur. Önceden sunucu
+  `bad option: --env-file-if-exists` hatasıyla kapanıyordu.
+
 ## 0.17.1 — 2026-12-03 · Overlay kontrolü GitHub'da gerçekten çalışıyor
 
 - **Overlay kontrolü artık atlanmıyor:** GitHub'daki PR kontrolleri Playwright'ı ve Chromium'u

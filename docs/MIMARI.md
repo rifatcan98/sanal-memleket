@@ -29,6 +29,8 @@ flowchart LR
 | `overlay/` | 1080×1920 sabit sahne; izometrik köy çizimi, gece-gündüz, mevsim, ses, kamera, isim yerleşimi, bildirimler (ayrıntı aşağıda). |
 | `admin/` | Yönetim ve test paneli. |
 | `config/default.json` | Varsayılan ayarlar. Değişiklikler `config/local.json`'a yazılır. |
+| `scripts/ekran-goruntuleri.mjs` | README görüntülerini (`docs/ekran.png`, `docs/dugun.png`) geçici bir örnek köyden üretir (`npm run ekran-goruntuleri`, Playwright gerekir). |
+| `.github/workflows/` | PR'larda testler (`pr-kontrolleri.yml`) ve geçen PR'ı otomatik birleştirme (`pr-otomatik-birlestir.yml`). |
 
 ## Oyun kuralları (`src/village.js`)
 
@@ -89,13 +91,15 @@ Sunucu her değişiklikte `/events` akışına `{ events: [...], snapshot: {...}
 
 ## API
 
-Sunucu yalnızca `127.0.0.1`'de dinler. `POST` istekleri `Content-Type: application/json` olmalı
+Sunucu yalnızca `127.0.0.1`'de dinler. Tünelden (uzak) gelen isteklere yalnızca `/`, `/overlay/…` ve
+`/events` açıktır; aşağıdaki diğer uçlar yalnızca bu bilgisayardan çalışır. `POST` istekleri `Content-Type: application/json` olmalı
 ve başka bir siteden (`Origin`) gelmemelidir; bu, açık bir web sayfasının sahte hediye
 göndermesini engeller.
 
 | Uç | Açıklama |
 | --- | --- |
 | `GET /events` | Canlı olay akışı (SSE) |
+| `GET /overlay/poll?since=<seq>` | Akış çalışmazsa overlay'in saniyede bir sorduğu yedek uç (aşağıda *Veri akışı*); tünelden de açıktır |
 | `GET /api/state` | Güncel durum |
 | `GET /api/config` | Hediye kademeleri, hedefler, sohbet ayarları |
 | `GET /api/export` | Köy kaydını JSON olarak indirir |
@@ -197,7 +201,7 @@ saklar; `since` eskiyse ya da sunucu yeniden başladıysa tam durum döner.
   `glow()` ile çizilir, `tint`'ten geçmez. Yeni bir renk eklerken `poly(pts, '#rrggbb')` kullanın.
 - `pal()` mevsimin renk paletini verir (`PALETTES`); kışın çatılara kar `gable`/`pyramid` içinde eklenir.
 - Sabah ve akşamüstü (`sky.warm`) `drawGoldenHour` sahneye pembe alt ton ve güneş köşesinden
-  sıcak ışık ekler (saydam arka planda çizilmez); `shadowUnder` gölgeleri uzatır.
+  sıcak ışık ekler (saydam arka planda çizilmez); gölgeler `sunShadow` ile uzar (aşağıda).
 - `drawFieldShade` TikTok yorumlarının çıktığı alt alanı (y > `FIELD_SHADE_TOP`) yalnızca çizilmiş
   piksellerde koyulaştırır.
 - **Zemin ayrıntıları:** `drawRoadDetail` (tekerlek izi, çakıl), `drawCobbles` (meydan taşları) ve
@@ -326,9 +330,17 @@ npm.cmd run test:overlay
 | Test | Ne dener |
 | --- | --- |
 | `tests/village.test.js` | Oyun kuralları: hediyeler, ev seviyeleri, komutlar, ortak görev, yayın özeti, kayıt uyumu |
-| `tests/tiktok.test.js` | TikTok olaylarının tek biçime çevrilmesi, seri hediyeler |
-| `tests/server.test.js` | Tünelden gelen isteklerin yalnızca overlay'e erişebildiği |
+| `tests/tiktok.test.js` | TikTok olaylarının tek biçime çevrilmesi, seri hediyeler, eksik olaylar |
+| `tests/server.test.js` | Tünelden gelen isteklerin yalnızca overlay'e erişebildiği, bozuk istekler, kopan canlı akış, `/overlay/poll` |
+| `tests/store.test.js` | Kaydın atomik yazılması, günlük yedek, Windows dosya kilidi (`EPERM`) durumları |
+| `tests/docs.test.js` | Belgeler kodla uyumlu mu: sürüm numaraları, API uçları, olaylar, adres parametreleri, test listesi, belgede adı geçen fonksiyonlar |
 | `tests/overlay.smoke.mjs` | Overlay'i gerçek tarayıcıda (Playwright) açıp JS hatası olmadığını kontrol eder; Playwright yoksa yerelde atlanır, `CI=true` iken başarısız olur |
 
 Görünüm ve panel ayrıca elle (panelin senaryolarıyla, farklı saat, mevsim ve havada) kontrol edilir.
+GitHub'da her PR'da `npm test` ve `npm run test:overlay` çalışır (`.github/workflows/pr-kontrolleri.yml`);
+geçen PR otomatik birleştirilir (`pr-otomatik-birlestir.yml`).
+
+`tests/docs.test.js` kırılırsa kodu değil belgeyi düzeltin: yeni uç, olay, adres parametresi ya da
+test dosyası eklediyseniz bu belgeye yazın; bir fonksiyonu silip adını değiştirdiyseniz belgede de
+değiştirin; sürümü artırdıysanız `package-lock.json`'daki iki `version` satırını da güncelleyin.
 Katkı kuralları için [CONTRIBUTING.md](../CONTRIBUTING.md).

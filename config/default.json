@@ -29,6 +29,10 @@
     "findCommands": [
       "!ben",
       "!neredeyim"
+    ],
+    "roofCommands": [
+      "!çatı",
+      "!cati"
     ]
   },
   "likes": {

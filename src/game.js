@@ -88,6 +88,11 @@ class Game {
     this.emit(village.setLook(this.state, payload));
   }
 
+  /** Evi olan izleyicinin çatı rengini değiştirir. */
+  setRoofColor(payload) {
+    this.emit(village.setRoofColor(this.state, payload));
+  }
+
   /** Yayın istatistiklerini sıfırlar (yayına başlarken). */
   startSession() {
     this.emit(village.startSession(this.state));

@@ -320,3 +320,47 @@ test('çok yüksek beğeni sayısı hızlı hesaplanır ve sıfır adım ayarın
   const e2 = v.handleLike(s2, badCfg, { uid: 'a', count: 500 }, T0);
   assert.equal(e2.find((x) => x.type === 'crop').progress, 0);
 });
+
+test('önceki yayında evi olan izleyici yeni yayında ilk yorumda bir kez karşılanır', () => {
+  const s = fresh();
+  v.handleGift(s, config, { uid: 'ayse', nick: 'Ayşe', diamonds: 30 }, T0);
+  v.handleGift(s, config, { uid: 'ayse', nick: 'Ayşe', diamonds: 30 }, T0 + 100);
+  // Aynı yayında hemen yazınca "geri döndü" bildirimi çıkmamalı.
+  const same = v.handleChat(s, config, { uid: 'ayse', nick: 'Ayşe', text: 'selam' }, T0 + 200);
+  assert.ok(!same.some((e) => e.type === 'welcome_back'));
+
+  // Yeni yayın oturumu başlayınca ilk yorumda bir kez karşılanır.
+  v.startSession(s, T0 + 3600 * 1000);
+  const first = v.handleChat(s, config, { uid: 'ayse', nick: 'Ayşe', text: 'merhaba' }, T0 + 3600 * 1000 + 10);
+  const wb = first.find((e) => e.type === 'welcome_back');
+  assert.ok(wb);
+  assert.equal(wb.buildingType, 'ev');
+  assert.equal(wb.level, 2);
+
+  // Aynı oturumdaki ikinci yorumda tekrar karşılanmaz.
+  const second = v.handleChat(s, config, { uid: 'ayse', nick: 'Ayşe', text: 'nasılsınız' }, T0 + 3600 * 1000 + 20);
+  assert.ok(!second.some((e) => e.type === 'welcome_back'));
+
+  // Eski kayıttan (welcomed alanı olmayan) geçişte dizi tamamlanır.
+  const migrated = v.migrate({ ...s, session: { startedAt: T0 } }, config, T0);
+  assert.deepEqual(migrated.session.welcomed, []);
+});
+
+test('!çatı komutu evi olanın çatı rengini değiştirir, evi olmayana bilgi döner', () => {
+  const s = fresh();
+  const none = v.handleChat(s, config, { uid: 'ali', nick: 'Ali', text: '!çatı mavi' }, T0);
+  assert.ok(none.some((e) => e.type === 'roof_none' && e.uid === 'ali'));
+
+  v.handleGift(s, config, { uid: 'ali', nick: 'Ali', diamonds: 30 }, T0);
+  const help = v.handleChat(s, config, { uid: 'ali', nick: 'Ali', text: '!çatı' }, T0);
+  assert.ok(help.some((e) => e.type === 'roof_help' && e.colors.length > 0));
+
+  const painted = v.handleChat(s, config, { uid: 'ali', nick: 'Ali', text: '!çatı mavi' }, T0);
+  const roofEv = painted.find((e) => e.type === 'roof');
+  assert.equal(roofEv.color, 'mavi');
+  assert.equal(s.buildings[0].roofColor, v.ROOF_COLORS.mavi.hex);
+
+  const reset = v.handleChat(s, config, { uid: 'ali', nick: 'Ali', text: '!cati varsayılan' }, T0);
+  assert.equal(reset.find((e) => e.type === 'roof').hex, null);
+  assert.equal(s.buildings[0].roofColor, undefined);
+});

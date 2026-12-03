@@ -22,6 +22,8 @@ izleyicinin evi ertesi gün de yerinde durur.
 | `!evim` yazar | Kamera o kişinin evine yaklaşır, ev parlar ve adı görünür |
 | `!ben` yazar | Kamera o kişinin köylüsüne yaklaşır, köylünün altında halka ve üstünde ok çıkar |
 | `!kadın` / `!erkek` yazar (ör. `!kadın 3`) | Köylüsü kadın ya da erkek olur; numara 6 modelden birini seçer |
+| `!çatı <renk>` yazar (ör. `!çatı mavi`) | Evi olan izleyicinin evinin çatısı seçtiği renge boyanır (kırmızı, mavi, yeşil, turuncu, mor, pembe, sarı, siyah, varsayılan) |
+| Önceki yayından evi olan izleyici yeni yayında ilk kez yazar | Overlay'de bir kez *"hoş geldin, evin/konağın seni bekliyordu"* bildirimi çıkar |
 | Büyük hediye (100+ elmas) | Köy meydanı, köprü veya düğün salonu yapılır |
 | Haftanın en çok destek vereni olur | **Muhtar** seçilir, `!isim Yeni Ad` yazarak köyün adını değiştirebilir |
 | Herkes birlikte beğeni gönderir | **Haftalık ortak görev** dolar; köye yel değirmeni, okul ya da hamam yapılır |
@@ -173,7 +175,11 @@ ilan etmek ve düğünü elle başlatmak buradan yapılır.
   oranı ve bulut gölgesi, baca dumanı, ateş böcekleri, rüzgâr efektleri buradan açılıp kapanır.
 - **Yayıncı hediyesi:** Seçili izleyiciye (canlı yayından gelenler listede 🏠 ile görünür) ödeme
   olmadan ev verir ya da evini büyütür. Haftalık sıralamaya ve muhtarlığa elmas eklemez.
+- **Ev çatı rengi:** Seçili izleyicinin evinin çatısını panelden de boyayabilir ya da varsayılana döndürebilirsiniz.
 - **Köylü görünümü:** Seçili izleyicinin köylüsünü otomatik / erkek / kadın yapar ve 6 modelden birini seçer.
+- **TikTok bağlantı göstergesi:** Panelin üst çubuğunda TikTok'a bağlı olup olmadığı, yeniden deneme ve oda bilgisi görünür.
+- **Kartpostal ve timelapse kareleri:** Önizlemenin altından tek tıkla 1080×1920 PNG kartpostal indirebilir,
+  `data/kartpostallar/` klasörüne timelapse karesi kaydedebilir veya 1–15 dk arayla otomatik kare alabilirsiniz.
 - **Mevsim, hava ve ses:** Mevsim, yağmur / kar, ses efektleri, düğünde davul-zurna ve ses seviyesi.
   Sesler tarayıcıda üretilir (ses dosyası yok); OBS / LIVE Studio'daki overlay'den çıkar,
   paneldeki önizleme sessizdir.
@@ -230,6 +236,7 @@ Varsayılanlar `config/default.json` içindedir. Değiştirmek istediğiniz alan
 | `weeklyGoal` | Haftalık ortak görev: `likes` hedef beğeni sayısı, `enabled: false` kapatır |
 | `houses` | `upgrade: false` ev büyütmeyi kapatır, `maxLevel` en yüksek ev seviyesi |
 | `chat.homeCommand` | Evini gösterme komutu (varsayılan `!evim`) |
+| `chat.roofCommands` | Ev çatı rengi komutları (varsayılan `!çatı`, `!cati`) |
 | `chat.femaleCommands`, `chat.maleCommands` | Görünüm komutları (varsayılan `!kadın`, `!kız`, `!erkek`, `!adam`) |
 | `village.villagerTimeoutMinutes` | Bu kadar dakika görünmeyen köylü ekrandan çıkar (binası kalır) |
 

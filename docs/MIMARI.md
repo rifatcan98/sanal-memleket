@@ -24,9 +24,9 @@ flowchart LR
 | `src/village.js` | Bütün oyun kuralları. Ağ, dosya veya zamanlayıcı kullanmaz; durum nesnesini değiştirir ve gösterilecek olayların listesini döndürür. Testler buna yazılır. |
 | `src/game.js` | Kuralları çağırır, sonucu kaydettirir ve yayınlar. Saniyede bir `tick` (düğün süresi), dakikada bir köylü temizliği ve otomatik hafta kapanışı. |
 | `src/store.js` | `data/koy.json`'a atomik yazma (önce `.tmp`, sonra yeniden adlandırma), günlük yedek, bozuk dosyayı ayırma. |
-| `src/server.js` | HTTP sunucusu: statik dosyalar, `/events` (Server-Sent Events), yönetim API'si, ayar yükleme. |
+| `src/server.js` | HTTP sunucusu: statik dosyalar, `/events` (Server-Sent Events), yönetim API'si, ayar yükleme. Tünelden gelen isteklere yalnızca overlay'i açar (`isRemote`, `isPublicPath`). |
 | `src/sources/tiktok.js` | `tiktok-live-connector` 1.x ve 2.x olaylarını tek biçime çevirir; seri hediyeleri seri bitince toplar; kopunca artan beklemeyle yeniden bağlanır. |
-| `overlay/` | 1080×1920 sabit sahne, canvas ile köy çizimi, isim yerleşimi, bildirimler. |
+| `overlay/` | 1080×1920 sabit sahne; izometrik köy çizimi, gece-gündüz, mevsim, ses, kamera, isim yerleşimi, bildirimler (ayrıntı aşağıda). |
 | `admin/` | Yönetim ve test paneli. |
 | `config/default.json` | Varsayılan ayarlar. Değişiklikler `config/local.json`'a yazılır. |
 
@@ -120,24 +120,110 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:3000/api/sim/chat `
 
 ## Overlay (`overlay/`)
 
-- Sahne her zaman 1080×1920 çizilir ve CSS `transform: scale` ile pencereye sığdırılır;
-  masaüstünde telefon önizlemesi gibi görünür.
+`overlay/index.html` başlığı (HUD), yardım baloncuklarını, bildirimleri, büyük duyuruyu ve
+yayın sonu özetini HTML/CSS ile çizer. Köyün kendisi `overlay/app.js`'te tek bir `<canvas>`'a
+her karede yeniden çizilir. Dosya tek bir IIFE'dir ve bölümlere ayrılmıştır
+(`// ---------- … ----------` başlıklarıyla); aşağıdaki sıra dosyadaki sırayla aynıdır.
+
+### Sahne ve güvenli alan
+
+- Sahne her zaman 1080×1920 çizilir ve CSS `transform: scale` ile pencereye sığdırılır
+  (`fitStage`); masaüstünde telefon önizlemesi gibi görünür.
 - Güvenli alan: üst 0–200 px ve alt 1300–1920 px TikTok arayüzü altında kalır. Başlık, bildirimler
-  ve köy meydanı arada durur.
-- **İsim yerleşimi:** Her isim ve balon kutu olarak ölçülür, önem sırasına göre yerleştirilir
-  (balon > yeni bina > ev sahibi tanıtımı > halay başı > aktif köylü > meydan). Yeri doluysa
-  yakın konumlar denenir ve ince bir çizgiyle sahibine bağlanır; yer yoksa gizlenir.
-  Aynı kişinin adı bir kez gösterilir; yazının her karede zıplamaması için son konum hatırlanır.
-- **Ev sahibi tanıtımı:** Her 6 saniyede bir sıradaki bina parlayan halkayla öne çıkar.
-- Adres parametreleri: `?bg=transparent`, `?guides=1`, `?saat=22` (saati sabitler), `?saat=dongu` (90 saniyede bir gün).
+  ve köy arada durur. Köyün alt sınırı `MAP_BOTTOM`.
+- Ayarlanabilir sınırlar dosyanın başındadır: `NAME_SHOW_MS`, `HIGHLIGHT_MS`, `MAX_NAMES`,
+  `BUBBLE_MS`, `NEW_BUILDING_LABEL_S` (ve aşağıda `MAX_BUBBLES`, `SPOT_MS`, `CAM_MS`).
+
+### Veri akışı
+
+`connect()` `/events`'e bağlanır. Her mesajda `apply()` → `snap` (sunucunun `snapshot()`'ı)
+güncellenir, `renderHud()` başlığı yeniler, `syncWalkers()` köylüleri eşler ve `handle(e)` her olayı
+(bildirim, ses, parıltı, kamera) işler. Çizim `requestAnimationFrame` ile `frame()` → `drawWorld()`.
+
+### İzometrik çizim
+
+- **Kamera görünümü** (`computeView`): ızgaranın tamamı değil, binaların kapladığı alan + 2 kare
+  kenar boşluğu (en az 9×9) gösterilir. Köy büyüdükçe uzaklaşır. `computeLayout` kare boyunu (`L.tw`)
+  ve ekrandaki konumu hesaplar.
+- **Koordinatlar:** `iso(gx, gy, z)` ızgara konumunu ekrana çevirir (2:1 izometrik).
+  Bina çizerken `pt(o, a, b, z)` kullanılır: `o` karenin merkezi, `a`/`b` kare içindeki ızgara
+  birimi, `z` piksel yüksekliği. `+b` yüzü sol ön, `+a` yüzü sağ öndür.
+- **Temel şekiller:** `box` (kutu, yüzler otomatik gölgelenir), `gable` (beşik çatı), `pyramid`,
+  `faceA`/`faceB` (duvara pencere, kapı), `windowQ` (gece yanan pencere), `smoke`.
+- **Binalar:** her tür için bir `drawX(o, b, now)` fonksiyonu vardır ve `DRAW` tablosunda kayıtlıdır;
+  çizdiği yüksekliği döndürür (etiket konumu için). Tabloda olmayan tür ev gibi çizilir.
+  Zemin katmanı (gölge, meydan taşları, dere) `drawBuildingGround`'da köylülerden önce çizilir.
+- **Derinlik sırası:** binalar, süsler ve köylüler `gx + gy` değerine göre sıralanıp arkadan öne
+  çizilir. Düğünde köy hafifçe karartılır, halay alanı ve oyuncular en üste çizilir.
+- **Zemin önbelleği** (`renderGround`): çayır, tarla toprağı ve ada ayrı bir canvas'a çizilir;
+  yalnızca görünüm, ışık ya da mevsim değişince yeniden çizilir.
+
+### Işık, mevsim ve hava
+
+- `updateSky()` her karede saati bulur (`clockHours`: panel ayarı `snap.view` ya da `?saat=`),
+  `sky.night`, `sky.dark` (gece karanlığı ayarıyla çarpılmış), `sky.warm` ve `sky.over`
+  (bulutlu hava) değerlerini hesaplar.
+- **Her renk `tint(hex)`'ten geçer**; gece maviye ve karanlığa, akşamüstü sıcağa, yağmurda griye
+  çekilir. Sonuçlar önbelleğe alınır. Gece yanan şeyler (`windowQ`, fenerler) `raw` renkle ve
+  `glow()` ile çizilir, `tint`'ten geçmez. Yeni bir renk eklerken `poly(pts, '#rrggbb')` kullanın.
+- `pal()` mevsimin renk paletini verir (`PALETTES`); kışın çatılara kar `gable`/`pyramid` içinde eklenir.
+- `drawWeather` yağmur ve karı ekran düzleminde çizer.
+
+### Köylüler
+
+- `syncWalkers` sunucudaki köylülerle eşler; `applyLook` kadın/erkek ve modeli
+  (`snap.villagers[].gender/model`, yoksa kullanıcı adının hash'i) uygular.
+- `pickDestination` saate göre iş seçer (tarla, çeşme, meydan, kahvehane, ev).
+- `drawVillager` 6 erkek, 6 kadın modeli çizer; en son yazan kişilerde ayak altında halka ve
+  başta ok çıkar (`recentSet`).
+
+### Yazılar (isimler ve balonlar)
+
+- Her isim ve balon kutu olarak ölçülür, önceliğe göre yerleştirilir (`placeOverlays`):
+  kamera etiketi > balon > yeni bina > ev sahibi tanıtımı > halay başı > aktif köylü > meydan.
+  Yeri doluysa yakın konumlar denenir ve ince bir çizgiyle sahibine bağlanır; yer yoksa gizlenir.
+  Aynı kişinin adı bir kez gösterilir; yazının zıplamaması için son konum hatırlanır.
+- Kalabalık sınırı: aynı anda en fazla `MAX_NAMES` isim ve `MAX_BUBBLES` balon.
+- **Ev sahibi tanıtımı:** her `SPOT_MS`'de bir sıradaki bina parlar ve sahibinin adı görünür.
+
+### Kamera, ses, özet
+
+- **Kamera:** `!evim` (bina) ve `!ben` (köylü) istekleri sıraya girer (`requestHome`); `updateCamera`
+  yakınlaştırır, `applyCam` dünyayı ölçekler, `camMap` etiket konumlarını aynı dönüşüme taşır.
+- **Ses** (`Sound`): Web Audio ile üretilir, dosya yoktur. `Sound.play('building')` gibi çağrılır;
+  düğün müziği `musicTick` ile çalar. `?sessiz=1` (panel önizlemesi) ses çıkarmaz.
+- **Yayın sonu özeti:** `summary` olayıyla `showSummary` HTML kartını doldurur.
+
+### Adres parametreleri
+
+`?bg=transparent` (arka plan saydam), `?guides=1` (TikTok'un kapattığı alanlar), `?saat=22`
+(saati sabitler), `?saat=dongu` (90 saniyede bir gün), `?sessiz=1` (ses yok).
 
 ## Sık yapılacak değişiklikler
 
 **Yeni bina türü eklemek**
 
-1. `src/village.js` içindeki `BUILDING_INFO`'ya ekleyin: `cami: { label: 'cami', emoji: '🕌' }`.
-2. `overlay/app.js` içindeki `EMOJI` ve `LABEL` tablolarına aynı anahtarı ekleyin.
-3. `config/local.json`'da bir kademenin `buildings` listesine yazın.
+1. `src/village.js` içindeki `BUILDING_INFO`'ya ekleyin: `cesme2: { label: 'kuyu', emoji: '🪣' }`.
+2. `overlay/app.js` içindeki `EMOJI` ve `LABEL` tablolarına aynı anahtarı ekleyin (bildirimler için).
+   Büyük binaysa `BIG` kümesine de ekleyin.
+3. `overlay/app.js`'te `drawKuyu(o, b, now)` gibi bir çizim fonksiyonu yazıp `DRAW` tablosuna
+   ekleyin. `drawFountain` ya da `drawBakery` iyi bir başlangıç örneğidir; çizilen yüksekliği
+   döndürün. Fonksiyon yazılmazsa bina ev gibi görünür.
+4. `config/local.json`'da (ya da varsayılan olacaksa `config/default.json`'da) bir kademenin
+   `buildings` listesine yazın.
+5. Panelden o kademede hediye göndererek gündüz, gece ve kış görünümünde kontrol edin.
+
+**Yeni sohbet komutu eklemek** (ör. `!dans`)
+
+1. `src/village.js` → `handleChat` içinde komutu ayrıştırıp bir olay döndürün
+   (komut listesini `config.chat`'e koyun, varsayılanı kodda olsun). Test yazın.
+2. `overlay/app.js` → `handle()` ve `admin/admin.js` → `logEvent()` içinde olayı karşılayın.
+3. README'deki "Nasıl oynanır?" tablosuna ekleyin.
+
+**Panelden ayarlanan yeni bir görünüm ayarı**
+
+`defaultView` → `setView` (doğrulama) → `migrate` (`view` birleştirme) → overlay'de `view()` ile
+okuma → panelde `renderView`/`bindView`. `POST /api/view/set` belgesini güncelleyin.
 
 **Hediye kademelerini değiştirmek** (`config/local.json`)
 
@@ -165,5 +251,16 @@ içindeki listeleri tam olarak yazın.
 npm.cmd test
 ```
 
-`tests/village.test.js` oyun kurallarını, `tests/tiktok.test.js` TikTok olay dönüştürmesini dener.
-Overlay ve panel elle (ya da panelin senaryolarıyla) test edilir.
+```powershell
+npm.cmd run test:overlay
+```
+
+| Test | Ne dener |
+| --- | --- |
+| `tests/village.test.js` | Oyun kuralları: hediyeler, ev seviyeleri, komutlar, ortak görev, yayın özeti, kayıt uyumu |
+| `tests/tiktok.test.js` | TikTok olaylarının tek biçime çevrilmesi, seri hediyeler |
+| `tests/server.test.js` | Tünelden gelen isteklerin yalnızca overlay'e erişebildiği |
+| `tests/overlay.smoke.mjs` | Overlay'i gerçek tarayıcıda (Playwright) açıp JS hatası olmadığını kontrol eder; Playwright yoksa atlanır |
+
+Görünüm ve panel ayrıca elle (panelin senaryolarıyla, farklı saat, mevsim ve havada) kontrol edilir.
+Katkı kuralları için [CONTRIBUTING.md](../CONTRIBUTING.md).

@@ -1,6 +1,6 @@
 # Değişiklik günlüğü
 
-## 0.16.0 — 2026-12-03 · Hayvanlar, mevsim ayrıntıları, düğün süsleri ve canlı HUD
+## 0.17.0 — 2026-12-03 · Hayvanlar, mevsim ayrıntıları, düğün süsleri ve canlı HUD
 
 - **Köylü hareketleri:** Yürürken kollar sallanır. Ekranın üst tarafına yürüyen köylü arkadan
   görünür (yüz yerine saç). Tarladaki köylü çapa, çeşmedeki köylü testi tutar; yaşlılar bastonlu.
@@ -21,6 +21,14 @@
 - **Kamera nefesi:** Birkaç saniye olay gelmezse kamera köyün ortasına doğru çok yavaş yaklaşıp
   uzaklaşır (en çok %1,8). Bir olay gelince yumuşakça durur; düğünde ve `!evim` / `!ben`
   yakınlaştırmasında çalışmaz. İstemeyenler adrese `?kamera=sabit` yazar.
+
+## 0.16.0 — 2026-12-03 · PR kontrolleri ve otomatik birleştirme
+
+- **Otomatik PR kontrolleri:** GitHub Actions, PR'larda `npm test` ve overlay kontrolünü çalıştırır.
+- **Başarılı kontrollerden sonra otomatik birleştirme:** Aynı depodaki PR'lar squash yöntemiyle
+  otomatik birleştirmeye alınır. Dış depolardan gelen PR'lar otomatik birleştirilmez.
+- Bu özellik için GitHub deposunda auto-merge seçeneğinin ve `main` dalında zorunlu kontrolün
+  ayrıca etkinleştirilmesi gerekir.
 
 ## 0.15.0 — 2026-12-03 · Köy süsleri, kiremitler ve inşaat animasyonu
 

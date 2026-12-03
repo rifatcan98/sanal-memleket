@@ -91,3 +91,12 @@ Her birleştirilen değişiklikte:
 - Değişikliği ayrı bir dalda yapın ve PR açın. PR açıklamasında **ne değişti**, **neden** ve
   **nasıl test edildi** yazsın (çalıştırılan testler, panelde denenen senaryolar).
 - Görsel değişikliklerde ekran görüntüsü ekleyin.
+
+PR'larda GitHub Actions, `npm test` ve overlay kontrolünü çalıştırır. Kontroller başarılı
+olduğunda aynı depodaki bir daldan açılmış PR otomatik birleştirmeye alınır; dış depolardan
+açılan PR'lar otomatik birleştirilmez. Birleştirme yöntemi **squash**'tır.
+
+Bu özelliğin çalışması için depoda **Settings → General → Pull Requests → Allow auto-merge**
+seçeneğini açın. `main` dalı için **Settings → Rules → Rulesets** bölümünde `PR kontrolleri /
+testler` durum kontrolünü zorunlu kılın. İsteğe bağlı olarak, testlerden ayrı bir insan
+incelemesi şartı da ekleyebilirsiniz. Şartlar tamamlanana kadar PR açık kalır.

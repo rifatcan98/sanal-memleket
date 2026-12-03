@@ -18,7 +18,7 @@ izleyicinin evi ertesi gün de yerinde durur.
 | Beğeni gönderir | Ekin büyür; dolunca hasat kutlaması yapılır |
 | Küçük hediye (1–9 elmas, örn. gül) | Köye ağaç, çit ya da tavuk eklenir |
 | Orta hediye (10–99 elmas) | Adına ev, çeşme, fırın veya kahvehane yapılır |
-| Evi olan tekrar orta hediye gönderir | Yeni ev yerine **evi büyür**: 2 katlı ev, sonra balkonlu ve bahçeli konak |
+| Evi olan tekrar orta hediye gönderir | Yeni ev yerine **evi büyür**: kerpiç evden 2 katlı taş eve, sonra cumbalı ve bahçeli konağa |
 | `!evim` yazar | Kamera o kişinin evine yaklaşır, ev parlar ve adı görünür |
 | `!ben` yazar | Kamera o kişinin köylüsüne yaklaşır, köylünün altında halka ve üstünde ok çıkar |
 | `!kadın` / `!erkek` yazar (ör. `!kadın 3`) | Köylüsü kadın ya da erkek olur; numara 6 modelden birini seçer |
@@ -137,6 +137,8 @@ Sadece tek bir sayfada denemek için adrese saat de yazabilirsiniz (panel ayarı
 - Gece: `http://127.0.0.1:3000/overlay/?saat=22`
 - Akşamüstü: `http://127.0.0.1:3000/overlay/?saat=19`
 - Bir günü 90 saniyede izlemek için: `http://127.0.0.1:3000/overlay/?saat=dongu`
+- Binalarda tuhaf bir görüntü (donmuş duman, eksik parça) görürseniz bina önbelleğini kapatıp
+  karşılaştırın: `http://127.0.0.1:3000/overlay/?onbellek=0`
 
 Kalabalıkta ekran karışmasın diye köylünün adı yalnızca yorum yazdıktan ya da hediye
 gönderdikten sonraki 10 saniye görünür ve aynı anda en fazla 5 isim (en son yazanlar)

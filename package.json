@@ -1,6 +1,6 @@
 {
   "name": "sanal-memleket",
-  "version": "0.10.2",
+  "version": "0.13.0",
   "description": "TikTok LIVE için kalıcı, izleyicilerle birlikte kurulan köy oyunu (yayın overlay'i)",
   "main": "src/server.js",
   "scripts": {

@@ -157,12 +157,18 @@ saklar; `since` eskiyse ya da sunucu yeniden başladıysa tam durum döner.
 
 - **Kamera görünümü** (`computeView`): ızgaranın tamamı değil, binaların kapladığı alan + 2 kare
   kenar boşluğu (en az 9×9) gösterilir. Köy büyüdükçe uzaklaşır. `computeLayout` kare boyunu (`L.tw`)
-  ve ekrandaki konumu hesaplar.
+  ve ekrandaki konumu hesaplar. Adanın sol ve sağ ucu en fazla bir kare ekran dışına taşabilir
+  (`sideCrop`; uçlarda bina varsa taşmaz). Köylüler ekran dışındaki uçlara gitmez (`onScreen`).
 - **Koordinatlar:** `iso(gx, gy, z)` ızgara konumunu ekrana çevirir (2:1 izometrik).
   Bina çizerken `pt(o, a, b, z)` kullanılır: `o` karenin merkezi, `a`/`b` kare içindeki ızgara
   birimi, `z` piksel yüksekliği. `+b` yüzü sol ön, `+a` yüzü sağ öndür.
-- **Temel şekiller:** `box` (kutu, yüzler otomatik gölgelenir), `gable` (beşik çatı), `pyramid`,
+- **Temel şekiller:** `box` (kutu, yüzler otomatik gölgelenir), `gable` (beşik çatı), `pyramid`
+  (üçü de `outline` ile dış hatlarına ince koyu kontur çizer),
   `faceA`/`faceB` (duvara pencere, kapı), `windowQ` (gece yanan pencere), `smoke`.
+- **Ada kenarı:** `drawIslandSide` yan yüzleri katman katman çizer (zemin önbelleğinde).
+- **Evler:** `drawHouse` seviyeye göre malzeme seçer: 1 kerpiç (`adobeMarks`), 2 taş zemin kat
+  (`stoneCourses`), 3 ahşap çatkı ve cumba (`timberFrame`, `drawCumba`). Pencere ışıklarının
+  seçimi (`hash(b.id)` bitleri) `groundLights` ile aynı olmalı.
 - **Binalar:** her tür için bir `drawX(o, b, now)` fonksiyonu vardır ve `DRAW` tablosunda kayıtlıdır;
   çizdiği yüksekliği döndürür (etiket konumu için). Tabloda olmayan tür ev gibi çizilir.
   Zemin katmanı (gölge, meydan taşları, dere) `drawBuildingGround`'da köylülerden önce çizilir.
@@ -170,6 +176,16 @@ saklar; `since` eskiyse ya da sunucu yeniden başladıysa tam durum döner.
   çizilir. Düğünde köy hafifçe karartılır, halay alanı ve oyuncular en üste çizilir.
 - **Zemin önbelleği** (`renderGround`): çayır, tarla toprağı ve ada ayrı bir canvas'a çizilir;
   yalnızca görünüm, ışık ya da mevsim değişince yeniden çizilir.
+- **Tarla önbelleği** (`drawField`): başaklar ekin durumu, ışık ya da yerleşim değişince bir kez
+  çizilir; rüzgâr açıksa ince yatay şeritler farklı kaydırılarak kopyalanır.
+- **Bina önbelleği** (`drawBuildingCached`, `renderSprite`): binanın durağan kısmı küçük bir tuvale
+  bir kez çizilir ve her karede kopyalanır. Çizim modu `paint` ile seçilir: `'static'` önbelleğe
+  çizer, `'live'` yalnızca canlı parçaları çizer (diğer komutlar `nullCtx`'e gider). **Animasyonlu
+  ya da her karede değişen bir parça eklerken onu `live(() => { ... })` içine yazın**; `glow` ve
+  `smoke` kendiliğinden canlıdır. Önbellek anahtarı ışık (`tintKey`, `sky.night`), mevsim, konum,
+  kare boyu, ev seviyesi ve çatı rengidir; çizimi başka bir duruma bağlarsanız anahtara ekleyin.
+  Kamera yakınlaştırırken, bina doğarken ve `NO_CACHE` türlerinde (çeşme) önbellek kullanılmaz.
+  Bir karede en fazla `SPRITE_BUDGET` bina yeniden çizilir.
 
 ### Işık, mevsim ve hava
 
@@ -180,6 +196,14 @@ saklar; `since` eskiyse ya da sunucu yeniden başladıysa tam durum döner.
   çekilir. Sonuçlar önbelleğe alınır. Gece yanan şeyler (`windowQ`, fenerler) `raw` renkle ve
   `glow()` ile çizilir, `tint`'ten geçmez. Yeni bir renk eklerken `poly(pts, '#rrggbb')` kullanın.
 - `pal()` mevsimin renk paletini verir (`PALETTES`); kışın çatılara kar `gable`/`pyramid` içinde eklenir.
+- Sabah ve akşamüstü (`sky.warm`) `drawGoldenHour` sahneye pembe alt ton ve güneş köşesinden
+  sıcak ışık ekler (saydam arka planda çizilmez); `shadowUnder` gölgeleri uzatır.
+- `drawFieldShade` TikTok yorumlarının çıktığı alt alanı (y > `FIELD_SHADE_TOP`) yalnızca çizilmiş
+  piksellerde koyulaştırır.
+- **Gölgeler:** `sunShadow` saate göre gölge yönünü ve boyunu verir; `addShadow` her binanın
+  (`SHADOW` tablosundaki taban ve yükseklikle) gölgesini tek bir yola ekler, `fillShadows` bir kez boyar.
+- **Gece:** `groundLights` fener ve pencere ışığını yere düşürür (zemin katmanında, köylülerin altında);
+  `moonEdge` çatı mahyalarına ay ışığı çizer; `drawNightMood` köyün ortasını aydınlatıp kenarları karartır.
 - `drawWeather` yağmur ve karı ekran düzleminde çizer.
 
 ### Köylüler
@@ -210,7 +234,8 @@ saklar; `since` eskiyse ya da sunucu yeniden başladıysa tam durum döner.
 ### Adres parametreleri
 
 `?bg=transparent` (arka plan saydam), `?guides=1` (TikTok'un kapattığı alanlar), `?saat=22`
-(saati sabitler), `?saat=dongu` (90 saniyede bir gün), `?sessiz=1` (ses yok).
+(saati sabitler), `?saat=dongu` (90 saniyede bir gün), `?sessiz=1` (ses yok), `?onbellek=0`
+(bina önbelleği kapalı; görüntü farkı ararken karşılaştırmak için).
 
 ## Sık yapılacak değişiklikler
 
@@ -221,7 +246,8 @@ saklar; `since` eskiyse ya da sunucu yeniden başladıysa tam durum döner.
    Büyük binaysa `BIG` kümesine de ekleyin.
 3. `overlay/app.js`'te `drawKuyu(o, b, now)` gibi bir çizim fonksiyonu yazıp `DRAW` tablosuna
    ekleyin. `drawFountain` ya da `drawBakery` iyi bir başlangıç örneğidir; çizilen yüksekliği
-   döndürün. Fonksiyon yazılmazsa bina ev gibi görünür.
+   döndürün. Fonksiyon yazılmazsa bina ev gibi görünür. Hareketli parçaları (`now`'a bağlı olanlar)
+   `live(() => { ... })` içine alın; yoksa bina önbelleğinde donup kalırlar.
 4. `config/local.json`'da (ya da varsayılan olacaksa `config/default.json`'da) bir kademenin
    `buildings` listesine yazın.
 5. Panelden o kademede hediye göndererek gündüz, gece ve kış görünümünde kontrol edin.

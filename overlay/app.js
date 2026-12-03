@@ -15,6 +15,7 @@
  *   ?guides=1        TikTok arayüzünün kapattığı alanları kırmızıyla gösterir
  *   ?saat=22         saati sabitler (ör. 6, 12, 19:30, 22); gece görünümünü denemek için
  *   ?saat=dongu      bir gün 90 saniyede geçer (gece-gündüz döngüsünü izlemek için)
+ *   ?onbellek=0      bina önbelleğini kapatır (karşılaştırma ve sorun giderme için)
  *
  * Normalde saat modu, gece karanlığı ve efektler yönetim panelinden ayarlanır
  * (snapshot.view). Adresteki ?saat bu ayarı yalnızca o sayfa için geçersiz kılar.
@@ -65,6 +66,40 @@
   const canvas = $('map');
   const mainCtx = canvas.getContext('2d');
   let ctx = mainCtx; // Zemin önbelleği çizilirken geçici olarak başka bir tuvale yönlenir.
+
+  /*
+   * Bina önbelleği için çizim modu:
+   *   'all'    her şey çizilir (normal)
+   *   'static' binanın durağan kısmı önbellek tuvaline çizilir; canlı parçalar atlanır
+   *   'live'   yalnızca canlı parçalar (duman, bayrak, pervane, ışık hâlesi...) gerçek tuvale çizilir
+   * Canlı parçalar live(() => ...) içine yazılır. 'live' modunda geri kalan çizim komutları
+   * hiçbir şey yapmayan sahte bir tuvale gider (nullCtx).
+   */
+  let paint = 'all';
+  let realCtx = mainCtx;
+  const nullCtx = (() => {
+    const grad = { addColorStop() {} };
+    const o = {};
+    for (const k of Object.getOwnPropertyNames(CanvasRenderingContext2D.prototype)) {
+      const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, k);
+      if (d && typeof d.value === 'function') o[k] = () => grad;
+    }
+    o.measureText = () => ({ width: 0 });
+    return o;
+  })();
+  function live(fn) {
+    if (paint === 'static') return undefined;
+    if (paint === 'all') return fn();
+    const prev = ctx;
+    ctx = realCtx;
+    paint = 'all';
+    try {
+      return fn();
+    } finally {
+      ctx = prev;
+      paint = 'live';
+    }
+  }
 
   let snap = null;
   let L = null; // izometrik yerleşim
@@ -151,7 +186,7 @@
   function updateSky() {
     const h = clockHours();
     const light = h < 12 ? smooth(5, 7.5, h) : 1 - smooth(18.5, 21, h);
-    const warm = Math.min(1, Math.max(0, 1 - Math.abs(h - 7) / 1.6) + Math.max(0, 1 - Math.abs(h - 19.3) / 1.6));
+    const warm = Math.min(1, Math.max(0, 1 - Math.abs(h - 7) / 1.8) + Math.max(0, 1 - Math.abs(h - 19.3) / 1.8));
     // Renk önbelleği boşa dolmasın diye ışık değerleri kademelendirilir.
     const darkness = view().nightDarkness === undefined ? 1 : Number(view().nightDarkness);
     sky.night = Math.round((1 - light) * 40) / 40;
@@ -179,7 +214,8 @@
     let [r, g, b] = parseHex(hex);
     const n = sky.dark;
     const w = sky.warm * (1 - n * 0.6);
-    r *= 1 + 0.1 * w; g *= 1 + 0.01 * w; b *= 1 - 0.18 * w;
+    // Sabah ve akşamüstü: turuncu-pembe altın saat.
+    r *= 1 + 0.13 * w; g *= 1 - 0.03 * w; b *= 1 - 0.12 * w;
     if (sky.over) {
       const o = sky.over;
       const lum = r * 0.3 + g * 0.55 + b * 0.15;
@@ -257,6 +293,16 @@
     g.fillStyle = grad;
     g.fillRect(0, 0, 64, 64);
   });
+  // Fener ve pencerelerin yere düşen ışığı (izometrik yassı elips).
+  const poolSprite = makeSprite(128, 64, (g) => {
+    g.setTransform(1, 0, 0, 0.5, 0, 0);
+    const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(255,200,120,.9)');
+    grad.addColorStop(0.45, 'rgba(255,170,80,.36)');
+    grad.addColorStop(1, 'rgba(255,150,60,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+  });
   const cloudSprite = makeSprite(256, 128, (g) => {
     for (const [x, y, r] of [[80, 70, 52], [130, 56, 62], [180, 72, 48], [120, 84, 50]]) {
       const grad = g.createRadialGradient(x, y, 0, x, y, r);
@@ -267,15 +313,18 @@
     }
   });
 
+  // Işık hâlesi canlı katmandır: önbelleğe girmez, sahnenin üstüne 'screen' ile karışır.
   function glow(x, y, r, alpha) {
     const a = alpha * (pal().snow ? 0.72 : 1);
-    if (a <= 0.01) return;
-    ctx.save();
-    // 'screen' üst üste binen ışıkları sert beyaza patlatmadan yumuşakça doygunlaştırır.
-    ctx.globalCompositeOperation = 'screen';
-    ctx.globalAlpha = Math.min(1, a);
-    ctx.drawImage(glowSprite, x - r, y - r, r * 2, r * 2);
-    ctx.restore();
+    if (a <= 0.01 || paint === 'static') return;
+    live(() => {
+      ctx.save();
+      // 'screen' üst üste binen ışıkları sert beyaza patlatmadan yumuşakça doygunlaştırır.
+      ctx.globalCompositeOperation = 'screen';
+      ctx.globalAlpha = Math.min(1, a);
+      ctx.drawImage(glowSprite, x - r, y - r, r * 2, r * 2);
+      ctx.restore();
+    });
   }
 
   // ---------- sahne ve yerleşim ----------
@@ -306,12 +355,15 @@
     const gw = view.w;
     const gh = view.h;
     const span = gw + gh;
+    const crop = sideCrop(view);
     // Elmas genişliği: span·tw/2; yüksekliği: span·tw/4 + üstte bina payı + altta toprak kalınlığı.
-    const tw = Math.min((STAGE_W - 40) * 2 / span, availH / (span / 4 + 1.9));
+    // Adanın sol ve sağ uçları (yalnızca boş çimen) ekranın dışına taşabilir; köy böylece daha büyük görünür.
+    const HEADROOM = 1.1;
+    const tw = Math.min((STAGE_W - 40) * 2 / (span - crop * 2), availH / (span / 4 + HEADROOM + 0.5));
     const hw = tw / 2;
     const hh = tw / 4;
     const D = Math.max(14, tw * 0.5);
-    const headroom = tw * 1.4;
+    const headroom = tw * HEADROOM;
     const mapH = headroom + span * hh + D;
     const oy = top + (availH - mapH) / 2 + headroom;
     const ox = STAGE_W / 2 - (gw - gh) * hh;
@@ -348,6 +400,25 @@
     const x = Math.max(0, Math.min(G.width - w, Math.round(cx - w / 2)));
     const y = Math.max(0, Math.min(G.height - h, Math.round(cy - h / 2)));
     return { x, y, w, h, key: `${x},${y},${w},${h}` };
+  }
+
+  /**
+   * Adanın sol ve sağ köşesinden ekran dışına taşabilecek kısım (ızgara birimi, en fazla 1).
+   * Köşelerde bina varsa kırpılmaz: en dıştaki binayla köşe arasında yarım kare pay bırakılır.
+   */
+  function sideCrop(v) {
+    let slack = Infinity;
+    for (const b of snap.buildings) {
+      const d = (b.x - v.x) - (b.y - v.y);
+      slack = Math.min(slack, d - 1 + v.h, v.w - (d + 1));
+    }
+    return Math.max(0, Math.min(1, slack - 0.5));
+  }
+
+  /** Nokta ekranda görünüyor mu (adanın kırpılan uçlarında köylü durmasın). */
+  function onScreen(q) {
+    const x = iso(q.gx, q.gy).x;
+    return x > 30 && x < STAGE_W - 30;
   }
 
   // gx, gy: ızgaradaki mutlak konum; ekranda kameranın köşesine göre çizilir.
@@ -394,6 +465,40 @@
   }
 
   /**
+   * Şeklin dış hattına ince koyu kontur: iç içe duran binalar birbirinden ayrılsın.
+   * Noktaların dış bükey zarfı çizilir (kutu, çatı ve piramit için tam dış hat budur).
+   */
+  const OUTLINE = 'rgba(40,28,30,.42)';
+  function outline(pts) {
+    const h = hull(pts);
+    if (h.length < 3) return;
+    path(h);
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = Math.max(1, L.tw * 0.014);
+    const join = ctx.lineJoin;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.lineJoin = join;
+  }
+  /** Noktaların dış bükey zarfı (hep aynı dönüş yönünde; birleşik gölge yolu için önemli). */
+  function hull(pts) {
+    const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lower = [];
+    const upper = [];
+    for (const q of p) {
+      while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], q) <= 0) lower.pop();
+      lower.push(q);
+    }
+    for (let i = p.length - 1; i >= 0; i--) {
+      const q = p[i];
+      while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], q) <= 0) upper.pop();
+      upper.push(q);
+    }
+    return lower.slice(0, -1).concat(upper.slice(0, -1));
+  }
+
+  /**
    * İzometrik kutu. a, b: ızgara biriminde yarı genişlik; cx, cy: karedeki konum;
    * z0, h: piksel. Sol ön yüz (+b) orta, sağ ön yüz (+a) koyu, üst yüz açık tonda.
    */
@@ -406,6 +511,7 @@
     poly([pt(o, A0, B1, z0), pt(o, A1, B1, z0), pt(o, A1, B1, z1), pt(o, A0, B1, z1)], shade(color, -0.06));
     poly([pt(o, A1, B0, z0), pt(o, A1, B1, z0), pt(o, A1, B1, z1), pt(o, A1, B0, z1)], shade(color, -0.22));
     if (top !== null) poly([pt(o, A0, B0, z1), pt(o, A1, B0, z1), pt(o, A1, B1, z1), pt(o, A0, B1, z1)], top || shade(color, 0.08));
+    outline([pt(o, A0, B1, z0), pt(o, A1, B1, z0), pt(o, A1, B0, z0), pt(o, A1, B0, z1), pt(o, A0, B0, z1), pt(o, A0, B1, z1)]);
   }
 
   /** Beşik çatı: mahya +b yönünde uzanır, alın üçgeni sol ön yüzde görünür. */
@@ -425,6 +531,8 @@
       poly([pt(o, cx - a * k, B0, za), pt(o, cx, B0, zr), pt(o, cx, B1, zr), pt(o, cx - a * k, B1, za)], '#f4f8fb');
       poly([pt(o, cx, B0, zr), pt(o, cx + a * k, B0, za), pt(o, cx + a * k, B1, za), pt(o, cx, B1, zr)], '#dfe8f0');
     }
+    outline([pt(o, A0, B0, zw), pt(o, cx, B0, zr), pt(o, A1, B0, zw), pt(o, A1, B1, zw), pt(o, cx, B1, zr), pt(o, A0, B1, zw)]);
+    moonEdge(pt(o, cx, B0, zr), pt(o, cx, B1, zr));
     // Saçak çizgisi
     ctx.strokeStyle = tint(shade(roof, -0.35));
     ctx.lineWidth = Math.max(1, L.tw * 0.025);
@@ -453,6 +561,21 @@
       poly([m(c10), m(c11), apex], '#dfe8f0');
       poly([m(c00), m(c01), apex], '#eef3f7');
     }
+    outline([c00, c10, c11, c01, apex]);
+    moonEdge(apex, c01);
+  }
+
+  /** Gece ay ışığı çatı mahyasını ve kenarını ince soğuk bir çizgiyle aydınlatır (siluet seçilsin). */
+  function moonEdge(p0, p1) {
+    const n = sky.night;
+    if (n < 0.2) return;
+    ctx.strokeStyle = `rgba(190,208,255,${0.55 * n})`;
+    ctx.lineWidth = Math.max(1, L.tw * 0.018);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(p0[0], p0[1]);
+    ctx.lineTo(p1[0], p1[1]);
+    ctx.stroke();
   }
 
   const faceB = (o, B, u0, u1, z0, z1, cx = 0) => [pt(o, cx + u0, B, z0), pt(o, cx + u1, B, z0), pt(o, cx + u1, B, z1), pt(o, cx + u0, B, z1)];
@@ -479,14 +602,19 @@
 
   /** Bacadan yükselen duman (durumsuz, zamana bağlı). */
   function smoke(x, y, seed, now, strength = 1) {
-    if (!fx('smoke')) return;
+    if (!fx('smoke') || paint === 'static') return;
+    live(() => smokeNow(x, y, seed, now, strength));
+  }
+  function smokeNow(x, y, seed, now, strength) {
     const u = L.tw;
     for (let k = 0; k < 3; k++) {
       const t = ((now / 3200) + seed + k / 3) % 1;
       const px = x + t * u * 0.3 + Math.sin(now / 700 + seed * 9 + k) * u * 0.03;
       const py = y - t * u * 0.9 * strength;
-      ctx.globalAlpha = (1 - t) * (0.38 - sky.night * 0.2) * Math.min(1, t * 5);
-      ellipse(px, py, u * (0.04 + 0.08 * t) * strength, u * (0.035 + 0.07 * t) * strength, '#eceef0');
+      // Gece duman aşağıdan pencere ışığını alır: sıcak gri, gündüz açık gri.
+      const night = sky.night > 0.3;
+      ctx.globalAlpha = (1 - t) * (night ? 0.3 : 0.38 - sky.night * 0.2) * Math.min(1, t * 5);
+      ellipse(px, py, u * (0.04 + 0.08 * t) * strength, u * (0.035 + 0.07 * t) * strength, night ? '#9a8c86' : '#eceef0', night);
     }
     ctx.globalAlpha = 1;
   }
@@ -604,19 +732,9 @@
     ctx.fillStyle = tint('#6f4b2e');
     ctx.fill();
     ctx.restore();
-    // Toprak kenarları: üstte çimen şeridi, altta katmanlar
-    const lip = D * 0.28;
-    poly([[w.x, w.y], [s.x, s.y], [s.x, s.y + D], [w.x, w.y + D]], '#9b6c44');
-    poly([[s.x, s.y], [e.x, e.y], [e.x, e.y + D], [s.x, s.y + D]], '#7d5535');
-    poly([[w.x, w.y], [s.x, s.y], [s.x, s.y + lip], [w.x, w.y + lip]], P.lipL);
-    poly([[s.x, s.y], [e.x, e.y], [e.x, e.y + lip], [s.x, s.y + lip]], P.lipR);
-    ctx.strokeStyle = tint('#86603c');
-    ctx.lineWidth = Math.max(2, D * 0.08);
-    ctx.beginPath();
-    ctx.moveTo(w.x, w.y + D * 0.62);
-    ctx.lineTo(s.x, s.y + D * 0.62);
-    ctx.lineTo(e.x, e.y + D * 0.62);
-    ctx.stroke();
+    // Toprak kenarları: çimen şeridi, kökler, toprak ve kil katmanları, altta taşlar
+    drawIslandSide(w, s, D, P, 0, 0);
+    drawIslandSide(s, e, D, P, -0.16, 1);
 
     // Çimen üst yüzey ve hafif kareli doku
     poly([[n.x, n.y], [e.x, e.y], [s.x, s.y], [w.x, w.y]], P.top);
@@ -672,31 +790,128 @@
     }
   }
 
+  /**
+   * Adanın bir yan yüzü (p0'dan p1'e uzanan üst kenar, D derinlik). Katmanlar dalgalı sınırlarla
+   * çizilir; side: 0 sol ön (aydınlık), 1 sağ ön (gölgede, dk kadar koyu).
+   */
+  function drawIslandSide(p0, p1, D, P, dk, side) {
+    const N = 28;
+    const at = (t, d) => [p0.x + (p1.x - p0.x) * t, p0.y + (p1.y - p0.y) * t + d];
+    const wave = (t, k, amp) => Math.sin(t * k + side * 2.1 + k) * amp + Math.sin(t * k * 2.3 + side) * amp * 0.5;
+    // Üst sınırı top(t), alt sınırı bot(t) olan katman
+    const band = (top, bot, color) => {
+      const pts = [];
+      for (let i = 0; i <= N; i++) pts.push(at(i / N, top(i / N)));
+      for (let i = N; i >= 0; i--) pts.push(at(i / N, bot(i / N)));
+      poly(pts, shade(color, dk));
+    };
+    const lip = D * 0.24;
+    const b1 = (t) => D * 0.5 + wave(t, 9, D * 0.05);
+    const b2 = (t) => D * 0.76 + wave(t, 13, D * 0.04);
+    band(() => 0, () => D, '#9b6c44'); // gövde
+    band(() => lip * 0.6, b1, '#7a5233'); // koyu üst toprak
+    band(b1, b2, '#ad7a4c'); // kil
+    band(b2, () => D, '#8d8276'); // taşlı alt katman
+    // Kökler: üst topraktan aşağı sarkan ince kıvrık çizgiler
+    ctx.strokeStyle = tint(shade('#5a3a22', dk));
+    ctx.lineWidth = Math.max(1, D * 0.035);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let i = 0; i < 14; i++) {
+      const t = rand01(i * 3.3 + side * 17) * 0.94 + 0.03;
+      const len = D * (0.15 + rand01(i * 5.1 + side) * 0.25);
+      const [x0, y0] = at(t, lip);
+      const bend = (rand01(i * 7.7) - 0.5) * D * 0.25;
+      ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo(x0 + bend, y0 + len * 0.5, x0 + bend * 0.4, y0 + len);
+    }
+    ctx.stroke();
+    // Taşlar: alt katmanda ve alt kenardan taşan
+    const stones = Math.max(6, Math.round(Math.hypot(p1.x - p0.x, p1.y - p0.y) / (D * 0.9)));
+    for (let i = 0; i < stones; i++) {
+      const t = (i + 0.2 + rand01(i * 2.7 + side * 9) * 0.6) / stones;
+      const d = D * (0.82 + rand01(i * 4.1 + side) * 0.2);
+      const r = D * (0.07 + rand01(i * 6.3 + side * 3) * 0.08);
+      const [x, y] = at(t, d);
+      ellipse(x, y, r * 1.3, r, shade('#7d746a', dk - 0.05));
+      ellipse(x - r * 0.25, y - r * 0.3, r * 0.75, r * 0.5, shade('#a59c90', dk));
+    }
+    // Çimen şeridi ve kenardan sarkan çimen uçları (kışın kar saçağı)
+    band(() => 0, (t) => lip + wave(t, 21, D * 0.03), side ? P.lipR : P.lipL);
+    const tufts = Math.round(N * 1.6);
+    const tuftColor = shade(side ? P.lipR : P.lipL, -0.04);
+    for (let i = 0; i < tufts; i++) {
+      const t = (i + rand01(i * 1.9 + side)) / tufts;
+      const [x, y] = at(t, lip * 0.9);
+      const hgt = D * (0.08 + rand01(i * 3.7 + side * 5) * 0.12);
+      const wdt = D * 0.06;
+      poly([[x - wdt, y - 1], [x + wdt, y - 1], [x + wdt * 0.2, y + hgt]], tuftColor);
+    }
+  }
+
   // ---------- canlı katmanlar: tarla, bulut gölgeleri, ateş böcekleri ----------
+  /*
+   * Alttaki tarla binlerce başaktan oluşur; her karede çizmek pahalı. Başaklar ekin durumu, ışık
+   * ya da yerleşim değişince bir kez ayrı tuvale çizilir. Rüzgâr açıksa tarla ince yatay
+   * şeritler hâlinde, her şerit biraz farklı kaydırılarak kopyalanır (dalga gibi sallanır).
+   */
+  const fieldCv = document.createElement('canvas');
+  let fieldKey = '';
+  const FIELD_PAD = 12; // şeritler kayınca kenarda boşluk kalmasın
+  const FIELD_BAND = 12;
+
   function drawField(now) {
     const top = L.fieldTop;
     if (top > STAGE_H - 10) return;
     const g = snap.crop;
     const grow = 0.35 + 0.65 * g;
+    const rTop = Math.floor(top - 40);
+    const pr = pixelRatio;
+    const key = `${g}|${tintKey}|${rTop}|${pr}|${currentSeason()}`;
+    if (key !== fieldKey) {
+      fieldKey = key;
+      fieldCv.width = Math.ceil((STAGE_W + FIELD_PAD * 2) * pr);
+      fieldCv.height = Math.ceil((STAGE_H - rTop) * pr);
+      const fc = fieldCv.getContext('2d');
+      fc.setTransform(pr, 0, 0, pr, FIELD_PAD * pr, -rTop * pr);
+      const prev = ctx;
+      ctx = fc;
+      try {
+        drawFieldStems(top, g, grow);
+      } finally {
+        ctx = prev;
+      }
+    }
+    const w = STAGE_W + FIELD_PAD * 2;
+    if (!fx('sway')) {
+      ctx.drawImage(fieldCv, -FIELD_PAD, rTop, w, STAGE_H - rTop);
+      return;
+    }
+    for (let y = rTop; y < STAGE_H; y += FIELD_BAND) {
+      const h = Math.min(FIELD_BAND, STAGE_H - y);
+      const dx = Math.sin(now / 850 + y * 0.02) * 5 * grow;
+      ctx.drawImage(fieldCv, 0, (y - rTop) * pr, w * pr, h * pr, dx - FIELD_PAD, y, w, h);
+    }
+  }
+
+  function drawFieldStems(top, g, grow) {
     const stems = new Path2D();
     const heads = new Path2D();
     const { gap, start } = fieldLines();
     const sp = 48;
-    const swayOn = fx('sway');
     let row = 0;
     for (let c = start; c < STAGE_H + gap; c += gap, row++) {
       for (let x = (row % 2) * (sp / 2) - 10; x < STAGE_W + 20; x += sp) {
         const y = c + x * 0.5 + gap / 2 - 10;
         if (y < top + 22 || y > STAGE_H + 40) continue;
-        const sway = swayOn ? Math.sin(now / 850 + x * 0.03 + y * 0.02) * 5 * grow : 0;
         const hgt = 38 * grow;
         for (const k of [-7, 0, 7]) {
-          const tipX = x + k + sway;
+          const tipX = x + k;
           const tipY = y - hgt - (k === 0 ? 5 : 0);
           stems.moveTo(x + k * 0.4, y);
           stems.quadraticCurveTo(x + k, y - hgt * 0.5, tipX, tipY);
           heads.moveTo(tipX + 3 * grow + 1.5, tipY - 3);
-          heads.ellipse(tipX, tipY - 3, 3 * grow + 1.5, 8 * grow + 2, sway * 0.03, 0, Math.PI * 2);
+          heads.ellipse(tipX, tipY - 3, 3 * grow + 1.5, 8 * grow + 2, 0, 0, Math.PI * 2);
         }
       }
     }
@@ -751,10 +966,52 @@
   }
 
   // ---------- binalar ----------
-  function shadowUnder(o, a, b) {
-    ctx.globalAlpha = 0.12 + 0.1 * sky.light;
-    poly([pt(o, -a + 0.1, -b, 0), pt(o, a + 0.14, -b, 0), pt(o, a + 0.14, b + 0.06, 0), pt(o, -a + 0.1, b + 0.06, 0)], '#1d3312');
+  /*
+   * Güneşe göre düşen gölgeler. Güneş gün boyu arkadan geçer: sabah gölge sağ öne (+a),
+   * öğlen kısa ve tam öne, akşam uzun ve sol öne (+b) düşer. Bütün gölgeler tek bir yola
+   * eklenip bir kez boyanır; üst üste binen gölgeler daha koyu leke yapmaz.
+   */
+  function sunShadow() {
+    const t = Math.max(0, Math.min(1, (sky.hours - 6) / 13));
+    const phi = t * Math.PI / 2;
+    const len = 0.35 + 0.95 * (2 * Math.abs(t - 0.5)) ** 2;
+    return { da: Math.cos(phi) * len, db: Math.sin(phi) * len };
+  }
+  // Gölge için taban yarı ölçüleri (ızgara birimi) ve gölge veren yükseklik (kare boyu cinsinden).
+  const SHADOW = {
+    ev: [0.29, 0.26, 0.58],
+    ev2: [0.31, 0.27, 0.85],
+    cesme: [0.3, 0.3, 0.28],
+    firin: [0.3, 0.28, 0.55],
+    kahvehane: [0.32, 0.28, 0.48],
+    dugun_salonu: [0.4, 0.34, 0.75],
+    degirmen: [0.22, 0.22, 0.95],
+    okul: [0.42, 0.28, 0.6],
+    hamam: [0.36, 0.32, 0.45],
+    meydan: [0.12, 0.12, 1.25],
+  };
+  let shadowPath = null;
+  let sunDir = { da: 0, db: 0 };
+  function addShadow(o, b) {
+    const key = b.type === 'ev' && (b.level || 1) >= 2 ? 'ev2' : b.type;
+    const [A, B, H] = SHADOW[key] || (BIG.has(b.type) ? [0.38, 0.34, 0.6] : SHADOW.ev);
+    const sa = sunDir.da * H;
+    const sb = sunDir.db * H;
+    const pts = [];
+    for (const [ga, gb] of [[-A, -B], [A, -B], [A, B], [-A, B]]) {
+      pts.push(pt(o, ga, gb, 0), pt(o, ga + sa, gb + sb, 0));
+    }
+    const h = hull(pts);
+    shadowPath.moveTo(h[0][0], h[0][1]);
+    for (let i = 1; i < h.length; i++) shadowPath.lineTo(h[i][0], h[i][1]);
+    shadowPath.closePath();
+  }
+  function fillShadows() {
+    ctx.globalAlpha = 0.1 + 0.15 * sky.light;
+    ctx.fillStyle = tint('#1d3312');
+    ctx.fill(shadowPath);
     ctx.globalAlpha = 1;
+    shadowPath = null;
   }
 
   /** Binanın zemin katmanı (meydan taşları, dere, gölge) — köylülerden önce çizilir. */
@@ -793,63 +1050,120 @@
         break;
       }
       default:
-        shadowUnder(o, BIG.has(b.type) ? 0.38 : 0.3, BIG.has(b.type) ? 0.34 : 0.27);
+        break;
     }
+    if (b.type !== 'kopru') addShadow(o, b);
+    if (sky.night > 0.1) groundLights(b, o);
   }
 
+  /** Gece fenerlerin ve yanan pencerelerin yere düşen sıcak ışığı (köylülerin altında kalır). */
+  function groundLights(b, o) {
+    const u = L.tw;
+    const n = sky.night;
+    const pool = (ga, gb, r, k = 1) => {
+      const [x, y] = pt(o, ga, gb, 0);
+      const rr = u * r;
+      ctx.globalAlpha = Math.min(1, n * 0.85 * k);
+      ctx.drawImage(poolSprite, x - rr, y - rr / 2, rr * 2, rr);
+    };
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    switch (b.type) {
+      case 'meydan':
+        for (const [ga, gb] of [[-0.52, 0.1], [0.1, -0.52], [0.52, 0.1], [0.1, 0.52]]) pool(ga, gb, 0.5);
+        break;
+      case 'kopru':
+        for (const ga of [-0.5, 0.5]) pool(ga, 0.14, 0.4);
+        break;
+      case 'kahvehane':
+      case 'dugun_salonu':
+        pool(0, 0.55, 0.55, 1.1);
+        break;
+      case 'ev': {
+        const v = hash(b.id);
+        // drawHouse'taki pencere ışıklarıyla aynı seçim: ön ve yan pencereler.
+        if ((v >>> 12) % 3 !== 0 || (v >>> 13) % 3 !== 0) pool(0, 0.5, 0.36, 0.8);
+        if ((v >>> 14) % 2 === 0 || (v >>> 15) % 3 !== 0) pool(0.5, 0, 0.3, 0.6);
+        break;
+      }
+      case 'cesme':
+      case 'degirmen':
+        break;
+      default:
+        pool(0, 0.5, 0.36, 0.7);
+    }
+    ctx.restore();
+  }
+
+  // 1. seviye kerpiç evlerin toprak tonları; taş evlerin zemin katı.
+  const KERPIC = ['#e2c49a', '#d9b88c', '#e8cfa8', '#dcbf96'];
+  const STONE = '#cdc3b3';
+  const TIMBER = '#5e3d27';
+
+  /**
+   * Ev seviyeye göre büyür ve malzemesi değişir:
+   *   1. seviye kerpiç ev (toprak sıva, saman izleri, ahşap lentolar)
+   *   2. seviye taş ev (taş örgülü zemin kat, sıvalı üst kat)
+   *   3. seviye cumbalı konak (ahşap çatkılı üst kat, payandalı cumba, bahçe)
+   */
   function drawHouse(o, b, now) {
     const u = L.tw;
     const v = hash(b.id);
     const level = Math.max(1, Math.min(3, b.level || 1));
-    const wall = WALLS[v % WALLS.length];
+    const wall = level === 1 ? KERPIC[v % KERPIC.length] : WALLS[v % WALLS.length];
     const roof = b.roofColor || ROOFS[(v >>> 4) % ROOFS.length];
     const two = level >= 2;
     const a = level >= 3 ? 0.29 : 0.27;
     const bb = level >= 3 ? 0.25 : 0.24;
     const h = u * (two ? 0.62 : 0.4);
     const rh = u * 0.26;
-    box(o, { a, b: bb, h }, wall, null);
+    const zf = u * 0.36; // zemin katın üstü
+    if (two) {
+      box(o, { a, b: bb, h: zf }, STONE, null);
+      stoneCourses(o, a, bb, zf);
+      box(o, { a, b: bb, z0: zf, h: h - zf }, wall, null);
+    } else {
+      box(o, { a, b: bb, h }, wall, null);
+      adobeMarks(o, a, bb, h, v, wall);
+    }
     // Kapı ve pencereler
-    poly(faceB(o, bb, -0.06, 0.06, 0, u * 0.21), '#7b4b2a');
-    ellipse(...pt(o, 0.035, bb, u * 0.1), u * 0.008, u * 0.008, '#e5c07b');
     const z0 = u * 0.17;
     const z1 = u * 0.29;
+    poly(faceB(o, bb, -0.06, 0.06, 0, u * 0.21), '#7b4b2a');
+    ellipse(...pt(o, 0.035, bb, u * 0.1), u * 0.008, u * 0.008, '#e5c07b');
     windowQ(faceB(o, bb, -0.22, -0.12, z0, z1), (v >>> 12) % 3 !== 0);
     windowQ(faceB(o, bb, 0.12, 0.22, z0, z1), (v >>> 13) % 3 !== 0);
     windowQ(faceA(o, a, -0.15, -0.03, z0, z1), (v >>> 14) % 2 === 0);
     windowQ(faceA(o, a, 0.05, 0.17, z0, z1), (v >>> 15) % 3 !== 0);
+    if (level === 1) {
+      // Kapı ve pencerelerin üstünde ahşap lento
+      const lintel = '#6b4a35';
+      poly(faceB(o, bb + 0.004, -0.08, 0.08, u * 0.21, u * 0.235), lintel);
+      for (const [u0, u1] of [[-0.24, -0.1], [0.1, 0.24]]) poly(faceB(o, bb + 0.004, u0, u1, z1, z1 + u * 0.022), lintel);
+      for (const [u0, u1] of [[-0.17, -0.01], [0.03, 0.19]]) poly(faceA(o, a + 0.004, u0, u1, z1, z1 + u * 0.022), lintel);
+    }
     if (two) {
       // Katlar arası silme
-      poly(faceB(o, bb + 0.005, -a, a, u * 0.36, u * 0.385), shade(wall, -0.18));
-      poly(faceA(o, a + 0.005, -bb, bb, u * 0.36, u * 0.385), shade(wall, -0.3));
+      const band = level >= 3 ? TIMBER : shade(wall, -0.18);
+      poly(faceB(o, bb + 0.005, -a, a, zf, zf + u * 0.025), band);
+      poly(faceA(o, a + 0.005, -bb, bb, zf, zf + u * 0.025), shade(band, -0.15));
       const y0 = u * 0.43;
       const y1 = u * 0.55;
-      windowQ(faceB(o, bb, -0.18, -0.06, y0, y1), (v >>> 16) % 2 === 0);
-      windowQ(faceB(o, bb, 0.06, 0.18, y0, y1), (v >>> 17) % 2 === 0);
-      windowQ(faceA(o, a, -0.1, 0.06, y0, y1), (v >>> 18) % 2 === 0);
-    }
-    if (level >= 3) {
-      // Cumba (balkon): ön yüzde çıkıntı ve korkuluk
-      const z = u * 0.385;
-      box(o, { a: 0.13, b: 0.05, cx: 0, cy: bb + 0.05, z0: z - u * 0.03, h: u * 0.03 }, '#b98a5e');
-      ctx.strokeStyle = tint('#7a5236');
-      ctx.lineWidth = Math.max(1, u * 0.018);
-      ctx.beginPath();
-      for (let i = 0; i <= 6; i++) {
-        const ga = -0.13 + (i / 6) * 0.26;
-        ctx.moveTo(...pt(o, ga, bb + 0.1, z));
-        ctx.lineTo(...pt(o, ga, bb + 0.1, z + u * 0.08));
+      if (level >= 3) {
+        timberFrame(o, a, bb, zf + u * 0.025, h);
+      } else {
+        windowQ(faceB(o, bb, -0.18, -0.06, y0, y1), (v >>> 16) % 2 === 0);
+        windowQ(faceB(o, bb, 0.06, 0.18, y0, y1), (v >>> 17) % 2 === 0);
       }
-      ctx.moveTo(...pt(o, -0.13, bb + 0.1, z + u * 0.08));
-      ctx.lineTo(...pt(o, 0.13, bb + 0.1, z + u * 0.08));
-      ctx.stroke();
+      windowQ(faceA(o, a, -0.1, 0.06, y0, y1), (v >>> 18) % 2 === 0);
     }
     // Saksı çiçekleri
     if ((v >>> 20) % 2 === 0 || level >= 2) {
       poly(faceB(o, bb + 0.02, 0.11, 0.23, z0 - u * 0.03, z0), '#a0583a');
       ellipse(...pt(o, 0.17, bb + 0.03, z0 + u * 0.005), u * 0.05, u * 0.022, ['#ff6b8b', '#ffd166', '#f78c6b'][(v >>> 21) % 3]);
     }
-    gable(o, { a: a + 0.06, b: bb + 0.04, wa: a, zw: h, rh }, roof, wall);
+    if (level >= 3) drawCumba(o, bb, u, wall, roof, v);
+    gable(o, { a: a + (level >= 3 ? 0.08 : 0.06), b: bb + (level >= 3 ? 0.06 : 0.04), wa: a, zw: h, rh }, roof, wall);
     // Baca ve duman
     const ccx = -0.13;
     const ccy = -0.1;
@@ -858,6 +1172,113 @@
     smoke(sx, sy, (v % 97) / 97, now);
     if (level >= 3) drawGarden(o, v, now);
     return h + rh;
+  }
+
+  /** Taş örgü: iki yüzde sıra sıra, her sırada kaydırılmış derzler. */
+  function stoneCourses(o, a, bb, top) {
+    const u = L.tw;
+    const rows = 4;
+    const rowH = top / rows;
+    ctx.strokeStyle = tint(shade(STONE, -0.28));
+    ctx.lineWidth = Math.max(1, u * 0.01);
+    ctx.beginPath();
+    for (let r = 1; r < rows; r++) {
+      const z = rowH * r;
+      ctx.moveTo(...pt(o, -a, bb, z));
+      ctx.lineTo(...pt(o, a, bb, z));
+      ctx.lineTo(...pt(o, a, -bb, z));
+    }
+    for (let r = 0; r < rows; r++) {
+      const zA = rowH * r;
+      const zB = rowH * (r + 1);
+      const off = (r % 2) * 0.06;
+      for (let g = -a + 0.06 + off; g < a - 0.02; g += 0.12) {
+        ctx.moveTo(...pt(o, g, bb, zA));
+        ctx.lineTo(...pt(o, g, bb, zB));
+      }
+      for (let g = -bb + 0.06 + off; g < bb - 0.02; g += 0.12) {
+        ctx.moveTo(...pt(o, a, g, zA));
+        ctx.lineTo(...pt(o, a, g, zB));
+      }
+    }
+    ctx.stroke();
+  }
+
+  /** Kerpiç duvarda saman izleri (kısa koyu çizgiler, eve göre sabit). */
+  function adobeMarks(o, a, bb, h, v, wall) {
+    const u = L.tw;
+    ctx.strokeStyle = tint(shade(wall, -0.2));
+    ctx.lineWidth = Math.max(1, u * 0.01);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let i = 0; i < 9; i++) {
+      const g = -0.8 + rand01(v + i * 3.1) * 1.6;
+      const z = h * (0.08 + rand01(v + i * 7.3) * 0.85);
+      if (i % 2) {
+        const ga = g * a;
+        ctx.moveTo(...pt(o, ga, bb, z));
+        ctx.lineTo(...pt(o, ga + 0.04, bb, z));
+      } else {
+        const gb = g * bb;
+        ctx.moveTo(...pt(o, a, gb, z));
+        ctx.lineTo(...pt(o, a, gb + 0.04, z));
+      }
+    }
+    ctx.stroke();
+  }
+
+  /** Konağın üst katında ahşap çatkı: köşe dikmeleri, üst kiriş ve köşe payandaları. */
+  function timberFrame(o, a, bb, z0, z1) {
+    const u = L.tw;
+    ctx.strokeStyle = tint(TIMBER);
+    ctx.lineWidth = Math.max(1, u * 0.02);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    const top = z1 - u * 0.015;
+    // Üst kiriş
+    ctx.moveTo(...pt(o, -a, bb, top));
+    ctx.lineTo(...pt(o, a, bb, top));
+    ctx.lineTo(...pt(o, a, -bb, top));
+    // Dikmeler
+    for (const [ga, gb] of [[-a + 0.01, bb], [a, bb], [a, -bb + 0.01], [a, 0]]) {
+      ctx.moveTo(...pt(o, ga, gb, z0));
+      ctx.lineTo(...pt(o, ga, gb, top));
+    }
+    // Köşe payandaları
+    const d = 0.09;
+    ctx.moveTo(...pt(o, -a + 0.01, bb, z0 + u * 0.02));
+    ctx.lineTo(...pt(o, -a + 0.01 + d, bb, top));
+    ctx.moveTo(...pt(o, a, -bb + 0.01, z0 + u * 0.02));
+    ctx.lineTo(...pt(o, a, -bb + 0.01 + d, top));
+    ctx.stroke();
+  }
+
+  /** Cumba: üst kattan öne taşan, payandalarla taşınan pencereli çıkıntı. */
+  function drawCumba(o, bb, u, wall, roof, v) {
+    const ca = 0.15;
+    const depth = 0.07;
+    const cy = bb + depth;
+    const z0 = u * 0.41;
+    const z1 = u * 0.6;
+    // Payandalar
+    ctx.strokeStyle = tint(TIMBER);
+    ctx.lineWidth = Math.max(1.5, u * 0.022);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const ga of [-ca + 0.03, ca - 0.03]) {
+      ctx.moveTo(...pt(o, ga, bb, z0 - u * 0.09));
+      ctx.lineTo(...pt(o, ga, bb + depth * 2, z0));
+    }
+    ctx.stroke();
+    box(o, { a: ca, b: depth, cx: 0, cy, z0, h: z1 - z0 }, wall, shade(roof, -0.1));
+    // Cumbanın alt ve üst ahşap kuşağı
+    poly(faceB(o, cy + depth + 0.003, -ca, ca, z0, z0 + u * 0.022), TIMBER);
+    poly(faceB(o, cy + depth + 0.003, -ca, ca, z1 - u * 0.02, z1), TIMBER);
+    const w0 = z0 + u * 0.05;
+    const w1 = z1 - u * 0.045;
+    windowQ(faceB(o, cy + depth, -0.12, -0.02, w0, w1), (v >>> 16) % 2 === 0);
+    windowQ(faceB(o, cy + depth, 0.02, 0.12, w0, w1), (v >>> 17) % 2 === 0);
+    windowQ(faceA(o, ca, -0.035, 0.035, w0, w1, cy), (v >>> 19) % 2 === 0);
   }
 
   /** Bahçeli konak: önde alçak çit, çalı ve çiçekler. */
@@ -897,6 +1318,9 @@
 
   /** Dalgalanan Türk bayrağı (direğin dibi x, y). */
   function drawFlag(x, y, pole, now) {
+    live(() => drawFlagNow(x, y, pole, now));
+  }
+  function drawFlagNow(x, y, pole, now) {
     const u = L.tw;
     ctx.strokeStyle = tint('#d9d9d9');
     ctx.lineWidth = Math.max(1, u * 0.02);
@@ -956,10 +1380,11 @@
     // Fırının ağzı: gündüz de içi kor gibi yanar.
     const oven = faceA(o, a, -0.12, 0.12, u * 0.06, u * 0.2);
     poly(oven, '#5a2c1a');
-    const flick = 0.7 + 0.3 * Math.sin(now / 120 + b.id);
-    ctx.globalAlpha = flick;
-    poly(faceA(o, a, -0.09, 0.09, u * 0.07, u * 0.16), '#ff8a2a', true);
-    ctx.globalAlpha = 1;
+    live(() => {
+      ctx.globalAlpha = 0.7 + 0.3 * Math.sin(now / 120 + b.id);
+      poly(faceA(o, a, -0.09, 0.09, u * 0.07, u * 0.16), '#ff8a2a', true);
+      ctx.globalAlpha = 1;
+    });
     glow(...centerOf(oven), u * 0.25, 0.18 + sky.night * 0.3);
     windowQ(faceB(o, bb, 0.12, 0.22, u * 0.17, u * 0.29));
     // Ekmek tabelası
@@ -1045,17 +1470,19 @@
       const c = face === 'b' ? pt(o, 0, 0.1, th - u * 0.12) : pt(o, 0.1, 0, th - u * 0.12);
       const r = u * 0.065;
       ellipse(c[0], c[1], r * 0.75, r, '#fdfbf5');
-      ctx.strokeStyle = tint('#2d2d36');
-      ctx.lineWidth = Math.max(1, u * 0.018);
-      ctx.lineCap = 'round';
-      const hourA = ((h % 12) / 12) * Math.PI * 2;
-      const minA = ((h % 1)) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.moveTo(c[0], c[1]);
-      ctx.lineTo(c[0] + Math.sin(hourA) * r * 0.4, c[1] - Math.cos(hourA) * r * 0.5);
-      ctx.moveTo(c[0], c[1]);
-      ctx.lineTo(c[0] + Math.sin(minA) * r * 0.6, c[1] - Math.cos(minA) * r * 0.8);
-      ctx.stroke();
+      live(() => {
+        ctx.strokeStyle = tint('#2d2d36');
+        ctx.lineWidth = Math.max(1, u * 0.018);
+        ctx.lineCap = 'round';
+        const hourA = ((h % 12) / 12) * Math.PI * 2;
+        const minA = ((h % 1)) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(c[0], c[1]);
+        ctx.lineTo(c[0] + Math.sin(hourA) * r * 0.4, c[1] - Math.cos(hourA) * r * 0.5);
+        ctx.moveTo(c[0], c[1]);
+        ctx.lineTo(c[0] + Math.sin(minA) * r * 0.6, c[1] - Math.cos(minA) * r * 0.8);
+        ctx.stroke();
+      });
       if (sky.night > 0.1) glow(c[0], c[1], u * 0.13, sky.night * 0.25);
     }
     pyramid(o, { a: 0.14, b: 0.14, zw: th, rh: u * 0.34 }, '#4f6d8f');
@@ -1123,13 +1550,15 @@
     gable(o, { a: a + 0.06, b: bb + 0.04, wa: a, zw: h, rh: u * 0.32 }, '#d9708f', wall);
     // Alında altın kalp
     const [hx, hy] = pt(o, 0, bb + 0.04, h + u * 0.13);
-    const s = u * 0.05 * (1 + 0.08 * Math.sin(now / 300));
-    ctx.beginPath();
-    ctx.moveTo(hx, hy + s * 0.9);
-    ctx.bezierCurveTo(hx - s * 1.4, hy - s * 0.2, hx - s * 0.6, hy - s * 1.2, hx, hy - s * 0.4);
-    ctx.bezierCurveTo(hx + s * 0.6, hy - s * 1.2, hx + s * 1.4, hy - s * 0.2, hx, hy + s * 0.9);
-    ctx.fillStyle = tint('#f2c14e');
-    ctx.fill();
+    live(() => {
+      const s = u * 0.05 * (1 + 0.08 * Math.sin(now / 300));
+      ctx.beginPath();
+      ctx.moveTo(hx, hy + s * 0.9);
+      ctx.bezierCurveTo(hx - s * 1.4, hy - s * 0.2, hx - s * 0.6, hy - s * 1.2, hx, hy - s * 0.4);
+      ctx.bezierCurveTo(hx + s * 0.6, hy - s * 1.2, hx + s * 1.4, hy - s * 0.2, hx, hy + s * 0.9);
+      ctx.fillStyle = tint('#f2c14e');
+      ctx.fill();
+    });
     // Saçak boyunca renkli flamalar / akşam ampulleri
     const N = 9;
     for (let i = 0; i <= N; i++) {
@@ -1165,29 +1594,31 @@
     const speed = fx('sway') ? 1 / 700 : 1 / 2600;
     const ang = now * speed;
     const len = u * 0.62;
-    for (let i = 0; i < 4; i++) {
-      const t = ang + (i * Math.PI) / 2;
-      const dx = Math.cos(t);
-      const dy = Math.sin(t) * 0.92;
-      const px = -dy;
-      const py = dx;
-      const w0 = u * 0.03;
-      const w1 = u * 0.1;
-      const sail = [
-        [hx + dx * len * 0.2 + px * w0, hy + dy * len * 0.2 + py * w0],
-        [hx + dx * len + px * w0, hy + dy * len + py * w0],
-        [hx + dx * len + px * w1, hy + dy * len + py * w1],
-        [hx + dx * len * 0.25 + px * w1, hy + dy * len * 0.25 + py * w1],
-      ];
-      poly(sail, '#f7f1e3');
-      ctx.strokeStyle = tint('#6b4a35');
-      ctx.lineWidth = Math.max(1.5, u * 0.025);
-      ctx.beginPath();
-      ctx.moveTo(hx, hy);
-      ctx.lineTo(hx + dx * len, hy + dy * len);
-      ctx.stroke();
-    }
-    ellipse(hx, hy, u * 0.04, u * 0.04, '#4a3324');
+    live(() => {
+      for (let i = 0; i < 4; i++) {
+        const t = ang + (i * Math.PI) / 2;
+        const dx = Math.cos(t);
+        const dy = Math.sin(t) * 0.92;
+        const px = -dy;
+        const py = dx;
+        const w0 = u * 0.03;
+        const w1 = u * 0.1;
+        const sail = [
+          [hx + dx * len * 0.2 + px * w0, hy + dy * len * 0.2 + py * w0],
+          [hx + dx * len + px * w0, hy + dy * len + py * w0],
+          [hx + dx * len + px * w1, hy + dy * len + py * w1],
+          [hx + dx * len * 0.25 + px * w1, hy + dy * len * 0.25 + py * w1],
+        ];
+        poly(sail, '#f7f1e3');
+        ctx.strokeStyle = tint('#6b4a35');
+        ctx.lineWidth = Math.max(1.5, u * 0.025);
+        ctx.beginPath();
+        ctx.moveTo(hx, hy);
+        ctx.lineTo(hx + dx * len, hy + dy * len);
+        ctx.stroke();
+      }
+      ellipse(hx, hy, u * 0.04, u * 0.04, '#4a3324');
+    });
     return top + u * 0.6;
   }
 
@@ -1270,6 +1701,76 @@
     return h + u * 0.25;
   }
 
+  // ---------- bina önbelleği ----------
+  /*
+   * Her binanın durağan kısmı (duvar, çatı, pencere, kontur) bir kez küçük bir tuvale çizilir
+   * ve her karede yalnızca kopyalanır; üstüne canlı parçalar çizilir. Işık, mevsim, kare boyu,
+   * konum ya da ev seviyesi/çatı rengi değişince o binanın resmi yeniden çizilir.
+   * Kamera yakınlaştırırken (bulanık olmasın) ve bina doğarken önbellek kullanılmaz.
+   * ?onbellek=0 önbelleği kapatır (karşılaştırma ve sorun giderme için).
+   */
+  const CACHE_OFF = params.get('onbellek') === '0';
+  const NO_CACHE = new Set(['cesme']); // Su parıltısı sütunun altında kalıyor; tamamen canlı çizilir.
+  const SPRITE_W = 0.62; // kare boyu (L.tw) cinsinden: merkezden sağa/sola
+  const SPRITE_UP = 1.6; // merkezden yukarı
+  const SPRITE_DOWN = 0.42; // merkezden aşağı
+  const SPRITE_BUDGET = 24; // bir karede en fazla bu kadar bina yeniden çizilir (takılma olmasın)
+  const spriteCache = new Map(); // bina id → { key, cv, x, y, w, h }
+  let spriteBudget = SPRITE_BUDGET;
+
+  function renderSprite(b, o, now, draw, old) {
+    const u = L.tw;
+    const pr = pixelRatio;
+    // Ekran pikseline hizalı: kopyalanırken yeniden örneklenip bulanıklaşmasın.
+    const dx0 = Math.floor((o.x - u * SPRITE_W) * pr);
+    const dy0 = Math.floor((o.y - u * SPRITE_UP) * pr);
+    const pw = Math.ceil(u * SPRITE_W * 2 * pr) + 2;
+    const ph = Math.ceil(u * (SPRITE_UP + SPRITE_DOWN) * pr) + 2;
+    const cv = old ? old.cv : document.createElement('canvas');
+    if (cv.width !== pw || cv.height !== ph) {
+      cv.width = pw;
+      cv.height = ph;
+    }
+    const g = cv.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, pw, ph);
+    g.setTransform(pr, 0, 0, pr, -dx0, -dy0);
+    const prev = ctx;
+    ctx = g;
+    paint = 'static';
+    try {
+      draw(o, b, now);
+    } finally {
+      ctx = prev;
+      paint = 'all';
+    }
+    return { cv, x: dx0 / pr, y: dy0 / pr, w: pw / pr, h: ph / pr };
+  }
+
+  function drawBuildingCached(b, o, now, draw) {
+    if (CACHE_OFF || cam.k > 0 || NO_CACHE.has(b.type) || ctx !== mainCtx) return draw(o, b, now);
+    const key = `${b.type}|${b.level || 1}|${b.roofColor || ''}|${tintKey}|${sky.night}|${currentSeason()}|${o.x}|${o.y}|${L.tw}|${pixelRatio}`;
+    let e = spriteCache.get(b.id);
+    if (!e || e.key !== key) {
+      if (spriteBudget <= 0) return draw(o, b, now);
+      spriteBudget--;
+      e = renderSprite(b, o, now, draw, e);
+      e.key = key;
+      spriteCache.set(b.id, e);
+    }
+    ctx.drawImage(e.cv, e.x, e.y, e.w, e.h);
+    // Canlı parçalar: çizim fonksiyonu yeniden çalışır ama yalnızca live() içindekiler çizilir.
+    realCtx = ctx;
+    ctx = nullCtx;
+    paint = 'live';
+    try {
+      return draw(o, b, now);
+    } finally {
+      ctx = realCtx;
+      paint = 'all';
+    }
+  }
+
   const DRAW = {
     ev: drawHouse, cesme: drawFountain, firin: drawBakery, kahvehane: drawCoffeehouse,
     meydan: drawPlaza, kopru: drawBridge, dugun_salonu: drawWeddingHall,
@@ -1281,7 +1782,8 @@
     const u = L.tw;
     const v = hash(seed);
     ctx.globalAlpha = 0.18 + 0.1 * sky.light;
-    ellipse(o.x + u * 0.06, o.y + u * 0.02, u * 0.17, u * 0.07, '#1d3312');
+    const [tsx, tsy] = pt(o, sunDir.da * 0.3, sunDir.db * 0.3, 0);
+    ellipse(tsx, tsy, u * 0.17, u * 0.07, '#1d3312');
     ctx.globalAlpha = 1;
     box(o, { a: 0.03, b: 0.03, h: u * 0.22 }, '#8b5e3c');
     const sway = fx('sway') ? Math.sin(now / 1200 + (v % 100)) * u * 0.018 : 0;
@@ -1382,7 +1884,12 @@
   }
 
   function randomPoint() {
-    return { gx: L.vx + 0.3 + Math.random() * (L.gw - 0.6), gy: L.vy + 0.3 + Math.random() * (L.gh - 0.6) };
+    let q;
+    for (let i = 0; i < 8; i++) {
+      q = { gx: L.vx + 0.3 + Math.random() * (L.gw - 0.6), gy: L.vy + 0.3 + Math.random() * (L.gh - 0.6) };
+      if (onScreen(q)) return q;
+    }
+    return q;
   }
 
   function syncWalkers() {
@@ -1468,7 +1975,7 @@
         : { gx: L.vx + 0.6 + Math.random() * (L.gw - 1.2), gy: L.vy + L.gh - 0.35 };
       stay = 5 + Math.random() * 8;
     }
-    const inView = (q) => q.gx > L.vx + 0.15 && q.gy > L.vy + 0.15 && q.gx < L.vx + L.gw - 0.15 && q.gy < L.vy + L.gh - 0.15;
+    const inView = (q) => q.gx > L.vx + 0.15 && q.gy > L.vy + 0.15 && q.gx < L.vx + L.gw - 0.15 && q.gy < L.vy + L.gh - 0.15 && onScreen(q);
     if (!dest || !inView(dest)) {
       dest = randomPoint();
       job = 'wander';
@@ -1537,8 +2044,9 @@
     if (uid) lastActive.set(uid, performance.now());
   }
 
+  // Köylüler evlerin yaklaşık üçte ikisi boyunda olsun (eskiden ev kadar büyüktü).
   function villagerScale() {
-    return Math.max(8, L.tw * 0.17);
+    return Math.max(8, L.tw * 0.125);
   }
 
   function drawVillager(w, now, lead) {
@@ -2154,11 +2662,19 @@
     updateSpotlight(now);
 
     const occupied = new Set(snap.buildings.map((b) => `${b.x},${b.y}`));
+    spriteBudget = SPRITE_BUDGET;
+    if (spriteCache.size > snap.buildings.length) {
+      const ids = new Set(snap.buildings.map((b) => b.id));
+      for (const id of spriteCache.keys()) if (!ids.has(id)) spriteCache.delete(id);
+    }
+    shadowPath = new Path2D();
+    sunDir = sunShadow();
     for (const b of snap.buildings) {
       const o = iso(b.x + 0.5, b.y + 0.5);
       if (b.id === spot.id) drawSpotGlow(o, now);
       drawBuildingGround(b, o, now);
     }
+    fillShadows();
     drawCloudShadows(dt);
 
     // Derinliğe göre sıralı çizim: arkadaki önce.
@@ -2183,16 +2699,17 @@
         const age = t0 ? (now - t0) / 1000 : 999;
         if (t0 && age >= NEW_BUILDING_LABEL_S) born.delete(b.id);
         const s = popScale(Math.min(1, age / 0.6));
+        const draw = DRAW[b.type] || drawHouse;
         let top;
         if (s !== 1) {
           ctx.save();
           ctx.translate(o.x, o.y);
           ctx.scale(s, s);
           ctx.translate(-o.x, -o.y);
-          top = (DRAW[b.type] || drawHouse)(o, b, now);
+          top = draw(o, b, now);
           ctx.restore();
         } else {
-          top = (DRAW[b.type] || drawHouse)(o, b, now);
+          top = drawBuildingCached(b, o, now, draw);
         }
         const anchor = { ax: o.x, ay: o.y - top * 0.6, who: b.owner };
         if (cam.cur && cam.cur.kind !== 'walker' && cam.cur.buildingId === b.id) {
@@ -2248,6 +2765,9 @@
     drawFireflies(now);
     drawParticles(dt);
     ctx.restore();
+    drawGoldenHour();
+    drawNightMood();
+    drawFieldShade();
     drawWeather(now);
     // Yazılar en üstte ve çakışmadan yerleştirilir (kamera yakınlaştırınca konumları taşınır).
     for (const l of labels) {
@@ -2255,6 +2775,69 @@
       if (l.ax !== undefined) [l.ax, l.ay] = camMap(l.ax, l.ay);
     }
     drawOverlays(placeOverlays(labels));
+  }
+
+  /** Sabah ve akşamüstü bütün sahneye yukarıdan yumuşak turuncu-pembe ışık. */
+  function drawGoldenHour() {
+    const w = sky.warm * (1 - sky.night * 0.7);
+    if (w < 0.05 || transparent) return;
+    ctx.save();
+    // Pembe-mor alt ton (yeşili zeytine çevirmemek için turuncu değil).
+    const grad = ctx.createLinearGradient(0, 0, 0, STAGE_H);
+    grad.addColorStop(0, `rgba(255,140,150,${0.32 * w})`);
+    grad.addColorStop(1, `rgba(140,90,170,${0.22 * w})`);
+    ctx.globalCompositeOperation = 'soft-light';
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+    // Güneşin olduğu üst köşeden sıcak ışık: sabah solda, akşam sağda.
+    const sx = sky.hours < 12 ? STAGE_W * 0.1 : STAGE_W * 0.9;
+    const sun = ctx.createRadialGradient(sx, 260, 0, sx, 260, 1400);
+    sun.addColorStop(0, `rgba(255,178,110,${0.42 * w})`);
+    sun.addColorStop(0.5, `rgba(255,150,110,${0.16 * w})`);
+    sun.addColorStop(1, 'rgba(255,140,110,0)');
+    ctx.globalCompositeOperation = 'screen';
+    ctx.fillStyle = sun;
+    ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+    ctx.restore();
+  }
+
+  /** Gece: köyün üstüne soğuk ay ışığı, ekran kenarlarına yumuşak karanlık (sahne düz görünmesin). */
+  function drawNightMood() {
+    const n = sky.night;
+    if (n < 0.05 || transparent) return;
+    const c0 = iso(L.vx + L.gw / 2, L.vy + L.gh / 2, L.tw * 0.6);
+    const [cx, cy] = camMap(c0.x, c0.y);
+    ctx.save();
+    const moon = ctx.createRadialGradient(cx, cy, 0, cx, cy, 620);
+    moon.addColorStop(0, `rgba(120,150,215,${0.2 * n})`);
+    moon.addColorStop(1, 'rgba(120,150,215,0)');
+    ctx.globalCompositeOperation = 'screen';
+    ctx.fillStyle = moon;
+    ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+    const edge = ctx.createRadialGradient(cx, cy, 420, cx, cy, 1250);
+    edge.addColorStop(0, 'rgba(4,8,20,0)');
+    edge.addColorStop(1, `rgba(4,8,20,${0.38 * n})`);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = edge;
+    ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+    ctx.restore();
+  }
+
+  /**
+   * TikTok'un yorumları ekranın altına (y > 1300) yazılır. Alttaki tarla orada sönük ve koyu
+   * durur ki yorumlar okunabilsin. Yalnızca çizilmiş yerler koyulaşır (saydam arka plan bozulmaz).
+   */
+  const FIELD_SHADE_TOP = 1290;
+  function drawFieldShade() {
+    const a = 0.42 * (1 - sky.night * 0.5);
+    const grad = ctx.createLinearGradient(0, FIELD_SHADE_TOP, 0, FIELD_SHADE_TOP + 180);
+    grad.addColorStop(0, 'rgba(18,24,16,0)');
+    grad.addColorStop(1, `rgba(18,24,16,${a})`);
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, FIELD_SHADE_TOP, STAGE_W, STAGE_H - FIELD_SHADE_TOP);
+    ctx.restore();
   }
 
   /** Görünüm değişince köylünün etrafında kısa bir parıltı. */

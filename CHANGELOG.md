@@ -1,5 +1,46 @@
 # Değişiklik günlüğü
 
+## 0.13.0 — 2026-12-03 · Güneşe göre gölgeler, canlı gece, ada kenarı ve ev seviyeleri
+
+- **Güneşe göre gölgeler:** Binaların ve ağaçların gölgesi saate göre döner ve boyu değişir:
+  sabah sağ öne, öğlen kısa ve tam öne, akşam uzun ve sol öne düşer. Üst üste binen gölgeler
+  tek parça boyanır, koyu leke yapmaz.
+- **Gece:** Köyün ortası soğuk ay ışığıyla hafifçe aydınlanır, ekranın kenarları kararır.
+  Çatı mahyaları ay ışığında ince bir çizgiyle seçilir. Meydan ve köprü fenerleri, kahvehane,
+  düğün salonu ve ışığı yanan evler yere sıcak ışık düşürür. Duman gece pencere ışığını alır.
+- **Ada kenarı:** Düz kahverengi şerit yerine çimen saçağı, kökler, koyu toprak, kil ve
+  taşlı alt katman. Kışın kenar karlıdır.
+- **Ev seviyeleri:** 1. seviye kerpiç ev (toprak sıva, saman izleri, ahşap lentolar),
+  2. seviye taş ev (taş örgülü zemin kat, sıvalı üst kat), 3. seviye cumbalı konak (ahşap çatkılı
+  üst kat, payandalı cumba, bahçe). Evini büyüten izleyici farkı bir bakışta görür.
+  Çatı rengi (`!çatı`) her seviyede korunur.
+
+## 0.12.0 — 2026-12-03 · Daha akıcı overlay (bina ve tarla önbelleği)
+
+- **Bina önbelleği:** Her binanın durağan kısmı (duvar, çatı, pencere, kontur) bir kez ayrı bir
+  resme çizilip her karede yalnızca kopyalanıyor. Duman, bayrak, değirmen pervanesi, saat kulesinin
+  akrep ve yelkovanı, fırın koru, düğün salonunun kalbi ve ışık hâleleri her karede canlı çiziliyor.
+  Işık, mevsim, ev seviyesi ya da çatı rengi değişince o binanın resmi kendiliğinden yenileniyor.
+  Kamera bir eve yaklaşırken ve yeni bina doğarken binalar önbelleksiz (net) çiziliyor.
+- **Tarla önbelleği:** Alttaki tarlanın binlerce başağı her karede yeniden çizilmiyor; rüzgârda
+  ince şeritler hâlinde dalgalanıyor.
+- 150 binalık bir köyde bir karenin çizimi ortalama 8 ms'den 2 ms civarına indi. Bu, yeni görsel
+  detaylar eklemek için pay bırakıyor ve zayıf bilgisayarlarda OBS'i rahatlatıyor.
+- Sorun olursa overlay adresine `?onbellek=0` eklenerek bina önbelleği kapatılabilir.
+
+## 0.11.0 — 2026-12-03 · Daha okunur ve sıcak köy görünümü
+
+- **Köylü boyu:** Köylüler artık evler kadar büyük değil, evlerin yaklaşık üçte ikisi boyunda.
+  Köy orantılı görünüyor; yazan kişiyi gösteren halka ve ok aynen duruyor.
+- **Bina konturu:** Binaların, çatıların ve kulelerin dış hattına ince koyu bir çizgi eklendi.
+  Yan yana sıkışık duran evler birbirinden ayrılıyor, gece de seçiliyor.
+- **Daha yakın kamera:** Köy ekranda daha büyük çiziliyor. Adanın yalnızca boş çimen olan sol ve
+  sağ ucu ekranın dışına taşabilir; uçlarda bina varsa ada kırpılmaz, köylüler de ekran dışında durmaz.
+- **Yorum alanı sönük:** TikTok yorumlarının çıktığı alt kısımdaki (1300 px altı) tarla
+  yumuşakça koyulaştırıldı; yorumlar daha rahat okunur. Saydam arka planda yalnızca tarla koyulaşır.
+- **Altın saat:** Sabah ve akşamüstü artık belirgin: sahne pembe-turuncu tona bürünür, güneşin
+  olduğu köşeden (sabah sol, akşam sağ) sıcak ışık gelir ve binaların gölgesi uzar.
+
 ## 0.10.2 — 2026-12-03 · Telefonda / tünelde overlay'in boş kalması
 
 - Cloudflare Tunnel üzerinden telefonda açılan overlay köyü çizmiyordu: canlı olay akışı

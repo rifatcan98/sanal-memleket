@@ -23,11 +23,37 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPOSITORY: ${{ github.repository }}
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
         shell: bash
         run: |
           set -euo pipefail
 
-          while IFS=$'\t' read -r number tested_sha head_repository base_branch; do
+          if [[ ! "$TESTED_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Test edilen commit SHA geçersiz."
+            exit 1
+          fi
+
+          mapfile -t matching_prs < <(
+            gh api "repos/$GH_REPOSITORY/pulls?state=open&base=main" --paginate \
+              --jq '
+                .[]
+                | select(
+                    .head.sha == env.TESTED_SHA and
+                    .head.repo.full_name == env.GH_REPOSITORY and
+                    .base.ref == "main"
+                  )
+                | [.number, .head.sha, .head.repo.full_name, .base.ref]
+                | @tsv
+              '
+          )
+
+          if [[ "${#matching_prs[@]}" -eq 0 ]]; then
+            echo "::notice::Test edilen commit için aynı depoda açık PR bulunamadı; birleştirme atlandı."
+            exit 0
+          fi
+
+          for pull_request in "${matching_prs[@]}"; do
+            IFS=$'\t' read -r number tested_sha head_repository base_branch <<< "$pull_request"
             [[ "$number" =~ ^[0-9]+$ ]] || continue
             [[ "$head_repository" == "$GH_REPOSITORY" ]] || continue
             [[ "$base_branch" == "main" ]] || continue
@@ -39,10 +65,4 @@ jobs:
             fi
 
             gh pr merge "$number" --auto --squash --repo "$GH_REPOSITORY"
-          done < <(
-            jq -r '
-              .workflow_run.pull_requests[]?
-              | [.number, .head.sha, .head.repo.full_name, .base.ref]
-              | @tsv
-            ' "$GITHUB_EVENT_PATH"
-          )
+          done

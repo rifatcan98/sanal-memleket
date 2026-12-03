@@ -172,3 +172,39 @@ test('TikTok durumu, çatı rengi ve kartpostal kaydetme uçları yerel istekler
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('canlı akış gelmezse overlay /overlay/poll ile durumu ve kaçırdığı olayları alır (tünelden de açık)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-'));
+  const { server, game } = createServer({ config: loadConfig(), dataFile: path.join(dir, 'koy.json'), logger: { log() {}, warn() {}, error() {} } });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const { port } = server.address();
+  const tunnel = { host: 'koy.ornek.com', 'cf-connecting-ip': '203.0.113.5' };
+  try {
+    const first = await requestJson(port, { pathname: '/overlay/poll?since=-1', headers: tunnel });
+    assert.equal(first.status, 200);
+    assert.equal(first.json.snapshot.name, 'Sanal Memleket');
+    const since = first.json.seq;
+
+    const empty = await requestJson(port, { pathname: `/overlay/poll?since=${since}`, headers: tunnel });
+    assert.deepEqual(empty.json.events, []);
+    assert.equal(empty.json.snapshot, null);
+
+    game.chat({ uid: 'ali', nick: 'Ali', text: 'selam' });
+    game.gift({ uid: 'ali', nick: 'Ali', diamonds: 30 });
+    const next = await requestJson(port, { pathname: `/overlay/poll?since=${since}`, headers: tunnel });
+    const types = next.json.events.map((e) => e.type);
+    assert.ok(types.includes('villager_join'));
+    assert.ok(types.includes('building'));
+    assert.equal(next.json.snapshot.buildings.length, 1);
+    assert.equal(next.json.seq, since + 2);
+
+    // Sunucu yeniden başladıysa (ileri bir sıra numarası) baştan tam durum döner.
+    const reset = await requestJson(port, { pathname: '/overlay/poll?since=999999', headers: tunnel });
+    assert.equal(reset.json.events[0].type, 'hello');
+    assert.ok(reset.json.snapshot);
+  } finally {
+    game.stop();
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

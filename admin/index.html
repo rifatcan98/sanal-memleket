@@ -2,257 +2,173 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<title>Sanal Memleket · Yönetim ve Test</title>
+<title>Sanal Memleket · Yayın Kontrol Masası</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<style>
-  :root {
-    color-scheme: dark;
-    --bg: #14110f; --panel: #1f1a17; --panel2: #29221d; --line: #3a312b;
-    --text: #f3ebe2; --muted: #a8998b; --accent: #e0a83a; --danger: #d9534f; --ok: #6fbf73;
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; font: 14px/1.45 system-ui, sans-serif; background: var(--bg); color: var(--text); }
-  header.top { display: flex; align-items: center; gap: 14px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
-  header.top h1 { margin: 0; font-size: 18px; }
-  #conn { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: #4a2a2a; color: #f3c2c2; }
-  #conn.ok { background: #233a24; color: #bfe6c1; }
-  #tt-status { font-size: 12px; padding: 2px 10px; border-radius: 99px; background: var(--panel2); color: var(--muted); border: 1px solid var(--line); white-space: nowrap; }
-  #tt-status.ok { background: #233a24; color: #bfe6c1; border-color: #3a633c; }
-  #tt-status.warn { background: #47361a; color: #f5d38c; border-color: #705528; }
-  #tt-status.err { background: #4a2a2a; color: #f3c2c2; border-color: #7a3e3e; }
-  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; border: 1px solid rgba(255,255,255,.35); }
-  .postcard-bar { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
-  .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; margin-top: 6px; }
-  .stat-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 8px; border-radius: 6px; background: var(--panel2); border: 1px solid var(--line); font-size: 12px; }
-  .stat-item.zero { opacity: .55; }
-  .stat-item b { color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .build-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
-  .build-btn { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; font-size: 12px; text-align: left; }
-  .build-btn .cnt { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-  header.top .spacer { flex: 1; }
-  main { display: grid; grid-template-columns: 380px minmax(320px, 1fr) 420px; gap: 14px; padding: 14px; align-items: start; }
-  @media (max-width: 1350px) { main { grid-template-columns: 1fr 1fr; } #preview-col { grid-column: 1 / -1; order: -1; } }
-  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
-  .col { display: grid; gap: 14px; min-width: 0; }
-  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
-  h2 { margin: 0 0 10px; font-size: 12px; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  h2 small { color: var(--muted); text-transform: none; letter-spacing: 0; font-weight: 400; }
-  label.f { display: block; color: var(--muted); font-size: 12px; margin: 10px 0 4px; }
-  input, select { padding: 7px 9px; border-radius: 6px; border: 1px solid var(--line); background: #100d0b; color: var(--text); font: inherit; min-width: 0; }
-  input[type=range] { padding: 0; width: 100%; }
-  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-  .row > input[type=text], .row > input:not([type]) { flex: 1; }
-  button { padding: 7px 11px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font: inherit; cursor: pointer; white-space: nowrap; }
-  button:hover { border-color: var(--accent); }
-  button:disabled { opacity: .45; cursor: not-allowed; }
-  button.primary { background: var(--accent); color: #1a1206; border-color: var(--accent); font-weight: 600; }
-  button.danger { border-color: var(--danger); color: var(--danger); background: transparent; }
-  button.sm { padding: 4px 8px; font-size: 12px; }
-  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
-  .chips button { font-size: 12px; padding: 4px 9px; border-radius: 99px; }
-
-  /* İzleyiciler */
-  #viewers { max-height: 300px; overflow: auto; margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; }
-  .viewer { display: flex; align-items: center; gap: 8px; padding: 6px 10px; cursor: pointer; border-bottom: 1px solid var(--line); }
-  .viewer:last-child { border-bottom: 0; }
-  .viewer:hover { background: var(--panel2); }
-  .viewer.sel { background: #3a2c14; outline: 1px solid var(--accent); }
-  .viewer .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .viewer .uid { color: var(--muted); font-size: 11px; }
-  .viewer .badge { font-size: 11px; color: var(--muted); white-space: nowrap; }
-  .viewer .x { border: 0; background: transparent; color: var(--muted); padding: 0 4px; }
-  .viewer .x:hover { color: var(--danger); }
-
-  /* Seçili izleyici */
-  #who { display: flex; align-items: center; gap: 10px; padding: 10px; background: var(--panel2); border-radius: 8px; }
-  #who .avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #1a1206; flex: none; }
-  #who .n { font-weight: 700; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #who .u { color: var(--muted); font-size: 12px; }
-  .gifts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .gift { display: grid; gap: 1px; text-align: center; padding: 7px 4px; }
-  .gift .e { font-size: 20px; line-height: 1.1; }
-  .gift .v { font-size: 11px; color: var(--muted); }
-  .gift .t { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; }
-  .t.kucuk { color: #9fc77a; } .t.orta { color: #e0a83a; } .t.buyuk { color: #e07a5a; }
-
-  /* Önizleme */
-  #preview-col { position: sticky; top: 14px; }
-  .phone { margin: 0 auto; aspect-ratio: 9 / 16; height: min(calc(100vh - 130px), 1100px); max-width: 100%; border-radius: 26px; border: 8px solid #000; background: #000; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
-  .phone iframe { width: 100%; height: 100%; border: 0; display: block; }
-  .preview-bar { display: flex; justify-content: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-
-  /* Durum */
-  dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; }
-  dt { color: var(--muted); } dd { margin: 0; overflow: hidden; text-overflow: ellipsis; }
-  ol#board { margin: 8px 0 0; padding-left: 20px; }
-  .progress { height: 6px; background: var(--panel2); border-radius: 99px; overflow: hidden; margin-top: 4px; }
-  .progress > div { height: 100%; background: var(--accent); width: 0; transition: width .3s; }
-
-  /* Otomatik simülasyon */
-  .sim-grid { display: grid; grid-template-columns: 110px 1fr 54px; gap: 6px 10px; align-items: center; }
-  .sim-grid output { text-align: right; color: var(--accent); font-variant-numeric: tabular-nums; }
-  #sim-status { color: var(--muted); font-size: 12px; margin-top: 8px; }
-  #sim-status.on { color: var(--ok); }
-
-  /* Günlük */
-  #log { height: 320px; overflow: auto; font: 12px/1.5 ui-monospace, monospace; background: #100d0b; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
-  #log div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #log .time { color: #6d6157; margin-right: 6px; }
-  #log .yorum { color: #d6e4f5; } #log .begeni { color: #f2a7b8; } #log .hediye { color: #f3d28a; } #log .sistem { color: #b9e3b0; } #log .hata { color: #ff8a80; }
-  .filters { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
-  .filters label { display: flex; gap: 4px; align-items: center; cursor: pointer; }
-  .hint { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
-
-  /* Görünüm: gece-gündüz */
-  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-  .seg button { border: 0; border-radius: 0; background: transparent; border-right: 1px solid var(--line); padding: 8px 4px; }
-  .seg button:last-child { border-right: 0; }
-  .chips button.on { background: var(--accent); color: #1a1206; border-color: var(--accent); }
-  .seg button.on { background: var(--accent); color: #1a1206; font-weight: 600; }
-  #view-now { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--panel2); border-radius: 8px; margin-bottom: 10px; }
-  #view-now .icon { font-size: 26px; line-height: 1; }
-  #view-now .clock { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  #view-now .phase { color: var(--muted); font-size: 12px; }
-  .daybar { position: relative; height: 10px; border-radius: 99px; margin: 8px 0 2px;
-    background: linear-gradient(90deg, #1b2440 0%, #1b2440 20%, #f3a35c 28%, #8fd0ff 36%, #8fd0ff 74%, #f08a4b 80%, #3a2f5c 86%, #1b2440 92%, #1b2440 100%); }
-  .daybar i { position: absolute; top: -4px; width: 4px; height: 18px; background: #fff; border-radius: 2px; box-shadow: 0 0 6px rgba(0,0,0,.6); transform: translateX(-2px); }
-  .view-sub { display: none; margin-top: 8px; }
-  .view-sub.show { display: block; }
-  .fx { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font-size: 13px; }
-  .fx label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
-  .seg.s5 { grid-template-columns: repeat(5, 1fr); }
-  .seg.s5 button { font-size: 12px; padding: 7px 2px; }
-  #session-box { margin-top: 12px; padding: 10px 12px; background: var(--panel2); border-radius: 8px; font-size: 13px; }
-  #session-box b { color: var(--accent); }
-</style>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E%F0%9F%8F%A1%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-panel-mode="live">
 <header class="top">
-  <h1>Sanal Memleket · Yönetim ve Test</h1>
-  <span id="conn">bağlanıyor…</span>
-  <span id="tt-status" title="TikTok bağlantı durumu">TikTok: kontrol ediliyor…</span>
-  <span class="spacer"></span>
-  <a href="/overlay/" target="_blank"><button class="sm">Overlay'i yeni sekmede aç ↗</button></a>
+  <div class="brand">
+    <h1>🏡 Sanal Memleket</h1>
+  </div>
+  <div class="status-pills">
+    <span id="conn" role="status" aria-live="polite">bağlanıyor…</span>
+    <span id="tt-status" title="TikTok bağlantı durumu" role="status" aria-live="polite">TikTok: kontrol ediliyor…</span>
+    <span id="top-village" title="Aktif köy özeti"></span>
+  </div>
+  <nav class="mode-switch" id="mode-switch" aria-label="Çalışma modu">
+    <button type="button" data-set-mode="live" aria-pressed="true">🔴 Canlı Yayın</button>
+    <button type="button" data-set-mode="sim" aria-pressed="false">🧪 Test &amp; Simülasyon</button>
+    <button type="button" data-set-mode="all" aria-pressed="false">Tümü</button>
+  </nav>
+  <div class="top-actions">
+    <a class="btn sm" href="/overlay/" target="_blank" rel="noopener">Overlay'i yeni sekmede aç ↗</a>
+  </div>
 </header>
 
 <main>
-  <!-- SOL: izleyiciler ve işlemler -->
+  <!-- SOL: izleyiciler ve seçili izleyici işlemleri -->
   <div class="col">
-    <section>
-      <h2>Test izleyicileri <small id="viewer-count"></small></h2>
+    <section data-mode-group="both">
+      <h2>İzleyiciler <small id="viewer-count"></small></h2>
+      <div class="sub-block" data-mode-group="sim">
+        <div class="sub-head">Test izleyicisi ekle</div>
+        <div class="row">
+          <input id="new-name" type="text" placeholder="İzleyici adı (örn. Ayşe 🌸)" maxlength="30" aria-label="Yeni test izleyicisi adı">
+          <button type="button" id="add-viewer">Ekle</button>
+        </div>
+        <div class="row">
+          <button type="button" class="sm" id="add-random">+5 rastgele</button>
+          <button type="button" class="sm" id="clear-viewers">Listeyi temizle</button>
+        </div>
+      </div>
       <div class="row">
-        <input id="new-name" placeholder="İzleyici adı (örn. Ayşe 🌸)" maxlength="30">
-        <button id="add-viewer">Ekle</button>
+        <input id="filter" type="text" placeholder="İzleyici ara…" aria-label="İzleyici listesinde ara">
       </div>
-      <div class="row" style="margin-top:6px">
-        <button class="sm" id="add-random">+5 rastgele</button>
-        <button class="sm" id="clear-viewers">Listeyi temizle</button>
-        <input id="filter" placeholder="Ara…" style="flex:1">
-      </div>
-      <div id="viewers"></div>
+      <div id="viewers" aria-label="İzleyici listesi"></div>
       <p class="hint">🏠 köyde olanlar sunucudan gelir. Seçmek için tıkla; ↑/↓ tuşlarıyla da değiştirebilirsin.</p>
     </section>
 
-    <section>
-      <h2>Seçili izleyici adına</h2>
+    <section data-mode-group="both">
+      <h2>Seçili izleyici işlemleri</h2>
       <div id="who"></div>
-      <label class="row f" style="gap:6px"><input type="checkbox" id="random-each"> Her işlemde rastgele bir izleyici kullan</label>
 
-      <label class="f" for="comment">Yorum yazdır (Enter ile gönder)</label>
-      <div class="row">
-        <input id="comment" placeholder="İzleyici ne yazsın?" maxlength="150">
-        <button class="primary" id="send-comment">Yazdır</button>
-      </div>
-      <div class="chips" id="quick" style="margin-top:6px"></div>
-
-      <label class="f">Beğeni</label>
-      <div class="row">
-        <button data-like="1">❤️ 1</button>
-        <button data-like="10">10</button>
-        <button data-like="50">50</button>
-        <button data-like="200">200</button>
-        <input id="like-n" type="number" min="1" value="500" style="width:80px">
-        <button id="send-like">Gönder</button>
+      <!-- CANLI YAYIN: yayıncı hediyesi, yapı, çatı ve köylü görünümü -->
+      <div class="sub-block" data-mode-group="live">
+        <div class="sub-head">Yayıncı hediyesi <small>ödeme yok · sıralamaya elmas eklemez</small></div>
+        <div class="row">
+          <button type="button" class="primary" id="free-house" title="Seçili izleyiciye adına yeni bir ev yapılır">🏠 Ücretsiz ev ver</button>
+          <button type="button" id="free-upgrade" title="Evini bir kat büyütür; evi yoksa yeni ev verir">⬆️ Evini büyüt</button>
+        </div>
+        <p class="hint">Canlı yayından gelen izleyiciler listede 🏠 ile görünür; birini seçip butona basın.</p>
       </div>
 
-      <label class="f">Hediye <small>(elmas değerleri yaklaşıktır)</small></label>
-      <div class="row" style="margin-bottom:6px">
-        <span style="color:var(--muted);font-size:12px">Seri (combo):</span>
-        <select id="combo"><option value="1">×1</option><option value="5">×5</option><option value="10">×10</option><option value="50">×50</option><option value="99">×99</option></select>
-      </div>
-      <div class="gifts" id="gifts"></div>
-      <div class="row" style="margin-top:8px">
-        <input id="custom-diamonds" type="number" min="1" value="75" style="width:90px">
-        <span style="color:var(--muted);font-size:12px">elmas</span>
-        <button id="send-custom">Özel hediye gönder</button>
+      <div class="sub-block" data-mode-group="live">
+        <div class="sub-head">İstenen yapıyı yaptır <small>ödeme yok · sıralamaya elmas eklemez</small></div>
+        <div class="row">
+          <label class="inline-label" for="build-who">Kim:</label>
+          <select id="build-who">
+            <option value="actor">Seçili izleyici</option>
+            <option value="village">Köy adına</option>
+            <option value="bot">Rastgele bot</option>
+          </select>
+          <label class="inline-label" for="build-count">Adet:</label>
+          <select id="build-count">
+            <option value="1">×1</option>
+            <option value="3">×3</option>
+            <option value="5">×5</option>
+            <option value="10">×10</option>
+          </select>
+        </div>
+        <p class="hint warn-hint" id="bot-live-warn" style="display:none">⚠️ Canlı yayında bot isimleri gerçek izleyici gibi görünür. Gerçek yayında <b>Köy adına</b> seçeneğini kullanmanız önerilir.</p>
+        <div class="build-grid" id="build-buttons"></div>
+        <div class="chips" id="decor-buttons"></div>
       </div>
 
-      <label class="f">Yayıncı hediyesi <small>(ödeme yok · haftalık sıralamaya elmas eklemez)</small></label>
-      <div class="row">
-        <button class="primary" id="free-house" title="Seçili izleyiciye adına yeni bir ev yapılır">🏠 Ücretsiz ev ver</button>
-        <button id="free-upgrade" title="Evini bir kat büyütür; evi yoksa yeni ev verir">⬆️ Evini büyüt</button>
+      <div class="sub-block" data-mode-group="live">
+        <div class="sub-head">Ev çatı rengi</div>
+        <div class="chips" id="roof-colors"></div>
+        <p class="hint">Evi olan izleyiciler sohbete <b>!çatı mavi</b>, <b>!çatı kırmızı</b> yazarak kendileri de boyayabilir.</p>
       </div>
-      <p class="hint">Canlı yayından gelen izleyiciler listede 🏠 ile görünür; birini seçip butona basın.</p>
 
-      <label class="f">İstenen yapıyı yaptır <small>(ödeme yok · sıralamaya elmas eklemez)</small></label>
-      <div class="row" style="margin-bottom:6px">
-        <span style="color:var(--muted);font-size:12px">Kim:</span>
-        <select id="build-who">
-          <option value="actor">Seçili izleyici</option>
-          <option value="village">Köy adına</option>
-          <option value="bot">Rastgele bot</option>
-        </select>
-        <span style="color:var(--muted);font-size:12px">Adet:</span>
-        <select id="build-count">
-          <option value="1">×1</option>
-          <option value="3">×3</option>
-          <option value="5">×5</option>
-          <option value="10">×10</option>
-        </select>
+      <div class="sub-block" data-mode-group="live">
+        <div class="sub-head">Köylü görünümü <small id="look-now"></small></div>
+        <div class="seg" id="look-gender" role="group" aria-label="Köylü cinsiyeti">
+          <button type="button" data-gender="">🎲 Otomatik</button>
+          <button type="button" data-gender="e">👨 Erkek</button>
+          <button type="button" data-gender="k">👩 Kadın</button>
+        </div>
+        <div class="chips" id="look-models"></div>
+        <p class="hint">İzleyiciler sohbete <b>!kadın</b> ya da <b>!erkek</b> yazarak kendileri de seçebilir; model için numara eklenir (ör. <b>!kadın 3</b>, <b>!erkek 5</b>).</p>
       </div>
-      <p class="hint" id="bot-live-warn" style="display:none;color:#f5d38c;margin:0 0 6px">⚠️ Canlı yayında bot isimleri gerçek izleyici gibi görünür. Gerçek yayında <b>Köy adına</b> seçeneğini kullanmanız önerilir.</p>
-      <div class="build-grid" id="build-buttons"></div>
-      <div class="chips" id="decor-buttons" style="margin-top:6px"></div>
 
-      <label class="f">Ev çatı rengi</label>
-      <div class="chips" id="roof-colors"></div>
-      <p class="hint">Evi olan izleyiciler sohbete <b>!çatı mavi</b>, <b>!çatı kırmızı</b> yazarak kendileri de boyayabilir.</p>
+      <!-- TEST & SİMÜLASYON: sahte yorum, beğeni, hediye ve kısayollar -->
+      <div class="sub-block" data-mode-group="sim">
+        <div class="sub-head">Sahte etkileşim gönder</div>
+        <label class="row check-row" for="random-each"><input type="checkbox" id="random-each"> Her işlemde rastgele bir izleyici kullan</label>
 
-      <label class="f">Köylü görünümü <small id="look-now"></small></label>
-      <div class="seg" id="look-gender">
-        <button data-gender="">🎲 Otomatik</button>
-        <button data-gender="e">👨 Erkek</button>
-        <button data-gender="k">👩 Kadın</button>
-      </div>
-      <div class="chips" id="look-models" style="margin-top:6px"></div>
-      <p class="hint">İzleyiciler sohbete <b>!kadın</b> ya da <b>!erkek</b> yazarak kendileri de seçebilir;
-        model için numara eklenir (ör. <b>!kadın 3</b>, <b>!erkek 5</b>).</p>
+        <label class="f" for="comment">Yorum yazdır (Enter ile gönder)</label>
+        <div class="row">
+          <input id="comment" type="text" placeholder="İzleyici ne yazsın?" maxlength="150">
+          <button type="button" class="primary" id="send-comment">Yazdır</button>
+        </div>
+        <div class="chips" id="quick"></div>
 
-      <label class="f">Test</label>
-      <div class="row">
-        <button id="make-muhtar">🎖️ Muhtar yap</button>
-        <button id="rename-quick">!isim komutu yazdır</button>
+        <label class="f" for="like-n">Beğeni</label>
+        <div class="row">
+          <button type="button" data-like="1">❤️ 1</button>
+          <button type="button" data-like="10">10</button>
+          <button type="button" data-like="50">50</button>
+          <button type="button" data-like="200">200</button>
+          <input id="like-n" type="number" min="1" value="500" aria-label="Özel beğeni sayısı">
+          <button type="button" id="send-like">Gönder</button>
+        </div>
+
+        <label class="f" for="combo">Hediye <small>(elmas değerleri yaklaşıktır)</small></label>
+        <div class="row">
+          <span class="inline-label">Seri (combo):</span>
+          <select id="combo" aria-label="Hediye seri sayısı">
+            <option value="1">×1</option>
+            <option value="5">×5</option>
+            <option value="10">×10</option>
+            <option value="50">×50</option>
+            <option value="99">×99</option>
+          </select>
+        </div>
+        <div class="gifts" id="gifts"></div>
+        <div class="row">
+          <input id="custom-diamonds" type="number" min="1" value="75" aria-label="Özel hediye elmas değeri">
+          <span class="inline-label">elmas</span>
+          <button type="button" id="send-custom">Özel hediye gönder</button>
+        </div>
+
+        <label class="f">Test kısayolları</label>
+        <div class="row">
+          <button type="button" id="make-muhtar">🎖️ Muhtar yap</button>
+          <button type="button" id="rename-quick">!isim komutu yazdır</button>
+        </div>
       </div>
     </section>
   </div>
 
-  <!-- ORTA: canlı önizleme -->
-  <div class="col" id="preview-col">
+  <!-- ORTA: canlı telefon önizlemesi ve kartpostal -->
+  <div class="col" id="preview-col" data-mode-group="both">
     <section>
       <h2>Telefonda görünüm <small>canlı önizleme</small></h2>
       <div class="phone"><iframe id="preview" src="/overlay/?sessiz=1" title="Overlay önizlemesi"></iframe></div>
       <div class="preview-bar">
-        <label class="row" style="gap:6px;color:var(--muted);font-size:12px"><input type="checkbox" id="guides"> TikTok'un kapattığı alanları göster</label>
-        <button class="sm" id="reload-preview">Önizlemeyi yenile</button>
+        <label class="row check-row" for="guides"><input type="checkbox" id="guides"> TikTok'un kapattığı alanları göster</label>
+        <button type="button" class="sm" id="reload-preview">Önizlemeyi yenile</button>
       </div>
       <div class="postcard-bar">
-        <div class="row" style="justify-content:center">
-          <button class="sm primary" id="btn-postcard-dl" title="1080×1920 PNG kartpostal indirir">📸 Kartpostal indir</button>
-          <button class="sm" id="btn-postcard-save" title="data/kartpostallar/ klasörüne timelapse karesi kaydeder">🎬 Timelapse karesi kaydet</button>
+        <div class="row center-row">
+          <button type="button" class="sm primary" id="btn-postcard-dl" title="1080×1920 PNG kartpostal indirir">📸 Kartpostal indir</button>
+          <button type="button" class="sm" id="btn-postcard-save" title="data/kartpostallar/ klasörüne timelapse karesi kaydeder">🎬 Timelapse karesi kaydet</button>
         </div>
-        <div class="row" style="justify-content:center;font-size:12px;color:var(--muted)">
-          <label class="row" style="gap:5px;cursor:pointer"><input type="checkbox" id="tl-auto"> Otomatik kare al:</label>
-          <select id="tl-min" style="padding:3px 6px;font-size:12px">
+        <div class="row center-row muted-row">
+          <label class="row check-row" for="tl-auto"><input type="checkbox" id="tl-auto"> Otomatik kare al:</label>
+          <select id="tl-min" aria-label="Otomatik kare aralığı">
             <option value="1">1 dk</option>
             <option value="5" selected>5 dk</option>
             <option value="10">10 dk</option>
@@ -264,82 +180,119 @@
     </section>
   </div>
 
-  <!-- SAĞ: durum, simülasyon, senaryolar, günlük -->
+  <!-- SAĞ: köy durumu, görünüm, simülasyon, senaryolar, günlük, tehlikeli bölge -->
   <div class="col">
-    <section>
+    <section data-mode-group="live">
       <h2>Köy durumu</h2>
-      <dl>
-        <dt>Köy</dt><dd id="s-name">-</dd>
-        <dt>Hafta / muhtar</dt><dd id="s-week">-</dd>
-        <dt>Binalar</dt><dd id="s-houses">-</dd>
-        <dt>Hedef</dt><dd><span id="s-next">-</span><div class="progress"><div id="s-next-bar"></div></div></dd>
-        <dt>Ekin</dt><dd><span id="s-harvest">-</span><div class="progress"><div id="s-crop-bar"></div></div></dd>
-        <dt>Ekrandaki köylü</dt><dd id="s-villagers">-</dd>
-        <dt>Düğün</dt><dd id="s-dugun">-</dd>
-        <dt>Ortak görev</dt><dd><span id="s-goal">-</span><div class="progress"><div id="s-goal-bar"></div></div></dd>
-      </dl>
-      <label class="f" style="margin-top:12px">Yapı istatistikleri</label>
-      <div class="stat-grid" id="s-building-stats"></div>
-      <ol id="board"></ol>
-      <div class="row" style="margin-top:10px">
-        <button class="primary" id="btn-week">Haftayı kapat</button>
-        <button id="btn-dugun">💃 Düğünü başlat</button>
-        <a href="/api/export"><button>Kaydı indir</button></a>
+      <div class="kpi-grid">
+        <div class="kpi-tile">
+          <span class="kpi-label">Köy</span>
+          <span class="kpi-val" id="s-name">-</span>
+        </div>
+        <div class="kpi-tile">
+          <span class="kpi-label">Hafta / Muhtar</span>
+          <span class="kpi-val" id="s-week">-</span>
+        </div>
+        <div class="kpi-tile">
+          <span class="kpi-label">Binalar</span>
+          <span class="kpi-val" id="s-houses">-</span>
+        </div>
+        <div class="kpi-tile">
+          <span class="kpi-label">Ekrandaki köylü</span>
+          <span class="kpi-val" id="s-villagers">-</span>
+        </div>
+        <div class="kpi-tile kpi-wide">
+          <span class="kpi-label">Düğün</span>
+          <span class="kpi-val" id="s-dugun">-</span>
+        </div>
       </div>
+
+      <div class="meter-list">
+        <div class="meter">
+          <div class="meter-head"><span>Hedef</span><span class="meter-val" id="s-next">-</span></div>
+          <div class="progress"><div id="s-next-bar"></div></div>
+        </div>
+        <div class="meter">
+          <div class="meter-head"><span>Ekin</span><span class="meter-val" id="s-harvest">-</span></div>
+          <div class="progress"><div id="s-crop-bar"></div></div>
+        </div>
+        <div class="meter">
+          <div class="meter-head"><span>Ortak görev</span><span class="meter-val" id="s-goal">-</span></div>
+          <div class="progress"><div id="s-goal-bar"></div></div>
+        </div>
+      </div>
+
+      <label class="f">Yapı istatistikleri</label>
+      <div class="stat-grid" id="s-building-stats"></div>
+      <ol id="board" aria-label="Haftalık sıralama"></ol>
+
+      <div class="action-deck">
+        <button type="button" class="primary" id="btn-week">Haftayı kapat</button>
+        <button type="button" class="terracotta" id="btn-dugun">💃 Düğünü başlat</button>
+        <a class="btn" href="/api/export">Kaydı indir</a>
+      </div>
+
       <div id="session-box">
         <div id="session-stats">Bu yayın: -</div>
-        <div class="row" style="margin-top:8px">
-          <button id="btn-session-start" title="Yorum, beğeni ve hediye sayaçlarını sıfırlar">▶ Yayına başla</button>
-          <button class="primary" id="btn-summary">📋 Yayın sonu özetini göster</button>
-          <button class="sm" id="btn-summary-hide">Gizle</button>
+        <div class="row action-row">
+          <button type="button" class="primary" id="btn-session-start" title="Yorum, beğeni ve hediye sayaçlarını sıfırlar">▶ Yayına başla</button>
+          <button type="button" id="btn-summary">📋 Yayın sonu özetini göster</button>
+          <button type="button" class="sm" id="btn-summary-hide">Gizle</button>
         </div>
         <p class="hint">TikTok yayını bitince özet kendiliğinden gösterilir. Yeni yayında önce "Yayına başla"ya basın.</p>
       </div>
     </section>
 
-    <section>
+    <section data-mode-group="live">
       <h2>Görünüm: gece-gündüz <small>tüm overlay'lere uygulanır</small></h2>
       <div id="view-now">
         <span class="icon" id="vn-icon">☀️</span>
-        <div><div class="clock" id="vn-clock">--:--</div><div class="phase" id="vn-phase">-</div></div>
+        <div>
+          <div class="clock" id="vn-clock">--:--</div>
+          <div class="phase" id="vn-phase">-</div>
+        </div>
       </div>
-      <div class="seg" id="time-mode">
-        <button data-mode="auto" title="Bilgisayarın saatine göre">🕒 Gerçek saat</button>
-        <button data-mode="fixed" title="Saati sabitle">📌 Sabit saat</button>
-        <button data-mode="cycle" title="Gün hızlı geçsin">🔄 Hızlı döngü</button>
+      <div class="seg" id="time-mode" role="group" aria-label="Saat modu">
+        <button type="button" data-mode="auto" title="Bilgisayarın saatine göre">🕒 Gerçek saat</button>
+        <button type="button" data-mode="fixed" title="Saati sabitle">📌 Sabit saat</button>
+        <button type="button" data-mode="cycle" title="Gün hızlı geçsin">🔄 Hızlı döngü</button>
       </div>
-      <div class="chips" style="margin-top:10px">
-        <button data-hour="7">🌅 Sabah</button>
-        <button data-hour="13">☀️ Öğle</button>
-        <button data-hour="19.25">🌇 Akşamüstü</button>
-        <button data-hour="22.5">🌙 Gece</button>
+      <div class="chips" aria-label="Hızlı saat seçimi">
+        <button type="button" data-hour="7">🌅 Sabah</button>
+        <button type="button" data-hour="13">☀️ Öğle</button>
+        <button type="button" data-hour="19.25">🌇 Akşamüstü</button>
+        <button type="button" data-hour="22.5">🌙 Gece</button>
       </div>
       <div class="view-sub" id="sub-fixed">
-        <label class="f">Saat <output id="o-hour" style="color:var(--accent)">12:00</output></label>
+        <label class="f" for="r-hour">Saat <output id="o-hour">12:00</output></label>
         <input type="range" id="r-hour" min="0" max="23.75" step="0.25" value="12">
         <div class="daybar"><i id="hour-mark"></i></div>
       </div>
       <div class="view-sub" id="sub-cycle">
-        <label class="f">Bir gün kaç dakikada geçsin? <output id="o-cycle" style="color:var(--accent)">10 dk</output></label>
+        <label class="f" for="r-cycle">Bir gün kaç dakikada geçsin? <output id="o-cycle">10 dk</output></label>
         <input type="range" id="r-cycle" min="1" max="60" step="1" value="10">
       </div>
+
       <label class="f">Mevsim</label>
-      <div class="seg s5" id="season">
-        <button data-season="auto" title="Takvime göre">📅 Takvim</button>
-        <button data-season="ilkbahar">🌸 İlkbahar</button>
-        <button data-season="yaz">☀️ Yaz</button>
-        <button data-season="sonbahar">🍂 Sonbahar</button>
-        <button data-season="kis">❄️ Kış</button>
+      <div class="seg s5" id="season" role="group" aria-label="Mevsim seçimi">
+        <button type="button" data-season="auto" title="Takvime göre">📅 Takvim</button>
+        <button type="button" data-season="ilkbahar">🌸 İlkbahar</button>
+        <button type="button" data-season="yaz">☀️ Yaz</button>
+        <button type="button" data-season="sonbahar">🍂 Sonbahar</button>
+        <button type="button" data-season="kis">❄️ Kış</button>
       </div>
+
       <label class="f">Hava</label>
-      <div class="seg" id="weather">
-        <button data-weather="acik">🌤️ Açık</button>
-        <button data-weather="yagmur">🌧️ Yağmur</button>
-        <button data-weather="kar">🌨️ Kar</button>
+      <div class="seg" id="weather" role="group" aria-label="Hava durumu seçimi">
+        <button type="button" data-weather="acik">🌤️ Açık</button>
+        <button type="button" data-weather="yagmur">🌧️ Yağmur</button>
+        <button type="button" data-weather="kar">🌨️ Kar</button>
       </div>
-      <label class="f">Gece karanlığı <output id="o-dark" style="color:var(--accent)">%100</output></label>
+
+      <label class="f" for="r-dark">Gece karanlığı <output id="o-dark">%100</output></label>
       <input type="range" id="r-dark" min="0" max="100" step="5" value="100">
       <p class="hint">Telefonda gece çok karanlık görünüyorsa düşürün. Pencereler ve fenerler yine yanar.</p>
+
       <label class="f">Hareketli ayrıntılar</label>
       <div class="fx">
         <label><input type="checkbox" data-fx="clouds" checked> ☁️ Bulut gölgeleri</label>
@@ -347,62 +300,65 @@
         <label><input type="checkbox" data-fx="fireflies" checked> ✨ Ateş böcekleri</label>
         <label><input type="checkbox" data-fx="sway" checked> 🌾 Rüzgâr (ağaç, başak)</label>
       </div>
-      <label class="f">Ses <output id="o-vol" style="color:var(--accent)">%60</output></label>
+
+      <label class="f" for="r-vol">Ses <output id="o-vol">%60</output></label>
       <div class="fx">
         <label><input type="checkbox" id="snd-on" checked> 🔊 Ses efektleri</label>
         <label><input type="checkbox" id="snd-music" checked> 🥁 Düğünde davul-zurna</label>
       </div>
-      <input type="range" id="r-vol" min="0" max="100" step="5" value="60" style="margin-top:6px">
-      <p class="hint">Ses, OBS / LIVE Studio'daki overlay'den çıkar (kaynağın sesini açın). Paneldeki önizleme sessizdir.
-        Overlay'i normal tarayıcıda açtıysanız sesin başlaması için sayfaya bir kez tıklayın.</p>
+      <input type="range" id="r-vol" min="0" max="100" step="5" value="60">
+      <p class="hint">Ses, OBS / LIVE Studio'daki overlay'den çıkar (kaynağın sesini açın). Paneldeki önizleme sessizdir. Overlay'i normal tarayıcıda açtıysanız sesin başlaması için sayfaya bir kez tıklayın.</p>
     </section>
 
-    <section>
+    <section data-mode-group="sim">
       <h2>Otomatik yayın simülasyonu</h2>
       <div class="sim-grid">
-        <span>Yorum / dk</span><input type="range" id="r-chat" min="0" max="120" value="20"><output id="o-chat">20</output>
-        <span>Beğeni / dk</span><input type="range" id="r-like" min="0" max="2000" step="10" value="300"><output id="o-like">300</output>
-        <span>Hediye / dk</span><input type="range" id="r-gift" min="0" max="60" value="6"><output id="o-gift">6</output>
-        <span>Yeni izleyici / dk</span><input type="range" id="r-join" min="0" max="60" value="4"><output id="o-join">4</output>
+        <label for="r-chat">Yorum / dk</label><input type="range" id="r-chat" min="0" max="120" value="20"><output id="o-chat">20</output>
+        <label for="r-like">Beğeni / dk</label><input type="range" id="r-like" min="0" max="2000" step="10" value="300"><output id="o-like">300</output>
+        <label for="r-gift">Hediye / dk</label><input type="range" id="r-gift" min="0" max="60" value="6"><output id="o-gift">6</output>
+        <label for="r-join">Yeni izleyici / dk</label><input type="range" id="r-join" min="0" max="60" value="4"><output id="o-join">4</output>
       </div>
-      <div class="row" style="margin-top:10px">
-        <button class="primary" id="sim-toggle">▶ Başlat</button>
+      <div class="row action-row">
+        <button type="button" class="primary" id="sim-toggle">▶ Başlat</button>
       </div>
-      <div id="sim-status">Durdu.</div>
+      <div id="sim-status" role="status" aria-live="polite">Durdu.</div>
       <p class="hint">Hediyelerin çoğu gül olur, arada orta ve nadiren büyük hediye gelir; gerçek bir yayına benzer.</p>
     </section>
 
-    <section>
-      <h2>Hazır senaryolar <button class="sm danger" id="stop-scenario" disabled>Durdur</button></h2>
+    <section data-mode-group="sim">
+      <h2>Hazır senaryolar <button type="button" class="sm danger" id="stop-scenario" disabled>Durdur</button></h2>
       <div class="chips">
-        <button data-scn="join">👋 10 kişi katılsın</button>
-        <button data-scn="chat">💬 Sohbet dalgası</button>
-        <button data-scn="roses">🌹 Gül yağmuru</button>
-        <button data-scn="big">🎁 Büyük hediye yağmuru</button>
-        <button data-scn="next">🏠 Sonraki hedefe kadar doldur</button>
-        <button data-scn="wedding">💃 Düğüne kadar doldur</button>
-        <button data-scn="harvest">🌾 Hasat getir</button>
-        <button data-scn="quest">🤝 Ortak görevi tamamla</button>
-        <button data-scn="upgrade">⬆️ Bir evi konağa çevir</button>
-        <button data-scn="home">🏠 !evim yazdır</button>
+        <button type="button" data-scn="join">👋 10 kişi katılsın</button>
+        <button type="button" data-scn="chat">💬 Sohbet dalgası</button>
+        <button type="button" data-scn="roses">🌹 Gül yağmuru</button>
+        <button type="button" data-scn="big">🎁 Büyük hediye yağmuru</button>
+        <button type="button" data-scn="next">🏠 Sonraki hedefe kadar doldur</button>
+        <button type="button" data-scn="wedding">💃 Düğüne kadar doldur</button>
+        <button type="button" data-scn="harvest">🌾 Hasat getir</button>
+        <button type="button" data-scn="quest">🤝 Ortak görevi tamamla</button>
+        <button type="button" data-scn="upgrade">⬆️ Bir evi konağa çevir</button>
+        <button type="button" data-scn="home">🏠 !evim yazdır</button>
       </div>
-      <div id="scn-status" class="hint"></div>
+      <div id="scn-status" class="hint" role="status" aria-live="polite"></div>
     </section>
 
-    <section>
-      <h2>Olay günlüğü <span class="row"><button class="sm" id="log-pause">Duraklat</button><button class="sm" id="log-clear">Temizle</button></span></h2>
+    <section data-mode-group="both">
+      <h2>Olay günlüğü <span class="row"><button type="button" class="sm" id="log-pause">Duraklat</button><button type="button" class="sm" id="log-clear">Temizle</button></span></h2>
       <div class="filters">
         <label><input type="checkbox" data-f="yorum" checked> Yorum</label>
         <label><input type="checkbox" data-f="begeni" checked> Beğeni</label>
         <label><input type="checkbox" data-f="hediye" checked> Hediye</label>
         <label><input type="checkbox" data-f="sistem" checked> Sistem</label>
       </div>
-      <div id="log" style="margin-top:8px"></div>
+      <div id="log" aria-label="Olay günlüğü"></div>
     </section>
 
-    <section>
+    <section class="card-danger" data-mode-group="sim">
       <h2>Tehlikeli bölge</h2>
-      <button class="danger" id="btn-reset">Köyü sıfırla</button>
+      <p class="hint">Köydeki tüm evleri, puanları ve geçmişi sıfırlar. Geri alınamaz.</p>
+      <div class="row action-row">
+        <button type="button" class="danger" id="btn-reset">Köyü sıfırla</button>
+      </div>
     </section>
   </div>
 </main>

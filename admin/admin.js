@@ -585,6 +585,11 @@
     }
     updateBuildingStats(s);
     updateBuildButtons(s);
+    const topVillage = $('top-village');
+    if (topVillage) {
+      topVillage.textContent = `${s.name} · ${s.houses} ev · ${s.villagers.length} köylü`;
+      topVillage.title = `${s.week}. hafta · ${s.buildings.length} bina${s.muhtar ? ` · Muhtar: ${s.muhtar.nick}` : ''}`;
+    }
   }
 
   // ---------- otomatik simülasyon ----------
@@ -1143,7 +1148,44 @@
     };
   }
 
+  // ---------- çalışma modu (Canlı Yayın / Test & Simülasyon / Tümü) ----------
+  const MODE_STORE_KEY = 'sm_panel_mode';
+  const VALID_MODES = new Set(['live', 'sim', 'all']);
+
+  function bindPanelMode() {
+    const nav = $('mode-switch');
+    const buttons = nav ? [...nav.querySelectorAll('button[data-set-mode]')] : [...document.querySelectorAll('button[data-set-mode]')];
+    const apply = (mode, persist = true) => {
+      const next = VALID_MODES.has(mode) ? mode : 'live';
+      if (document.body) document.body.dataset.panelMode = next;
+      for (const b of buttons) {
+        const active = b.dataset.setMode === next;
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        b.classList.toggle('on', active);
+      }
+      if (persist) {
+        try {
+          localStorage.setItem(MODE_STORE_KEY, next);
+        } catch {
+          /* depolama kapalı olabilir */
+        }
+      }
+    };
+    let initial = (document.body && document.body.dataset.panelMode) || 'live';
+    try {
+      const saved = localStorage.getItem(MODE_STORE_KEY);
+      if (VALID_MODES.has(saved)) initial = saved;
+    } catch {
+      /* depolama kapalı olabilir */
+    }
+    apply(initial, false);
+    for (const b of buttons) {
+      b.addEventListener('click', () => apply(b.dataset.setMode, true));
+    }
+  }
+
   async function init() {
+    bindPanelMode();
     try {
       config = await (await fetch('/api/config')).json();
     } catch {

@@ -1,5 +1,18 @@
 # Değişiklik günlüğü
 
+## 0.18.3 — 2026-12-09 · Yenilenen yayın masası ve sıcak köy sahnesi arayüzü
+
+- **Yönetim paneli ("Anadolu Yayın Masası"):** Sıcak ceviz-pirinç tonlarında, göz yormayan stüdyo
+  tasarımına geçildi. Üst çubuğa sabitlenen çalışma modu seçici (**Canlı Yayın**, **Test &
+  Simülasyon**, **Tümü**) canlı yayın kontrollerini test araçlarından ayırır; seçilen mod
+  tarayıcıda saklanır. Köy durumu kartı okunaklı KPI kutuları ve hizalı sayaçlarla yenilendi.
+- **Overlay HUD ("Köy Tabelası"):** Soğuk lacivert cam ve neon mor/pembe geçişler kaldırılıp köyün
+  doğal dokusuyla uyumlu sıcak ceviz, pişmiş toprak, buğday altını ve çini turkuazı paletine
+  geçildi. Gece modunda (`body.night`) kartlar fener sıcaklığına bürünür; 1080×1920 güvenli alan
+  (y = 200–1300) ve kalabalık sınırları korundu.
+- **Kartpostal uyumu:** İndirilen 1080×1920 kartpostalların üst şeridi yeni sıcak ceviz ve altın
+  HUD paletiyle eşitlendi.
+
 ## 0.18.2 — 2026-12-03 · Tarla üç kat daha hızlı yenileniyor
 
 - **Başak resmi:** Tarladaki bütün başak öbekleri aynı biçimde olduğu için bir öbek artık bir kez

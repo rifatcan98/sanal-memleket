@@ -1,5 +1,12 @@
 # Değişiklik günlüğü
 
+## 0.18.4 — 2026-12-11 · TikTok bağlantı paketi güncellendi
+
+- **TikTok bağlantısı:** `tiktok-live-connector` paketi 2.5.0 → 2.6.0 sürümüne güncellendi
+  (`package-lock.json`). Kodda değişiklik yok; bütün testler geçiyor.
+- Güncellemek için: sunucuyu kapatın, `git pull` ve `npm.cmd install` çalıştırın
+  ([docs/KURULUM.md](docs/KURULUM.md) → Güncelleme).
+
 ## 0.18.3 — 2026-12-09 · Yenilenen yayın masası ve sıcak köy sahnesi arayüzü
 
 - **Yönetim paneli ("Anadolu Yayın Masası"):** Sıcak ceviz-pirinç tonlarında, göz yormayan stüdyo

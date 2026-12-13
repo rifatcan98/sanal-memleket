@@ -19,8 +19,10 @@ function userOf(data) {
   const d = data || {};
   const u = d.user || {};
   return {
-    uid: String(pick(d.uniqueId, u.uniqueId, d.userId, u.userId, '') || ''),
-    nick: pick(d.nickname, u.nickname, d.uniqueId, u.uniqueId),
+    // 1.x: uniqueId / userId. 2.6+ (tiktok-live-proto v3): kullanıcı adı displayId'de,
+    // sayısal kimlik id'de ("0" boş sayılır).
+    uid: String(pick(d.uniqueId, u.uniqueId, u.displayId, d.userId, u.userId, u.id === '0' ? '' : u.id, '') || ''),
+    nick: pick(d.nickname, u.nickname, d.uniqueId, u.uniqueId, u.displayId),
   };
 }
 
@@ -42,7 +44,7 @@ function normalizeLike(data) {
 function normalizeGift(data) {
   const d = data || {};
   const details = d.giftDetails || d.gift || {};
-  const giftType = Number(pick(d.giftType, details.giftType, 0));
+  const giftType = Number(pick(d.giftType, details.giftType, details.type, 0));
   if (giftType === 1 && !d.repeatEnd) return null;
   const count = Math.max(1, Number(pick(d.repeatCount, 1)));
   const perGift = Number(pick(d.diamondCount, details.diamondCount, details.diamond_count, 0));
@@ -130,8 +132,18 @@ async function connectTikTok({ username, game, logger = console, sessionId, onSt
     }
   };
 
+  // Paket olay biçimini değiştirirse kimliksiz olaylar köye yansımaz; bunu bir kez söyle.
+  let warnedNoUser = false;
+  const withUser = (e) => {
+    if (!e.uid && !warnedNoUser) {
+      warnedNoUser = true;
+      logger.warn('[tiktok] Kullanıcı kimliği okunamayan olay geldi; köye yansımaz. Paket sürümünü kontrol edin.');
+    }
+    return e;
+  };
+
   const attach = (c) => {
-    c.on(names.chat, safe('yorum', (d) => game.chat(normalizeChat(d))));
+    c.on(names.chat, safe('yorum', (d) => game.chat(withUser(normalizeChat(d)))));
     c.on(names.like, safe('beğeni', (d) => game.like(normalizeLike(d))));
     c.on(names.gift, safe('hediye', (d) => {
       const g = normalizeGift(d);

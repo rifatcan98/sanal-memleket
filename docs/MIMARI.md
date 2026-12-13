@@ -293,7 +293,8 @@ saklar; `since` eskiyse ya da sunucu yeniden başladıysa tam durum döner.
 `?bg=transparent` (arka plan saydam), `?guides=1` (TikTok'un kapattığı alanlar), `?saat=22`
 (saati sabitler), `?saat=dongu` (90 saniyede bir gün), `?sessiz=1` (ses yok), `?onbellek=0`
 (bina önbelleği kapalı; görüntü farkı ararken karşılaştırmak için), `?kamera=sabit` (durgun
-anlardaki yavaş kamera nefesi kapalı).
+anlardaki yavaş kamera nefesi kapalı), `?komutlar=0` (ara sıra çıkan komut tabelası kapalı;
+`?komutlar=hep` sürekli gösterir).
 
 ## Sık yapılacak değişiklikler
 

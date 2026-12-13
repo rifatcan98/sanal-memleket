@@ -9,8 +9,9 @@
 
 ## Güncel durum
 
-- **Güncel sürüm:** 0.20.1 (2026-12-13)
-- **Son işler:** 0.20.1 dik tablette sahne ekranı doldurur, yatayda "dik çevirin" uyarısı ·
+- **Güncel sürüm:** 0.21.0 (2026-12-13)
+- **Son işler:** 0.21.0 TikTok 2.x kullanıcı adı (`displayId`) düzeltmesi, komut ipuçları ve tabelası ·
+  0.20.1 dik tablette sahne ekranı doldurur, yatayda "dik çevirin" uyarısı ·
   0.20.0 ZIP ile indirilen klasörü Git olmadan güncelleme ·
   0.19.0 `baslat.bat`'tan TikTok adı, iPad / tablet için tünel ve panelde karekod ·
   0.18.8 sürüm kuralı (PATCH / MINOR / MAJOR) ve testi · 0.18.7 bu belge ve oturum düzeni · 0.18.6 `baslat.bat` güncelleme menüsü ·
@@ -197,6 +198,10 @@ senaryolar), `toggleSim` (otomatik yayın simülasyonu), `renderView`/`bindView`
 - **Tünel:** cloudflared'ın adresi çıktısında (stderr) yazar; `parseTunnelUrl` `api.trycloudflare.com`'u
   atlar. winget kurulumundan sonra açık pencerede PATH yenilenmez → `findCloudflared` Program Files'a da bakar.
   Hızlı tünel adresi her açılışta değişir; iPad'deki ana ekran simgesi eski adresi açar.
+- **TikTok olay biçimi:** `tiktok-live-connector` 2.x, `tiktok-live-proto` v3 tiplerini gönderir:
+  kullanıcı adı `user.displayId` (`uniqueId` yok), yorum `content`, hediye `gift.type` /
+  `gift.diamondCount` / `gift.name`. Kimlik boş gelirse köye hiçbir şey yansımaz; testleri paketin
+  gerçek tip tanımına (`node_modules/tiktok-live-proto/dist/node/v3.d.ts`) göre yaz.
 - **Belge testi** (`tests/docs.test.js`): MIMARI, AGENTS, CONTRIBUTING, README ve bu belgede
   ters tırnak içinde geçen kod adı (camelCase, alt çizgili, BÜYÜK_HARF) kodda bulunmalı. Her uç,
   olay, adres parametresi ve test dosyası MIMARI'de yazmalı. Sürüm `package.json`,
@@ -249,3 +254,4 @@ Ayrıntı [CHANGELOG.md](../CHANGELOG.md)'de; burada hangi özelliğin ne zaman 
 | 0.19.0 | `baslat.bat` TikTok adını sorar; `TUNNEL=1` ile cloudflared tüneli (`src/tunnel.js`), panelde karekod (`admin/qr.js`) |
 | 0.20.0 | ZIP ile indirilen klasör `baslat.bat`'tan Git olmadan güncellenir (`scripts/zip-guncelle.js`) |
 | 0.20.1 | Dik tablette sahne yanlara uzar (`STAGE_W` değişken, `SAFE_W` sütunu), yatay dokunmatik ekranda uyarı (`body.yatay`) |
+| 0.21.0 | TikTok 2.x olaylarında kullanıcı adı `displayId`'den okunur, seri hediye `gift.type`; overlay komut ipuçları (`suggestTip`) ve komut tabelası (`#komutlar`, `?komutlar=`) |

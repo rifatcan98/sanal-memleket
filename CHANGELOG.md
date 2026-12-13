@@ -1,5 +1,24 @@
 # Değişiklik günlüğü
 
+## 0.21.0 — 2026-12-13 · TikTok yorumları köye yansıyor, komutlar ekranda yazıyor
+
+- **Sorun:** Canlı yayında izleyiciler yorum yazınca ("selam" dahil) köye köylü eklenmiyordu;
+  beğeni ve hediyeler de kime ait olduğu bilinmediği için işlenmiyordu. Sebep: TikTok bağlantı
+  paketinin 2.x sürümü izleyicinin kullanıcı adını başka bir alanda (`displayId`) gönderiyor,
+  oyun ise eski alanı arıyordu; kimliği boş gelen her olay yok sayılıyordu.
+- **Çözüm:** İzleyicinin kullanıcı adı yeni alandan okunur; yorum, beğeni ve hediye yeniden köye
+  yansır. Eski köylülerin kaydı aynı kullanıcı adıyla eşleştiği için evler sahiplerini bulur.
+- **Seri hediye düzeltmesi:** Seri gönderilen hediyeler (ör. art arda gül) seri bitmeden de
+  işleniyor, aynı hediye birkaç kez sayılabiliyordu. Artık yalnızca seri bitince toplam işlenir.
+- **Uyarı:** Paket ileride biçim değiştirirse siyah pencerede bir kez *"Kullanıcı kimliği okunamayan
+  olay geldi"* yazar; sorun sessizce kalmaz.
+- **Komutlar ekranda:** İpucu hapı artık komutu ne işe yaradığıyla yazar (ör. *"!evim · evine git"*)
+  ve o ana uyan komutu öne alır: yeni köylü gelince `!kadın` / `!erkek`, ev yapılınca `!evim`, ev
+  büyüyünce `!çatı`, muhtar seçilince `!isim`.
+- **Komut tabelası:** Açılıştan 40 sn sonra ve sonra 4 dakikada bir, bütün yazılı komutlar
+  açıklamalarıyla 12 saniye köyün üstünde görünür. Afiş ya da yayın özeti açıkken araya girmez.
+  Kapatmak için overlay adresine `?komutlar=0`, sürekli göstermek için `?komutlar=hep` eklenir.
+
 ## 0.20.1 — 2026-12-13 · iPad / tablet yayınında köy telefonu tam kaplar
 
 - **Sorun:** iPad'den ekran paylaşımıyla yayında izleyicinin telefonunda köy küçük bir kutu olarak

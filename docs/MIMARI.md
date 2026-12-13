@@ -30,6 +30,7 @@ flowchart LR
 | `src/server.js` | HTTP sunucusu: statik dosyalar, `/events` (Server-Sent Events), yönetim API'si, ayar yükleme. Tünelden gelen isteklere yalnızca overlay'i açar (`isRemote`, `isPublicPath`). |
 | `src/tunnel.js` | `TUNNEL=1` iken `cloudflared` ile hızlı tünel açar (`startTunnel`), çıktıdan `https://….trycloudflare.com` adresini bulur (`parseTunnelUrl`), kapanırsa 5 kez yeniden dener. Windows'ta PATH yenilenmemişse winget'in kurduğu yeri de arar (`findCloudflared`). Durum `GET /api/tunnel` ile panele gider. |
 | `scripts/tiktok-hesap.js` | `baslat.bat`'ın TikTok kullanıcı adını sorup `.env`'ye (`TIKTOK_USERNAME`) yazdığı yardımcı; `@ad` ve profil bağlantısını da kabul eder (`normalizeUsername`, `setEnvValue`). |
+| `scripts/zip-guncelle.js` | Git olmadan güncelleme: proje ZIP ile indirildiyse (`.git` yok) `baslat.bat` çağırır; GitHub'dan ZIP'i indirir, CRC'yi denetler, `data/`, `.env`, `config/local.json`'a dokunmadan dosyaları yazar. Bağımlılıksız (`zlib`). |
 | `admin/qr.js` | Bağımlılıksız karekod üreticisi; panel iPad / tablet adresini karekod olarak gösterir. |
 | `src/sources/tiktok.js` | `tiktok-live-connector` 1.x ve 2.x olaylarını tek biçime çevirir; seri hediyeleri seri bitince toplar; kopunca artan beklemeyle yeniden bağlanır. |
 | `overlay/` | 1080×1920 sabit sahne; izometrik köy çizimi, gece-gündüz, mevsim, ses, kamera, isim yerleşimi, bildirimler (ayrıntı aşağıda). |
@@ -351,9 +352,10 @@ npm.cmd run test:overlay
 | `tests/tiktok.test.js` | TikTok olaylarının tek biçime çevrilmesi, seri hediyeler, eksik olaylar |
 | `tests/server.test.js` | Tünelden gelen isteklerin yalnızca overlay'e erişebildiği, bozuk istekler, kopan canlı akış, `/overlay/poll` |
 | `tests/store.test.js` | Kaydın atomik yazılması, günlük yedek, Windows dosya kilidi (`EPERM`) durumları |
-| `tests/baslat.test.js` | `baslat.bat` metin olarak denetlenir (CI Linux'ta): CRLF ve ASCII, eksik etiket, blok içinde kaçırılmamış parantez, menünün kendiliğinden başlatması, güncellemenin geçici kopyadan yapılması, yıkıcı git komutu olmaması |
+| `tests/baslat.test.js` | `baslat.bat` metin olarak denetlenir (CI Linux'ta): CRLF ve ASCII, eksik etiket, blok içinde kaçırılmamış parantez, menünün kendiliğinden başlatması, güncellemenin geçici kopyadan yapılması, yıkıcı git komutu olmaması, ZIP klasöründe Git'siz güncelleme |
 | `tests/tunnel.test.js` | Tünel: cloudflared çıktısından adresin bulunması, cloudflared yokken bilgi, kapanınca yeniden deneme, durdurma (sahte süreçle) |
 | `tests/tiktok-hesap.test.js` | `baslat.bat`'ın kullanıcı adı yardımcısı: `@ad` / bağlantı / geçersiz ad, `.env`'de yalnızca o satırın değişmesi |
+| `tests/zip-guncelle.test.js` | Git olmadan güncelleme: ZIP açma (deflate / stored, CRC), `data/`, `.env`, `config/local.json` korunur, güvensiz yol reddedilir, aynı ya da eski sürüm yazılmaz |
 | `tests/docs.test.js` | Belgeler kodla uyumlu mu: sürüm numaraları (`docs/BAGLAM.md` dahil) ve sürüm kuralına göre artışları, API uçları, olaylar, adres parametreleri, test listesi, belgede adı geçen fonksiyonlar |
 | `tests/overlay.smoke.mjs` | Overlay'i gerçek tarayıcıda (Playwright) açıp JS hatası olmadığını ve iPad / telefon ekranında sahnenin taşmadan sığdığını kontrol eder; Playwright yoksa yerelde atlanır, `CI=true` iken başarısız olur |
 

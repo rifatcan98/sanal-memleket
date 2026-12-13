@@ -1,5 +1,20 @@
 # Değişiklik günlüğü
 
+## 0.20.0 — 2026-12-13 · ZIP ile indirilen klasör Git olmadan güncellenir
+
+- **Sorun:** Proje GitHub'dan **Download ZIP** ile indirildiyse `baslat.bat` menüsündeki güncelleme
+  yalnızca "Git bulunamadı" yazıyordu; oyun hiç güncellenmiyor, köy eski sürümde kalıyordu.
+- **Çözüm:** Klasörde `.git` yoksa güncelleme artık oyunun ZIP'ini GitHub'dan kendisi indirir ve
+  dosyaları yerine yazar (`scripts/zip-guncelle.js`); Git kurmak gerekmiyor. Sonra paketler kurulur,
+  **5** seçildiyse hepsi güncellenir. Pencerede eski ve yeni sürüm yazar.
+- **Köy kaydı güvende:** `data/`, `.env` ve `config/local.json`'a dokunulmaz. ZIP önce tamamen
+  indirilip denetlenir (CRC), sonra yazılır; yarım indirme dosyaları bozmaz. Bu klasördeki sürüm
+  GitHub'dakinden yeniyse hiçbir şey yazılmaz.
+- Git ile indirilmiş ama Git'i çalışmayan klasörde mesaj sadeleşti; bir tuşa basınca köy mevcut
+  sürümle başlar.
+- **Not:** 0.19.0 ve öncesinin `baslat.bat`'ı bunu bilmez. ZIP kullanıyorsanız bu sürümü bir kez
+  elle indirin (KURULUM → Güncelleme); sonrakiler menüden yapılır.
+
 ## 0.19.0 — 2026-12-13 · `baslat.bat`'tan TikTok adı ve iPad / tablet için tünel
 
 - **TikTok kullanıcı adı başlatıcıdan:** `baslat.bat` kullanıcı adı yazılmamışsa ilk açılışta

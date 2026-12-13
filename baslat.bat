@@ -186,6 +186,8 @@ title Sanal Memleket - guncelleme
 echo.
 echo ===== Guncelleme basladi =====
 
+rem ZIP ile indirilmis klasor (.git yok): Git olmadan, GitHub'dan ZIP indirerek guncellenir.
+if not exist .git goto zip_guncelle
 where git >nul 2>nul
 if errorlevel 1 goto git_yok
 git rev-parse --is-inside-work-tree >nul 2>nul
@@ -265,12 +267,11 @@ git stash push -m "baslat.bat guncellemesi oncesi"
 if errorlevel 1 goto hata
 goto git_cek
 
+rem Klasor git ile indirilmis ama Git calismiyor.
 :git_yok
 echo.
-echo Git bulunamadi ya da bu klasor git ile indirilmemis, ornegin ZIP ile indirilmis.
-echo   - Git ile indirdiyseniz: https://git-scm.com adresinden Git'i kurun ve tekrar deneyin.
-echo   - ZIP ile indirdiyseniz: GitHub'dan yeni ZIP'i indirip yeni bir klasore cikarin,
-echo     eski klasordeki data klasorunu ve .env dosyasini yeni klasore kopyalayin.
+echo Bu klasor git ile indirilmis ama Git bulunamadi ya da calismiyor.
+echo https://git-scm.com adresinden Git'i kurun ve tekrar deneyin.
 if /i "%MOD%"=="tum" (
   echo.
   echo Oyun guncellenemedi ama paketler yine de guncelleniyor.
@@ -278,8 +279,23 @@ if /i "%MOD%"=="tum" (
   if errorlevel 1 goto hata
 )
 echo.
+echo Bir tusa basinca koy mevcut surumle baslar.
 pause
 exit /b 1
+
+rem ZIP ile indirilmis klasor: scripts\zip-guncelle.js yeni ZIP'i indirip dosyalari yazar.
+rem data, .env ve config\local.json'a dokunmaz.
+:zip_guncelle
+echo.
+echo Bu klasor ZIP ile indirilmis. Yeni surum Git olmadan, GitHub'dan indiriliyor.
+node scripts\zip-guncelle.js
+if errorlevel 1 goto hata
+call :paketler
+if errorlevel 1 goto hata
+echo.
+echo ===== Guncelleme bitti, koy baslatiliyor =====
+timeout /t 5 >nul
+exit /b 0
 
 :hata
 echo.

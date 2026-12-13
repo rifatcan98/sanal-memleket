@@ -1,5 +1,16 @@
 # Değişiklik günlüğü
 
+## 0.22.1 — 2026-12-13 · Mac'te "baslat.command açılmadı" uyarısı için çözüm
+
+- **Sorun:** GitHub'dan **Download ZIP** ile indirilen klasörde `baslat.command`'a çift tıklayınca
+  macOS *"Apple, baslat.command öğesinin kötü amaçlı yazılım içermediğini doğrulayamadı"* diyor ve
+  açmıyordu. Belgelerdeki "sağ tıklayın → Aç" yolu macOS 15 (Sequoia) ve sonrasında artık çalışmıyor.
+- **Belgeler:** README ve KURULUM.md'ye doğru adımlar yazıldı: uyarıda **Bitti** (Çöp Sepeti'ne
+  taşımayın) → **Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç**; eski macOS'ta sağ tık →
+  **Aç**; her sürümde Terminal'den tek komut (`xattr -dr com.apple.quarantine <klasör>`).
+- **`baslat.command`:** Bir kez açıldıktan sonra oyun klasöründeki "internetten indirildi"
+  işaretini kendisi kaldırır; macOS klasördeki diğer dosyalar için yeniden sormaz.
+
 ## 0.22.0 — 2026-12-13 · Mac'te çift tıklayarak başlatma ve uygulama simgesi
 
 - **Yeni: `baslat.command`.** Windows'taki `baslat.bat` menüsünün Mac karşılığı. Finder'da çift

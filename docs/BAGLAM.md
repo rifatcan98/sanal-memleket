@@ -9,8 +9,9 @@
 
 ## Güncel durum
 
-- **Güncel sürüm:** 0.22.0 (2026-12-13)
-- **Son işler:** 0.22.0 Mac için çift tıklanan `baslat.command` ve Masaüstü uygulama simgesi ·
+- **Güncel sürüm:** 0.22.1 (2026-12-13)
+- **Son işler:** 0.22.1 Mac Gatekeeper uyarısı (ZIP karantinası) çözümü belgelendi ·
+  0.22.0 Mac için çift tıklanan `baslat.command` ve Masaüstü uygulama simgesi ·
   0.21.0 TikTok 2.x kullanıcı adı (`displayId`) düzeltmesi, komut ipuçları ve tabelası ·
   0.20.1 dik tablette sahne ekranı doldurur, yatayda "dik çevirin" uyarısı ·
   0.20.0 ZIP ile indirilen klasörü Git olmadan güncelleme ·
@@ -19,7 +20,8 @@
   0.18.5 iPad'den ekran paylaşımıyla yayın · 0.18.4 TikTok paketi 2.6.0 · 0.18.3 panel ve HUD
   arayüz yenilemesi.
 - **Geliştirme:** Devam ediyor. Sıradaki iş adayları: [GELISTIRME-NOTLARI.md](GELISTIRME-NOTLARI.md).
-- **Bilinen açıklar:** `baslat.bat` gerçek Windows'ta, `baslat.command` gerçek Mac'te henüz denenmedi; TikTok bağlantısı gerçek
+- **Bilinen açıklar:** `baslat.bat` gerçek Windows'ta henüz denenmedi; `baslat.command` gerçek Mac'te ZIP'ten
+  indirilince Gatekeeper'a takıldı (0.22.1'de belgelendi), menünün kendisi Mac'te henüz denenmedi; TikTok bağlantısı gerçek
   canlı yayında henüz denenmedi (README → Yol haritası).
 
 ## Oturum düzeni (token tasarrufu)
@@ -200,6 +202,8 @@ senaryolar), `toggleSim` (otomatik yayın simülasyonu), `renderView`/`bindView`
   (bash 4 özelliği yok). Bütün kod `ana()` içinde, son satır `ana "$@"; exit` (güncelleme dosyayı
   değiştirince bash bozulmasın). Homebrew yolları PATH'in **sonuna** eklenir. ZIP güncellemesi
   çalıştırılabilir izni ZIP'teki Unix izninden alır (`executable`).
+  İmzasız olduğu için ZIP'ten inen kopyayı Gatekeeper engeller; çözüm belgede (Yine de Aç /
+  `xattr -dr com.apple.quarantine`), betik açılınca klasörün karantina işaretini kendisi kaldırır.
 - **Tünel:** cloudflared'ın adresi çıktısında (stderr) yazar; `parseTunnelUrl` `api.trycloudflare.com`'u
   atlar. winget kurulumundan sonra açık pencerede PATH yenilenmez → `findCloudflared` Program Files'a da bakar.
   Hızlı tünel adresi her açılışta değişir; iPad'deki ana ekran simgesi eski adresi açar.
@@ -261,3 +265,4 @@ Ayrıntı [CHANGELOG.md](../CHANGELOG.md)'de; burada hangi özelliğin ne zaman 
 | 0.20.1 | Dik tablette sahne yanlara uzar (`STAGE_W` değişken, `SAFE_W` sütunu), yatay dokunmatik ekranda uyarı (`body.yatay`) |
 | 0.21.0 | TikTok 2.x olaylarında kullanıcı adı `displayId`'den okunur, seri hediye `gift.type`; overlay komut ipuçları (`suggestTip`) ve komut tabelası (`#komutlar`, `?komutlar=`) |
 | 0.22.0 | Mac için `baslat.command` (çift tıklanan menü, Windows'takiyle aynı) ve Masaüstüne uygulama simgesi; ZIP güncellemesi çalıştırılabilir izni korur |
+| 0.22.1 | Mac Gatekeeper uyarısı: README / KURULUM'da Yine de Aç ve `xattr` adımı; `baslat.command` açılışta klasörün karantina işaretini kaldırır |

@@ -8,6 +8,7 @@ const { Store } = require('./store');
 const { Game } = require('./game');
 const village = require('./village');
 const { connectTikTok } = require('./sources/tiktok');
+const { startTunnel, tunnelEnabled } = require('./tunnel');
 
 const ROOT = path.resolve(__dirname, '..');
 const PUBLIC_DIRS = {
@@ -188,6 +189,11 @@ function createServer({ config, dataFile, logger = console }) {
   const setTikTokStatus = (patch) => {
     tiktokStatus = { ...tiktokStatus, ...patch, updatedAt: Date.now() };
   };
+  // iPad / tablet tüneli (TUNNEL=1). Kapalıyken state 'off'.
+  let tunnelStatus = { state: 'off', url: null, overlayUrl: null, detail: 'Tünel kapalı (TUNNEL boş)', error: null, updatedAt: Date.now() };
+  const setTunnelStatus = (patch) => {
+    tunnelStatus = { ...tunnelStatus, ...patch, updatedAt: Date.now() };
+  };
 
   const routes = {
     'POST /api/sim/chat': async (body) => game.chat(body),
@@ -275,6 +281,7 @@ function createServer({ config, dataFile, logger = console }) {
       if (key === 'GET /api/state') return sendJson(res, 200, game.snapshot());
       if (key === 'GET /api/session') return sendJson(res, 200, village.sessionSummary(game.state));
       if (key === 'GET /api/tiktok') return sendJson(res, 200, tiktokStatus);
+      if (key === 'GET /api/tunnel') return sendJson(res, 200, tunnelStatus);
       if (key === 'GET /api/postcards') return sendJson(res, 200, listPostcards());
       if (key === 'GET /api/config') {
         return sendJson(res, 200, {
@@ -319,7 +326,7 @@ function createServer({ config, dataFile, logger = console }) {
     }
   });
 
-  return { server, game, clients, setTikTokStatus };
+  return { server, game, clients, setTikTokStatus, setTunnelStatus };
 }
 
 /** .env'deki PORT değerini okur; boşluk ve tırnakları yok sayar, geçersizse açık bir hata verir. */
@@ -348,7 +355,7 @@ async function main() {
   const host = process.env.HOST || '127.0.0.1';
   const port = parsePort(process.env.PORT);
   const dataFile = path.resolve(ROOT, process.env.DATA_FILE || 'data/koy.json');
-  const { server, game, clients, setTikTokStatus } = createServer({ config, dataFile });
+  const { server, game, clients, setTikTokStatus, setTunnelStatus } = createServer({ config, dataFile });
 
   game.start();
   server.listen(port, host, () => {
@@ -359,6 +366,12 @@ async function main() {
       console.log(`[sunucu] iPad / telefon (aynı Wi-Fi): http://${ip}:${port}/overlay/`);
     }
   });
+
+  let tunnel = { stop() {} };
+  if (tunnelEnabled(process.env.TUNNEL)) {
+    console.log('[tünel] iPad / tablet için internet adresi açılıyor (birkaç saniye sürer)...');
+    tunnel = startTunnel({ port, onStatus: setTunnelStatus });
+  }
 
   let tiktok = { stop() {} };
   const username = (process.env.TIKTOK_USERNAME || '').replace(/^@/, '').trim();
@@ -376,6 +389,7 @@ async function main() {
   const shutdown = () => {
     console.log('\n[sunucu] Kapatılıyor, köy kaydediliyor...');
     tiktok.stop();
+    tunnel.stop();
     game.stop();
     for (const res of [...clients]) {
       try {

@@ -63,6 +63,7 @@ test('internetten (tünelden) gelen istek yalnızca overlay\'i görür; panel ve
     assert.equal(await request(port, { pathname: '/api/state', headers: tunnel }), 403);
     assert.equal(await request(port, { pathname: '/api/export', headers: tunnel }), 403);
     assert.equal(await request(port, { pathname: '/api/tiktok', headers: tunnel }), 403);
+    assert.equal(await request(port, { pathname: '/api/tunnel', headers: tunnel }), 403);
     assert.equal(await request(port, { pathname: '/api/postcards', headers: tunnel }), 403);
     assert.equal(await request(port, { method: 'POST', pathname: '/api/sim/gift', headers: { ...tunnel, ...json }, body: '{"uid":"x","diamonds":500}' }), 403);
     assert.equal(await request(port, { method: 'POST', pathname: '/api/building/give', headers: { ...tunnel, ...json }, body: '{"uid":"x","type":"kahvehane"}' }), 403);
@@ -149,7 +150,7 @@ function requestJson(port, { method = 'GET', pathname, headers = {}, body }) {
 
 test('TikTok durumu, çatı rengi ve kartpostal kaydetme uçları yerel isteklerle çalışır', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-'));
-  const { server, game, setTikTokStatus } = createServer({ config: loadConfig(), dataFile: path.join(dir, 'koy.json'), logger: { log() {}, warn() {}, error() {} } });
+  const { server, game, setTikTokStatus, setTunnelStatus } = createServer({ config: loadConfig(), dataFile: path.join(dir, 'koy.json'), logger: { log() {}, warn() {}, error() {} } });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const { port } = server.address();
   const json = { 'content-type': 'application/json' };
@@ -164,6 +165,13 @@ test('TikTok durumu, çatı rengi ve kartpostal kaydetme uçları yerel istekler
     const tt1 = await requestJson(port, { pathname: '/api/tiktok' });
     assert.equal(tt1.json.state, 'connected');
     assert.equal(tt1.json.username, 'ornek');
+
+    // iPad / tablet tüneli: varsayılan kapalı, açılınca adres panelde okunur
+    const tn0 = await requestJson(port, { pathname: '/api/tunnel' });
+    assert.equal(tn0.json.state, 'off');
+    setTunnelStatus({ state: 'ready', url: 'https://a-b.trycloudflare.com', overlayUrl: 'https://a-b.trycloudflare.com/overlay/' });
+    const tn1 = await requestJson(port, { pathname: '/api/tunnel' });
+    assert.equal(tn1.json.overlayUrl, 'https://a-b.trycloudflare.com/overlay/');
 
     // Bozuk kartpostal reddedilir
     const bad = await requestJson(port, { method: 'POST', pathname: '/api/postcard/save', headers: json, body: JSON.stringify({ dataUrl: 'data:image/png;base64,AAAA' }) });

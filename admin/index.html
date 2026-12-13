@@ -182,6 +182,16 @@
 
   <!-- SAĞ: köy durumu, görünüm, simülasyon, senaryolar, günlük, tehlikeli bölge -->
   <div class="col">
+    <section id="tunnel-card" data-mode-group="live" hidden>
+      <h2>📱 iPad / tablet bağlantısı <small id="tunnel-state">tünel</small></h2>
+      <div id="tunnel-qr" class="tunnel-qr" aria-label="iPad adresinin karekodu"></div>
+      <div class="row">
+        <input id="tunnel-url" type="text" readonly aria-label="iPad / tablet adresi" placeholder="Adres bekleniyor…">
+        <button type="button" class="sm" id="tunnel-copy" disabled>Kopyala</button>
+      </div>
+      <p class="hint" id="tunnel-hint">iPad'in kamerasını karekoda tutun, çıkan bağlantıya dokunun. Safari'de <b>Paylaş → Ana Ekrana Ekle</b>, sonra TikTok'ta <b>CANLI → Mobil oyun</b> ile ekranı paylaşın. Adres köy her açıldığında değişir.</p>
+    </section>
+
     <section data-mode-group="live">
       <h2>Köy durumu</h2>
       <div class="kpi-grid">
@@ -363,6 +373,7 @@
   </div>
 </main>
 
+<script src="qr.js"></script>
 <script src="admin.js"></script>
 </body>
 </html>

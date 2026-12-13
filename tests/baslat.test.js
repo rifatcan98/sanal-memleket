@@ -56,8 +56,24 @@ test('baslat.bat: parantezli blok içindeki echo satırlarında parantez ve yön
 });
 
 test('baslat.bat: menü seçim yapılmazsa köyü kendiliğinden başlatır', () => {
-  assert.match(RAW, /choice \/c 1234 \/n \/t 15 \/d 1 /);
-  assert.match(RAW, /if errorlevel 4 exit \/b 0/);
+  assert.match(RAW, /choice \/c 123456 \/n \/t 15 \/d 1 /);
+  assert.match(RAW, /if errorlevel 6 exit \/b 0/);
+});
+
+test('baslat.bat: TikTok kullanıcı adı boşsa sorulur, menüden değiştirilebilir', () => {
+  assert.match(RAW, /if not defined TT_AD node scripts\\tiktok-hesap\.js --bossa/);
+  assert.match(RAW, /^\s*node scripts\\tiktok-hesap\.js\r?$/m);
+  assert.match(RAW, /TIKTOK_USERNAME/);
+});
+
+test('baslat.bat: varsayılan başlatma iPad / tablet tüneliyle, cloudflared yoksa kurmayı önerir', () => {
+  assert.match(RAW, /if not defined TUNNEL set "TUNNEL=1"/);
+  assert.match(RAW, /set "TUNNEL=0"/);
+  assert.match(RAW, /if "%TUNNEL%"=="1" call :cloudflared_hazirla/);
+  // Sormadan kurmaz.
+  const ask = RAW.indexOf('Simdi kurulsun mu');
+  const install = RAW.indexOf('winget install --id Cloudflare.cloudflared');
+  assert.ok(ask > 0 && install > ask);
 });
 
 test('baslat.bat: güncelleme geçici kopyadan yapılır, yeni dosya aynı satırda başlatılır', () => {

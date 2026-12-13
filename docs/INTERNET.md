@@ -14,8 +14,8 @@ Tunnel ile ona `https://koy.alanadiniz.com` gibi bir internet adresi verebilirsi
 - Sunucu kapalıyken internet adresi hata verir (502). Önce `npm start`, sonra tünel.
 
 > **iPad / tablet için kısa yol:** `baslat.bat` → **1** tüneli kendisi açar, adresi sunucu
-> penceresine yazar ve yönetim panelinde karekodunu gösterir (macOS / elle: `TUNNEL=1 npm start`).
-> Aşağıdaki komutlara gerek kalmaz; yalnızca cloudflared kurulu olmalı (`baslat.bat` kurmayı önerir).
+> penceresine yazar ve yönetim panelinde karekodunu gösterir (Mac'te `baslat.command` → **1**; elle: `TUNNEL=1 npm start`).
+> Aşağıdaki komutlara gerek kalmaz; yalnızca cloudflared kurulu olmalı (`baslat.bat` / `baslat.command` kurmayı önerir).
 > Ayrıntı: [KURULUM.md → iPad'den yayın](KURULUM.md#ipadden-ya-da-telefondan-ekran-paylaşımıyla-yayın).
 
 ## 1. cloudflared'ı kurun

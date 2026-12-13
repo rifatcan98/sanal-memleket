@@ -59,4 +59,5 @@
 ## 6. Henüz doğrulanmayanlar
 
 - `baslat.bat` güncelleme menüsü (0.18.6) gerçek Windows'ta denenmedi; yalnızca metin olarak test ediliyor.
+- `baslat.command` (0.22.0) gerçek bir Mac'te denenmedi; Linux'ta bash ile sahte `npm` / `open` kullanılarak çalıştırılıyor. `osacompile` ile uygulama simgesi ve Gatekeeper uyarısı Mac'te denenmeli.
 - TikTok bağlantısı gerçek canlı yayında denenmedi (README → Yol haritası).

@@ -15,7 +15,7 @@ function makeZip(entries) {
   const locals = [];
   const centrals = [];
   let offset = 0;
-  for (const [i, [name, text]] of entries.entries()) {
+  for (const [i, [name, text, mode]] of entries.entries()) {
     const nameBuf = Buffer.from(name, 'utf8');
     const data = text == null ? Buffer.alloc(0) : Buffer.from(text, 'utf8');
     const method = text == null || i % 2 ? 0 : 8;
@@ -35,6 +35,7 @@ function makeZip(entries) {
     central.writeUInt32LE(comp.length, 20);
     central.writeUInt32LE(data.length, 24);
     central.writeUInt16LE(nameBuf.length, 28);
+    if (mode) central.writeUInt32LE((0o100000 | mode) * 0x10000, 38); // Unix izni (git archive gibi)
     central.writeUInt32LE(offset, 42);
     locals.push(local, nameBuf, comp);
     centrals.push(central, nameBuf);
@@ -56,6 +57,7 @@ const projeZip = (v) =>
     ['sanal-memleket-main/', null],
     ['sanal-memleket-main/package.json', pkg(v)],
     ['sanal-memleket-main/baslat.bat', '@echo off\r\nrem yeni\r\n'],
+    ['sanal-memleket-main/baslat.command', '#!/bin/bash\n', 0o755],
     ['sanal-memleket-main/src/', null],
     ['sanal-memleket-main/src/server.js', 'yeni sunucu'],
     ['sanal-memleket-main/config/default.json', '{"yeni":true}'],
@@ -79,6 +81,8 @@ test('ZIP açılır: deflate ve stored girdiler, klasörler atlanır', () => {
   const files = readZip(projeZip('0.20.0'));
   assert.deepEqual(files.map((f) => f.name).slice(0, 2), ['sanal-memleket-main/package.json', 'sanal-memleket-main/baslat.bat']);
   assert.equal(files.find((f) => f.name.endsWith('baslat.bat')).data.toString(), '@echo off\r\nrem yeni\r\n');
+  assert.equal(files.find((f) => f.name.endsWith('baslat.command')).executable, true);
+  assert.equal(files.find((f) => f.name.endsWith('baslat.bat')).executable, false);
   assert.throws(() => readZip(Buffer.from('ZIP değil')), /ZIP değil/);
 });
 
@@ -123,6 +127,11 @@ test('applyZip: yeni sürüm yazılır, kayıt ve ayarlar korunur; aynı ya da e
     assert.equal(fs.readFileSync(path.join(dir, 'data', 'koy.json'), 'utf8'), '{"koy":"benim"}');
     assert.equal(fs.readFileSync(path.join(dir, '.env'), 'utf8'), 'TIKTOK_USERNAME=koyum_tv');
     assert.equal(fs.readFileSync(path.join(dir, 'config', 'local.json'), 'utf8'), '{"benim":true}');
+    if (process.platform !== 'win32') {
+      // Mac'te çift tıklanan baslat.command çalıştırılabilir kalmalı; diğer dosyalar değil.
+      assert.ok(fs.statSync(path.join(dir, 'baslat.command')).mode & 0o100, 'baslat.command çalıştırılabilir değil');
+      assert.equal(fs.statSync(path.join(dir, 'src', 'server.js')).mode & 0o111, 0);
+    }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

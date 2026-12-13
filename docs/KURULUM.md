@@ -36,9 +36,19 @@ cd sanal-memleket
 
 ### Kolay yol: `baslat.bat`
 
-Proje klasöründeki **`baslat.bat`** dosyasına çift tıklayın. İlk seferde paketleri kurar,
+Proje klasöründeki **`baslat.bat`** dosyasına çift tıklayın. Açılan pencerede bir menü çıkar:
+
+```
+   [1] Koyu baslat
+   [2] Oyunu guncelle, sonra baslat
+   [3] Oyunu ve tum paketleri guncelle, sonra baslat
+   [4] Cikis
+```
+
+Tuşa basmazsanız 15 saniye sonra köy kendiliğinden başlar (**1**). İlk seferde paketleri kurar,
 `.env` dosyasını oluşturur, sunucuyu başlatır ve yönetim panelini tarayıcıda açar.
-Pencereyi kapatınca sunucu durur.
+Pencereyi kapatınca sunucu durur. Köy zaten başka bir pencerede açıksa yalnızca paneli açar.
+Güncelleme seçenekleri için [8. bölüm](#8-güncelleme).
 
 ### Elle
 
@@ -256,6 +266,30 @@ Kapalı alanları görmek için: `http://127.0.0.1:3000/overlay/?guides=1`
 
 ## 8. Güncelleme
 
+### Kolay yol: `baslat.bat` menüsü
+
+Açık bir köy penceresi varsa kapatın (pencerede **Ctrl+C**), sonra **`baslat.bat`**'a çift tıklayın:
+
+| Tuş | Ne yapar |
+| --- | --- |
+| **2** | Oyunun yeni sürümünü indirir (`git pull`), paketleri kurar (`npm install`) ve köyü başlatır. |
+| **3** | 2'ye ek olarak bütün paketleri, TikTok bağlantı paketi dahil, uyumlu en yeni sürüme günceller (`npm update`). |
+
+Pencerede eski ve yeni sürüm numarası yazar. Komut yazmanız gerekmez.
+
+- Köy başka bir pencerede açıksa menü önce onu kapatmanızı ister (açık sunucu paket dosyalarını kilitler).
+- `package-lock.json`'daki yerel değişiklikler kendiliğinden geri alınır; npm bu dosyayı yeniden üretir.
+- Proje dosyalarını elle değiştirdiyseniz güncelleme durur ve sorar: **E** değişiklikleri kenara
+  koyar (`git stash`, geri almak için `git stash pop`) ve günceller, **H** güncellemeden başlatır.
+- Git kurulu değilse ya da proje ZIP ile indirildiyse ne yapacağınızı yazar; **3** seçildiyse
+  paketleri yine de günceller.
+- İnternet yoksa ya da bir hata olursa mesajı gösterir; bir tuşa basınca köy mevcut sürümle başlar.
+
+> Menü 0.18.6 sürümüyle geldi. Daha eski bir `baslat.bat`'ınız varsa bu güncellemeyi bir kez
+> aşağıdaki gibi elle yapın; sonrakiler menüden yapılır.
+
+### Elle
+
 Önce sunucuyu kapatın (pencerede **Ctrl+C**). Sonra:
 
 ```powershell
@@ -318,6 +352,7 @@ Yayını hangi bilgisayardan yapacaksanız köyü orada büyütün.
 | `npm.ps1 cannot be loaded because running scripts is disabled` | `npm` yerine `npm.cmd` yazın ya da Komut İstemi (cmd) kullanın. Kalıcı çözüm: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
 | `bad option: --env-file-if-exists` | Node sürümünüz eski. nodejs.org'dan güncel LTS'i kurun. |
 | `git pull`: `untracked working tree files would be overwritten by merge: package-lock.json` | `package-lock.json`'u silip tekrar `git pull` ([ayrıntı](#git-pull-untracked-working-tree-files-would-be-overwritten-diyorsa)). |
+| `baslat.bat` menüsünde güncelleme "Guncelleme yapilamadi" diyor | Üstündeki mesaja bakın: internet bağlantısı, `git pull` hatası ya da açık köy penceresi. Köyü kapatıp tekrar deneyin. Sorun sürerse [Elle](#elle-1) güncelleyin. |
 | `git pull` sonrası sürüm hâlâ eski | `git status` ile `main` dalında olduğunuzu kontrol edin (`git checkout main`), sonra `git pull`. |
 | `ERR_SOCKET_BAD_PORT` ya da `PORT değeri geçersiz` | `.env` içindeki satır tam olarak `PORT=3000` gibi olmalı; boşluk, tırnak ya da başka karakter olmasın. |
 | `EADDRINUSE: address already in use :::3000` | Sunucu zaten açık ya da 3000 portu dolu. Açık pencereyi kapatın veya `.env` içinde `PORT=3001` yapın (adreslerde de 3001 kullanın). |

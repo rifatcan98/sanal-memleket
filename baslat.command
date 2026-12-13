@@ -15,6 +15,12 @@ ana() {
   BETIK="$PWD/$(basename "$0")"
   printf '\033]0;Sanal Memleket\007'
 
+  # ZIP ile indirilen klasordeki "internetten indirildi" (karantina) isaretini kaldir; bu dosya bir
+  # kez acildiktan sonra macOS klasordeki diger dosyalar ve guncellemeler icin tekrar sormasin.
+  if command -v xattr >/dev/null 2>&1; then
+    xattr -dr com.apple.quarantine "$PWD" 2>/dev/null
+  fi
+
   # Finder'dan acilan Terminal'de Homebrew ve Node.js yolu eksik olabilir.
   PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.volta/bin"
   if [ -z "$(command -v node)" ] && [ -s "$HOME/.nvm/nvm.sh" ]; then

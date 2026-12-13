@@ -69,7 +69,8 @@ böyle tutun.
 
 **Mac'te:** aynı menü **`baslat.command`** dosyasında; Finder'da çift tıklayın. Menüdeki **6**
 Masaüstüne Dock'a sürüklenebilen bir **Sanal Memleket** uygulama simgesi oluşturur. İlk açılışta
-macOS uyarı verirse dosyaya sağ tıklayıp **Aç**'ı seçin
+macOS *"baslat.command açılmadı"* derse **Bitti**'ye basın (Çöp Sepeti'ne taşımayın), sonra
+**Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç** (macOS 14 ve öncesinde: sağ tık → **Aç**)
 ([ayrıntı](docs/KURULUM.md#kolay-yol-macos-baslatcommand)).
 
 Ayrıntılar ve sorun giderme için [kurulum kılavuzuna](docs/KURULUM.md) bakın.

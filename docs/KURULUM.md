@@ -77,10 +77,23 @@ aynıdır; ek olarak **6** Masaüstüne **Sanal Memleket** uygulama simgesi olu�
 - **Uygulama simgesi:** **6**'ya bir kez basın. Masaüstündeki **Sanal Memleket** uygulamasına çift
   tıklayınca bu menü açılır; simgeyi Dock'a ya da **Uygulamalar** klasörüne sürükleyebilirsiniz.
   Oyun klasörünü başka yere taşırsanız simgeyi **6** ile yeniden oluşturun.
-- **İlk açılışta "açılamıyor / Apple denetleyemiyor" uyarısı:** İnternetten indirilen dosyalarda
-  macOS bir kez sorar. `baslat.command`'a **sağ tıklayın → Aç → Aç**. (macOS 15 ve sonrasında:
-  **Sistem Ayarları → Gizlilik ve Güvenlik** → aşağıda **Yine de Aç**.) Bir kez yeterlidir;
-  **6** ile oluşturulan uygulama bu uyarıyı vermez.
+- **İlk açılışta "açılmadı / Apple denetleyemedi" uyarısı:** İnternetten (özellikle **Download
+  ZIP** ile) indirilen dosyaları macOS bir kez engeller; dosya bozuk ya da zararlı değildir, yalnızca
+  imzasızdır. Uyarıda **"Çöp Sepeti'ne Taşı"ya basmayın, "Bitti"yi seçin.** Sonra şu yollardan biri:
+  - **macOS 15 (Sequoia) ve sonrası:** **Sistem Ayarları → Gizlilik ve Güvenlik** → sayfanın
+    altında *"baslat.command engellendi"* satırındaki **Yine de Aç** → parolanız → **Aç**. Bu
+    sürümlerde sağ tıklayıp **Aç** demek artık işe yaramaz.
+  - **macOS 14 ve öncesi:** `baslat.command`'a **sağ tıklayın → Aç → Aç**.
+  - **Her sürümde (Terminal ile):** Aşağıdaki komut oyun klasöründeki bütün dosyaların
+    "internetten indirildi" işaretini kaldırır (klasör yolu sizinkine göre; klasörü Terminal
+    penceresine sürükleyip bırakırsanız yolu kendisi yazar):
+
+    ```bash
+    xattr -dr com.apple.quarantine ~/Downloads/sanal-memleket-main
+    ```
+
+  Bir kez yeterlidir: `baslat.command` açıldığında klasördeki işaretleri kendisi de temizler, **6**
+  ile oluşturulan uygulama da bu uyarıyı vermez. `git clone` ile indirilen klasörde bu uyarı çıkmaz.
 - **"İzin reddedildi" / dosya metin düzenleyicide açılıyorsa:** Terminal'de bir kez
   `chmod +x ~/sanal-memleket/baslat.command` yazın (klasör yolu sizinkine göre).
 - **cloudflared** (iPad tüneli) yoksa **1** sorar; **E** derseniz Homebrew varsa `brew install

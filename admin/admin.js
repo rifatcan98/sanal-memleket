@@ -988,6 +988,55 @@
     setInterval(refreshSession, 5000);
     refreshTikTok();
     setInterval(refreshTikTok, 5000);
+    refreshTunnel();
+    setInterval(refreshTunnel, 3000);
+    $('tunnel-copy').addEventListener('click', () => {
+      const input = $('tunnel-url');
+      input.select();
+      const done = () => ($('tunnel-copy').textContent = 'Kopyalandı ✓');
+      if (navigator.clipboard) navigator.clipboard.writeText(input.value).then(done, () => document.execCommand('copy') && done());
+      else if (document.execCommand('copy')) done();
+      setTimeout(() => ($('tunnel-copy').textContent = 'Kopyala'), 2000);
+    });
+  }
+
+  // ---------- iPad / tablet tüneli ----------
+  let tunnelUrlShown = null;
+  async function refreshTunnel() {
+    const card = $('tunnel-card');
+    if (!card) return;
+    let s;
+    try {
+      s = await (await fetch('/api/tunnel')).json();
+    } catch {
+      return;
+    }
+    card.hidden = !s || s.state === 'off';
+    if (card.hidden) return;
+    const label = $('tunnel-state');
+    const LABELS = {
+      starting: ['açılıyor…', 'warn'],
+      retrying: ['yeniden açılıyor…', 'warn'],
+      ready: ['açık', 'ok'],
+      missing: ['cloudflared kurulu değil', 'err'],
+      error: ['açılamadı', 'err'],
+      stopped: ['kapalı', 'err'],
+    };
+    const [text, cls] = LABELS[s.state] || [s.state, ''];
+    label.textContent = text;
+    label.className = cls;
+    label.title = [s.detail, s.error].filter(Boolean).join(' · ');
+    const url = s.state === 'ready' ? s.overlayUrl : null;
+    if (url === tunnelUrlShown) return;
+    tunnelUrlShown = url;
+    $('tunnel-url').value = url || '';
+    $('tunnel-url').placeholder = url ? '' : s.detail || 'Adres bekleniyor…';
+    $('tunnel-copy').disabled = !url;
+    $('tunnel-qr').innerHTML = url && window.QR ? window.QR.svg(url, 4) || '' : '';
+    const hint = $('tunnel-hint');
+    if (!hint.dataset.text) hint.dataset.text = hint.innerHTML;
+    if (url) hint.innerHTML = hint.dataset.text;
+    else hint.textContent = s.detail || '';
   }
 
   async function refreshTikTok() {

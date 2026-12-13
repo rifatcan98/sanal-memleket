@@ -1,5 +1,23 @@
 # Değişiklik günlüğü
 
+## 0.19.0 — 2026-12-13 · `baslat.bat`'tan TikTok adı ve iPad / tablet için tünel
+
+- **TikTok kullanıcı adı başlatıcıdan:** `baslat.bat` kullanıcı adı yazılmamışsa ilk açılışta
+  sorar ve `.env` dosyasına kendisi yazar; `.env`'yi elle açmak gerekmiyor. `@ad`, `ad` ya da
+  profil bağlantısı (`https://www.tiktok.com/@ad`) yazılabilir. Menünün üstünde kayıtlı hesap
+  görünür, **3** ile değiştirilir.
+- **iPad / tablet için tünel:** Menüde **1** (15 saniye beklenirse de bu) köyü bir Cloudflare
+  tüneliyle başlatır: köy `https://….trycloudflare.com/overlay/` adresinden, aynı Wi-Fi şartı
+  olmadan iPad'de açılır ve TikTok'un ekran paylaşımıyla (**CANLI → Mobil oyun**) yayına verilir.
+  Tüneli sunucu kendisi açar ve kapatır (`TUNNEL=1`); kapanırsa yeniden dener.
+- **Karekod:** Yönetim panelinde **📱 iPad / tablet bağlantısı** kartı adresi karekodla gösterir;
+  iPad'in kamerasıyla okutmak yeterli. Adres ayrıca sunucu penceresinde yazar ve kopyalanabilir.
+- **cloudflared kurulumu:** Kurulu değilse `baslat.bat` sorar ve onay verilirse `winget` ile kurar;
+  kurulamazsa köy tünelsiz açılır. **2** köyü eskisi gibi yalnızca bu bilgisayarda başlatır.
+- Güvenlik aynı: tünelden yalnızca köy açılır, yönetim paneli ve API kapalı (yeni
+  `GET /api/tunnel` ucu da yalnızca bu bilgisayardan).
+- Menü numaraları değişti: güncelleme artık **4** ve **5**, çıkış **6**.
+
 ## 0.18.8 — 2026-12-13 · Sürüm numarası kuralı
 
 - **Sürüm kuralı:** Bundan sonra her güncellemede sürüm, bir önceki sürümden tam bir adım artıyor:

@@ -2,8 +2,10 @@
 chcp 65001 >nul
 setlocal
 rem Sanal Memleket - Windows baslatici.
-rem Cift tiklayinca menu acilir: koyu baslat, oyunu guncelle, oyunu ve tum paketleri guncelle.
-rem 15 saniye icinde secim yapilmazsa koy kendiliginden baslar.
+rem Cift tiklayinca menu acilir: koyu iPad / tablet tuneliyle ya da yalnizca bu bilgisayarda
+rem baslat, TikTok kullanici adini degistir, oyunu guncelle.
+rem 15 saniye icinde secim yapilmazsa koy tunelle kendiliginden baslar.
+rem TikTok kullanici adi bos ise ilk acilista sorulur ve .env dosyasina yazilir.
 rem
 rem Not: Guncelleme bu dosyanin kendisini de degistirebilir. Windows bir .bat dosyasini calisirken
 rem satir satir okudugu icin guncelleme bu dosyanin %TEMP% icindeki bir kopyasindan yapilir.
@@ -39,31 +41,52 @@ set "PANEL_PORT=%PANEL_PORT:"=%"
 set "PANEL_PORT=%PANEL_PORT: =%"
 if "%PANEL_PORT%"=="" set "PANEL_PORT=3000"
 
+rem TUNNEL=1: sunucu cloudflared ile iPad / tablet icin bir internet adresi acar (src/tunnel.js).
+if not defined TUNNEL set "TUNNEL=1"
 if /i "%~1"=="basla" goto basla
 
+rem Kullanici adi yazilmamissa ilk acilista sor.
+call :tiktok_oku
+if not defined TT_AD node scripts\tiktok-hesap.js --bossa
+
 :menu
+call :tiktok_oku
+set "TT_YAZI=yazilmamis - koy yalnizca simulatorle calisir"
+if defined TT_AD set "TT_YAZI=@%TT_AD%"
 set "SURUM=?"
 for /f "usebackq delims=" %%v in (`node -p "require('./package.json').version"`) do set "SURUM=%%v"
 echo.
 echo  ==================================================
 echo    SANAL MEMLEKET   - surum %SURUM%
+echo    TikTok hesabi: %TT_YAZI%
 echo  ==================================================
-echo    [1] Koyu baslat
-echo    [2] Oyunu guncelle, sonra baslat
-echo    [3] Oyunu ve tum paketleri guncelle, sonra baslat
-echo    [4] Cikis
+echo    [1] Koyu baslat - iPad / tablet icin tunelle
+echo    [2] Koyu baslat - yalnizca bu bilgisayarda
+echo    [3] TikTok kullanici adini degistir
+echo    [4] Oyunu guncelle, sonra baslat
+echo    [5] Oyunu ve tum paketleri guncelle, sonra baslat
+echo    [6] Cikis
 echo  ==================================================
 echo.
-choice /c 1234 /n /t 15 /d 1 /m "Seciminiz [1-4]. 15 saniye icinde secmezseniz koy baslar: "
-if errorlevel 4 exit /b 0
-if errorlevel 3 (
+choice /c 123456 /n /t 15 /d 1 /m "Seciminiz [1-6]. 15 saniye icinde secmezseniz koy tunelle baslar: "
+if errorlevel 6 exit /b 0
+if errorlevel 5 (
   set "MOD=tum"
   goto guncelle
 )
-if errorlevel 2 (
+if errorlevel 4 (
   set "MOD=oyun"
   goto guncelle
 )
+if errorlevel 3 (
+  node scripts\tiktok-hesap.js
+  goto menu
+)
+if errorlevel 2 (
+  set "TUNNEL=0"
+  goto basla
+)
+set "TUNNEL=1"
 goto basla
 
 :guncelle
@@ -93,12 +116,57 @@ if not exist node_modules (
   call npm.cmd install
 )
 
+if "%TUNNEL%"=="1" call :cloudflared_hazirla
+if "%TUNNEL%"=="1" (
+  echo.
+  echo iPad / tablet adresi birkac saniye icinde bu pencerede ve yonetim panelinde yazacak.
+  echo Panelde adresin karekodu da var: iPad kamerasiyla okutup Safari'de acin.
+  echo.
+)
+
 echo Yonetim paneli birazdan tarayicida acilacak: http://127.0.0.1:%PANEL_PORT%/admin/
 start "" /min cmd /c "timeout /t 2 /nobreak >nul & start http://127.0.0.1:%PANEL_PORT%/admin/"
 
 call npm.cmd start
 pause
 exit /b
+
+rem .env dosyasindaki TikTok kullanici adini TT_AD degiskenine okur (bos olabilir).
+:tiktok_oku
+set "TT_AD="
+for /f "usebackq tokens=1,* delims==" %%a in (".env") do if /i "%%a"=="TIKTOK_USERNAME" set "TT_AD=%%b"
+if defined TT_AD set "TT_AD=%TT_AD:"=%"
+if defined TT_AD set "TT_AD=%TT_AD: =%"
+if defined TT_AD set "TT_AD=%TT_AD:@=%"
+exit /b 0
+
+rem Tunel icin cloudflared kurulu mu? Degilse winget ile kurmayi onerir.
+rem Kurulamazsa TUNNEL=0 olur ve koy yalnizca bu bilgisayarda acilir.
+:cloudflared_hazirla
+where cloudflared >nul 2>nul
+if not errorlevel 1 exit /b 0
+if exist "%ProgramFiles(x86)%\cloudflared\cloudflared.exe" exit /b 0
+if exist "%ProgramFiles%\cloudflared\cloudflared.exe" exit /b 0
+if exist "%LOCALAPPDATA%\Microsoft\WinGet\Links\cloudflared.exe" exit /b 0
+echo.
+echo iPad / tablet tuneli icin cloudflared programi gerekli ama kurulu degil.
+echo Cloudflare'in ucretsiz programidir, bir kez kurulur.
+choice /c EH /n /m "Simdi kurulsun mu? [E/H]: "
+if errorlevel 2 goto cloudflared_yok
+where winget >nul 2>nul
+if errorlevel 1 goto cloudflared_yok
+winget install --id Cloudflare.cloudflared -e --accept-source-agreements --accept-package-agreements
+if errorlevel 1 goto cloudflared_yok
+echo cloudflared kuruldu.
+exit /b 0
+
+:cloudflared_yok
+echo.
+echo cloudflared kurulamadi. Elle kurmak icin: docs\INTERNET.md
+echo Koy tunelsiz, yalnizca bu bilgisayarda aciliyor.
+set "TUNNEL=0"
+timeout /t 5 >nul
+exit /b 0
 
 rem Sunucu bu bilgisayarda calisiyor mu? Calisiyorsa errorlevel 0, calismiyorsa 1.
 :sunucu_acik

@@ -36,16 +36,24 @@ cd sanal-memleket
 
 ### Kolay yol: `baslat.bat`
 
-Proje klasöründeki **`baslat.bat`** dosyasına çift tıklayın. Açılan pencerede bir menü çıkar:
+Proje klasöründeki **`baslat.bat`** dosyasına çift tıklayın. TikTok kullanıcı adınız henüz
+yazılmamışsa önce onu sorar (`@` ile ya da `@` olmadan, profil bağlantısını da yapıştırabilirsiniz);
+`.env` dosyasına kendisi yazar. Sonra bir menü çıkar:
 
 ```
-   [1] Koyu baslat
-   [2] Oyunu guncelle, sonra baslat
-   [3] Oyunu ve tum paketleri guncelle, sonra baslat
-   [4] Cikis
+   TikTok hesabi: @kullaniciadiniz
+   [1] Koyu baslat - iPad / tablet icin tunelle
+   [2] Koyu baslat - yalnizca bu bilgisayarda
+   [3] TikTok kullanici adini degistir
+   [4] Oyunu guncelle, sonra baslat
+   [5] Oyunu ve tum paketleri guncelle, sonra baslat
+   [6] Cikis
 ```
 
-Tuşa basmazsanız 15 saniye sonra köy kendiliğinden başlar (**1**). İlk seferde paketleri kurar,
+Tuşa basmazsanız 15 saniye sonra köy kendiliğinden başlar (**1**). **1** köyü iPad / tablette
+açılabilecek bir internet adresiyle (Cloudflare tüneli) başlatır; ayrıntı:
+[iPad'den yayın](#ipadden-ya-da-telefondan-ekran-paylaşımıyla-yayın). **2** tünelsiz başlatır
+(LIVE Studio ya da OBS aynı bilgisayardaysa bu yeter). İlk seferde paketleri kurar,
 `.env` dosyasını oluşturur, sunucuyu başlatır ve yönetim panelini tarayıcıda açar.
 Pencereyi kapatınca sunucu durur. Köy zaten başka bir pencerede açıksa yalnızca paneli açar.
 Güncelleme seçenekleri için [8. bölüm](#8-güncelleme).
@@ -164,7 +172,23 @@ yapıldığı fark etmez), köy de iPad'de anında değişir.
 
 **1. Bilgisayar: iPad'in köyü açabilmesi**
 
-iPad ve bilgisayar **aynı Wi-Fi**'ye bağlı olsun. `.env` dosyasında `HOST` satırını değiştirin:
+**Kolay yol (tünel, önerilen):** `baslat.bat`'a çift tıklayın ve **1**'i seçin (ya da 15 saniye
+bekleyin). Köy, iPad'in her yerden (aynı Wi-Fi şart değil, mobil veri de olur) açabileceği bir
+`https://….trycloudflare.com/overlay/` adresiyle başlar.
+
+- İlk seferde tünel programı **cloudflared** kurulu değilse `baslat.bat` sorar; **E** derseniz
+  `winget` ile kurar (bir kez). Kurulamazsa köy tünelsiz açılır; elle kurulum: [INTERNET.md](INTERNET.md).
+- Adres birkaç saniye içinde sunucu penceresinde yazar:
+  `[tünel] iPad / tablet adresi: https://….trycloudflare.com/overlay/`
+- **Yönetim panelinde** (sağ sütunun en üstü, Canlı Yayın modu) **📱 iPad / tablet bağlantısı**
+  kartı çıkar: adresin **karekodu** ve **Kopyala** düğmesi. iPad'in kamerasını karekoda tutup
+  çıkan bağlantıya dokunmanız yeter; adresi elle yazmanız gerekmez.
+- Adres köy her açıldığında değişir. Ana ekrana eklediğiniz simge eski adresi açar; her yayından
+  önce karekodu yeniden okutun (ya da simgeyi silip yeniden ekleyin).
+- İnternetten yalnızca köy açılır; yönetim paneli ve API tünelden kapalıdır (403).
+- macOS / elle: `.env`'ye `TUNNEL=1` yazın ya da `TUNNEL=1 npm start` ile başlatın.
+
+**Wi-Fi ile (tünelsiz):** iPad ve bilgisayar **aynı Wi-Fi**'ye bağlı olsun. `.env` dosyasında `HOST` satırını değiştirin:
 
 ```
 HOST=0.0.0.0
@@ -180,12 +204,11 @@ Sunucuyu yeniden başlatın (`baslat.bat` ya da `npm.cmd start`). Pencerede iPad
 - Aynı ağdaki cihazlara yalnızca köy açıktır. Yönetim paneli yine yalnızca bu bilgisayardan,
   `http://127.0.0.1:3000/admin/` adresinden açılır; iPad'den `/admin/` açmaya çalışırsanız 403 görürsünüz.
 - Bu adres modem yeniden başlayınca değişebilir; her yayından önce sunucu penceresine bakın.
-- iPad başka bir ağdaysa (ör. mobil veri) Wi-Fi yerine [Cloudflare Tunnel](INTERNET.md) adresini
-  kullanın: `https://…/overlay/`.
+- iPad başka bir ağdaysa (ör. mobil veri) Wi-Fi yerine yukarıdaki tünel yolunu kullanın.
 
 **2. iPad: köyü tam ekran açma**
 
-1. Safari'de sunucu penceresindeki adresi açın; köy görünmeli.
+1. Safari'de adresi açın (panelin karekodunu okutun ya da sunucu penceresindeki adresi yazın); köy görünmeli.
 2. **Paylaş** düğmesi (yukarı oklu kare) → **Ana Ekrana Ekle** → **Ekle**.
 3. Ana ekrandaki **Köy** simgesinden açın. Böylece adres çubuğu ve sekmeler olmadan tam ekran açılır.
 4. Sesin çıkması için köye bir kez dokunun. iPad'in sessiz modu kapalı, sesi açık olsun.
@@ -272,8 +295,8 @@ Açık bir köy penceresi varsa kapatın (pencerede **Ctrl+C**), sonra **`baslat
 
 | Tuş | Ne yapar |
 | --- | --- |
-| **2** | Oyunun yeni sürümünü indirir (`git pull`), paketleri kurar (`npm install`) ve köyü başlatır. |
-| **3** | 2'ye ek olarak bütün paketleri, TikTok bağlantı paketi dahil, uyumlu en yeni sürüme günceller (`npm update`). |
+| **4** | Oyunun yeni sürümünü indirir (`git pull`), paketleri kurar (`npm install`) ve köyü başlatır. |
+| **5** | 4'e ek olarak bütün paketleri, TikTok bağlantı paketi dahil, uyumlu en yeni sürüme günceller (`npm update`). |
 
 Pencerede eski ve yeni sürüm numarası yazar. Komut yazmanız gerekmez.
 
@@ -281,7 +304,7 @@ Pencerede eski ve yeni sürüm numarası yazar. Komut yazmanız gerekmez.
 - `package-lock.json`'daki yerel değişiklikler kendiliğinden geri alınır; npm bu dosyayı yeniden üretir.
 - Proje dosyalarını elle değiştirdiyseniz güncelleme durur ve sorar: **E** değişiklikleri kenara
   koyar (`git stash`, geri almak için `git stash pop`) ve günceller, **H** güncellemeden başlatır.
-- Git kurulu değilse ya da proje ZIP ile indirildiyse ne yapacağınızı yazar; **3** seçildiyse
+- Git kurulu değilse ya da proje ZIP ile indirildiyse ne yapacağınızı yazar; **5** seçildiyse
   paketleri yine de günceller.
 - İnternet yoksa ya da bir hata olursa mesajı gösterir; bir tuşa basınca köy mevcut sürümle başlar.
 
@@ -363,6 +386,8 @@ Yayını hangi bilgisayardan yapacaksanız köyü orada büyütün.
 | TikTok'a bağlanmıyor | Canlı yayında olduğunuzdan ve kullanıcı adının `@` olmadan yazıldığından emin olun. Bazı hesaplarda `.env` içine `TIKTOK_SESSION_ID` gerekebilir (bu değer hesabınıza erişim sağlar, kimseyle paylaşmayın). Paketi güncelleyin: `npm.cmd update tiktok-live-connector`. |
 | LIVE Studio "Doğru URL'yi girin" diyor | Yerel adres kabul edilmiyor. [Cloudflare Tunnel](INTERNET.md) ile `https://` adres kullanın ya da pencere yakalama kullanın ([6. bölüm](#6-overlayi-yayına-ekleme)). |
 | LIVE Studio yayına izin vermiyor | Hesabın canlı yayın izni yok (yeni hesap, takipçi sayısı). Başka program bunu aşmaz; [Canlı yayın izni](#canlı-yayın-izni-yeni-hesaplar) bölümüne bakın. |
+| Panelde "cloudflared kurulu değil" | `baslat.bat`'ı yeniden açıp **1**'i seçin ve kurulum sorusuna **E** deyin, ya da Komut İstemi'nde `winget install --id Cloudflare.cloudflared` ([INTERNET.md](INTERNET.md)). |
+| iPad'de tünel adresi açılmıyor / eski adres | Tünel adresi köy her açıldığında değişir. Paneldeki karekodu yeniden okutun. Panelde "açılamadı" yazıyorsa internet bağlantısını kontrol edip köyü yeniden başlatın. |
 | iPad'de köy adresi açılmıyor | iPad ve bilgisayar aynı Wi-Fi'de mi? `.env`'de `HOST=0.0.0.0` yazıp sunucuyu yeniden başlattınız mı? Windows Güvenlik Duvarı'nda Node.js'e **Özel ağlar** izni verin. Adres değişmiş olabilir: sunucu penceresindeki `iPad / telefon` satırına bakın ([ayrıntı](#ipadden-ya-da-telefondan-ekran-paylaşımıyla-yayın)). |
 | iPad'de ekran kararıyor | **Ayarlar → Ekran ve Parlaklık → Otomatik Kilit → Hiçbir Zaman**. |
 | iPad'de köyün sesi yok | Köye bir kez dokunun; iPad'in sessiz modunu kapatın. |

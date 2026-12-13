@@ -28,6 +28,9 @@ flowchart LR
 | `src/game.js` | Kuralları çağırır, sonucu kaydettirir ve yayınlar. Saniyede bir `tick` (düğün süresi), dakikada bir köylü temizliği ve otomatik hafta kapanışı. |
 | `src/store.js` | `data/koy.json`'a güvenli yazma: önce `.tmp` dosyasına yazar, sonra yeniden adlandırır (atomik). Windows'ta antivirüs ya da eşitleme aracı dosyayı kilitlerse (`EPERM`/`EACCES`/`EBUSY`) 50, 100, 200 ms arayla tekrar dener, yine olmazsa `.tmp`'yi hedefin üzerine kopyalar. Kayıt hatası sunucuyu durdurmaz (zamanlanmış kayıtta ve kapanışta günlüğe yazılır, son başarılı kayıt diskte kalır). Günlük yedek, bozuk dosyayı ayırma. |
 | `src/server.js` | HTTP sunucusu: statik dosyalar, `/events` (Server-Sent Events), yönetim API'si, ayar yükleme. Tünelden gelen isteklere yalnızca overlay'i açar (`isRemote`, `isPublicPath`). |
+| `src/tunnel.js` | `TUNNEL=1` iken `cloudflared` ile hızlı tünel açar (`startTunnel`), çıktıdan `https://….trycloudflare.com` adresini bulur (`parseTunnelUrl`), kapanırsa 5 kez yeniden dener. Windows'ta PATH yenilenmemişse winget'in kurduğu yeri de arar (`findCloudflared`). Durum `GET /api/tunnel` ile panele gider. |
+| `scripts/tiktok-hesap.js` | `baslat.bat`'ın TikTok kullanıcı adını sorup `.env`'ye (`TIKTOK_USERNAME`) yazdığı yardımcı; `@ad` ve profil bağlantısını da kabul eder (`normalizeUsername`, `setEnvValue`). |
+| `admin/qr.js` | Bağımlılıksız karekod üreticisi; panel iPad / tablet adresini karekod olarak gösterir. |
 | `src/sources/tiktok.js` | `tiktok-live-connector` 1.x ve 2.x olaylarını tek biçime çevirir; seri hediyeleri seri bitince toplar; kopunca artan beklemeyle yeniden bağlanır. |
 | `overlay/` | 1080×1920 sabit sahne; izometrik köy çizimi, gece-gündüz, mevsim, ses, kamera, isim yerleşimi, bildirimler (ayrıntı aşağıda). |
 | `admin/` | Yönetim ve test paneli. |
@@ -117,6 +120,7 @@ göndermesini engeller.
 | `POST /api/view/set` | `{ timeMode: "auto" \| "fixed" \| "cycle", hour, cycleMinutes, nightDarkness (0–1), effects: { clouds, smoke, fireflies, sway }, season: "auto" \| "ilkbahar" \| "yaz" \| "sonbahar" \| "kis", weather: "acik" \| "yagmur" \| "kar", sound: { enabled, music, volume (0–1) } }` görünüm ayarları; verilmeyen alanlar değişmez |
 | `GET /api/session` | Bu yayının özet verisi |
 | `GET /api/tiktok` | TikTok LIVE bağlantı durumu (`simulator`, `connecting`, `connected`, `retrying`, `ended`, `unavailable`) |
+| `GET /api/tunnel` | iPad / tablet tünelinin durumu (`off`, `starting`, `ready`, `retrying`, `missing`, `error`, `stopped`) ve `overlayUrl` |
 | `GET /api/postcards` | `data/kartpostallar/` klasöründe biriken timelapse kare sayısı ve son dosya adı |
 | `POST /api/house/give` | `{ uid, nick, upgrade }` yayıncı hediyesi: ücretsiz ev ya da ev büyütme |
 | `POST /api/building/give` | `{ uid, nick, type }` yayıncı / bot işlemi: ödeme ve elmas olmadan istenen yapıyı veya süsü kurar (`uid: "__koy"` köy adına anonim kurar) |
@@ -348,6 +352,8 @@ npm.cmd run test:overlay
 | `tests/server.test.js` | Tünelden gelen isteklerin yalnızca overlay'e erişebildiği, bozuk istekler, kopan canlı akış, `/overlay/poll` |
 | `tests/store.test.js` | Kaydın atomik yazılması, günlük yedek, Windows dosya kilidi (`EPERM`) durumları |
 | `tests/baslat.test.js` | `baslat.bat` metin olarak denetlenir (CI Linux'ta): CRLF ve ASCII, eksik etiket, blok içinde kaçırılmamış parantez, menünün kendiliğinden başlatması, güncellemenin geçici kopyadan yapılması, yıkıcı git komutu olmaması |
+| `tests/tunnel.test.js` | Tünel: cloudflared çıktısından adresin bulunması, cloudflared yokken bilgi, kapanınca yeniden deneme, durdurma (sahte süreçle) |
+| `tests/tiktok-hesap.test.js` | `baslat.bat`'ın kullanıcı adı yardımcısı: `@ad` / bağlantı / geçersiz ad, `.env`'de yalnızca o satırın değişmesi |
 | `tests/docs.test.js` | Belgeler kodla uyumlu mu: sürüm numaraları (`docs/BAGLAM.md` dahil) ve sürüm kuralına göre artışları, API uçları, olaylar, adres parametreleri, test listesi, belgede adı geçen fonksiyonlar |
 | `tests/overlay.smoke.mjs` | Overlay'i gerçek tarayıcıda (Playwright) açıp JS hatası olmadığını ve iPad / telefon ekranında sahnenin taşmadan sığdığını kontrol eder; Playwright yoksa yerelde atlanır, `CI=true` iken başarısız olur |
 

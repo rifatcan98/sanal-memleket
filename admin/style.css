@@ -1560,3 +1560,35 @@ ol#board li:first-child::before {
     transform: none;
   }
 }
+
+/* iPad / tablet tüneli: adres ve karekod */
+#tunnel-card[hidden] {
+  display: none !important;
+}
+.tunnel-qr {
+  display: flex;
+  justify-content: center;
+  margin: 4px 0 10px;
+}
+.tunnel-qr svg {
+  width: 200px;
+  height: 200px;
+  border-radius: 8px;
+}
+.tunnel-qr:empty {
+  display: none;
+}
+#tunnel-url {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+#tunnel-state.ok {
+  color: var(--signal-ok);
+}
+#tunnel-state.warn {
+  color: var(--signal-warn);
+}
+#tunnel-state.err {
+  color: var(--signal-danger);
+}

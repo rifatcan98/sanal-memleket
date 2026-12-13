@@ -61,9 +61,10 @@ böyle tutun.
 
 1. [Node.js](https://nodejs.org) LTS sürümünü kurun.
 2. Projeyi indirin (`git clone https://github.com/rifatcan98/sanal-memleket.git` ya da **Code → Download ZIP**).
-3. Klasördeki **`baslat.bat`** dosyasına çift tıklayın. Paketler kurulur, sunucu başlar,
-   yönetim paneli tarayıcıda açılır.
-4. Güncellemek için yine **`baslat.bat`**: açılan menüde **2** oyunu, **3** oyunu ve bütün paketleri
+3. Klasördeki **`baslat.bat`** dosyasına çift tıklayın. İlk seferde TikTok kullanıcı adınızı
+   sorar, paketleri kurar, sunucuyu başlatır ve yönetim panelini tarayıcıda açar. Menüde **1**
+   köyü iPad / tablet için tünelle başlatır (panelde karekod), **2** yalnızca bu bilgisayarda.
+4. Güncellemek için yine **`baslat.bat`**: açılan menüde **4** oyunu, **5** oyunu ve bütün paketleri
    günceller. Komut yazmanız gerekmez.
 
 Ayrıntılar ve sorun giderme için [kurulum kılavuzuna](docs/KURULUM.md) bakın.
@@ -109,8 +110,10 @@ npm start
 - Kamerayı köyün üstüne bindirmek isterseniz: `http://127.0.0.1:3000/overlay/?bg=transparent`
 
 LIVE Studio kullanamıyorsanız köyü **iPad'de ya da telefonda** açıp TikTok uygulamasının ekran
-paylaşımıyla (**CANLI → Mobil oyun**) yayınlayabilirsiniz: `.env`'de `HOST=0.0.0.0`, sunucunun
-yazdığı `http://192.168.…:3000/overlay/` adresini aynı Wi-Fi'deki iPad'de açın. Adım adım:
+paylaşımıyla (**CANLI → Mobil oyun**) yayınlayabilirsiniz: `baslat.bat` → **1** köyü bir tünel
+adresiyle başlatır, yönetim panelinde adresin karekodu çıkar; iPad'in kamerasıyla okutup açın
+(TikTok kullanıcı adınızı da `baslat.bat` sorar). Aynı Wi-Fi'de tünelsiz yol: `.env`'de
+`HOST=0.0.0.0`. Adım adım:
 [docs/KURULUM.md → iPad'den yayın](docs/KURULUM.md#ipadden-ya-da-telefondan-ekran-paylaşımıyla-yayın).
 
 ### Telefonda izlenmeye göre tasarım
@@ -318,10 +321,10 @@ overlay/               Yayında görünen ekran
 admin/                 Yönetim ve test paneli
 config/default.json    Varsayılan ayarlar
 tests/                 Testler (npm test, npm run test:overlay)
-scripts/               Yardımcı betikler (README ekran görüntüleri)
+scripts/               Yardımcı betikler (README ekran görüntüleri, TikTok kullanıcı adı)
 docs/                  Kurulum kılavuzu, mimari, geliştirme bağlamı, konsept, ekran görüntüleri
 .github/workflows/     GitHub'da PR kontrolleri ve otomatik birleştirme
-baslat.bat             Windows'ta çift tıklayarak başlatma ve güncelleme menüsü
+baslat.bat             Windows'ta çift tıklayarak başlatma (TikTok adı, iPad tüneli) ve güncelleme menüsü
 CHANGELOG.md           Değişiklik günlüğü
 CONTRIBUTING.md        Katkı rehberi
 AGENTS.md, CLAUDE.md   Yapay zeka kod asistanları için talimatlar

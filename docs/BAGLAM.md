@@ -9,8 +9,9 @@
 
 ## Güncel durum
 
-- **Güncel sürüm:** 0.18.8 (2026-12-13)
-- **Son işler:** 0.18.8 sürüm kuralı (PATCH / MINOR / MAJOR) ve testi · 0.18.7 bu belge ve oturum düzeni · 0.18.6 `baslat.bat` güncelleme menüsü ·
+- **Güncel sürüm:** 0.19.0 (2026-12-13)
+- **Son işler:** 0.19.0 `baslat.bat`'tan TikTok adı, iPad / tablet için tünel ve panelde karekod ·
+  0.18.8 sürüm kuralı (PATCH / MINOR / MAJOR) ve testi · 0.18.7 bu belge ve oturum düzeni · 0.18.6 `baslat.bat` güncelleme menüsü ·
   0.18.5 iPad'den ekran paylaşımıyla yayın · 0.18.4 TikTok paketi 2.6.0 · 0.18.3 panel ve HUD
   arayüz yenilemesi.
 - **Geliştirme:** Devam ediyor. Sıradaki iş adayları: [GELISTIRME-NOTLARI.md](GELISTIRME-NOTLARI.md).
@@ -40,7 +41,8 @@
 | Sunucu ucu, güvenlik | `src/server.js` → `routes`, `isPublicPath`; `tests/server.test.js` | MIMARI → API tablosu (test denetler) |
 | TikTok bağlantısı | `src/sources/tiktok.js` (~190 satır), `tests/tiktok.test.js` | |
 | Kayıt / yedek | `src/store.js` (~115 satır), `tests/store.test.js` | |
-| Kurulum, Windows başlatıcı | `docs/KURULUM.md` ilgili bölüm, `baslat.bat`, `tests/baslat.test.js` | |
+| Kurulum, Windows başlatıcı | `docs/KURULUM.md` ilgili bölüm, `baslat.bat`, `tests/baslat.test.js` | `scripts/tiktok-hesap.js` (kullanıcı adı → `.env`) |
+| iPad / tablet tüneli | `src/tunnel.js`, `tests/tunnel.test.js` | panel kartı `refreshTunnel`, `admin/qr.js` |
 
 ## Mimari tek bakışta
 
@@ -72,7 +74,7 @@ Panel (admin/) ─► POST /api/... ─► src/server.js ─┐
   (kartpostal 7 MB). Son 200 mesaj `history`'de `seq` ile tutulur.
 - Ayarlar: `loadConfig` = `config/default.json` + `config/local.json` (yalnızca **üst düzey
   anahtar** birleşir; iç listeler tam yazılmalı). Ortam: `.env` (`TIKTOK_USERNAME`,
-  `TIKTOK_SESSION_ID`, `HOST`, `PORT`, `DATA_FILE`).
+  `TIKTOK_SESSION_ID`, `HOST`, `PORT`, `DATA_FILE`, `TUNNEL`).
 
 ## Veri modeli
 
@@ -163,7 +165,7 @@ Tek IIFE. Satırlar yaklaşıktır; güncelini `grep -n '// ---------- ' overlay
 
 Panel (`admin/admin.js`): `post`, `logEvent` (olay günlüğü), `renderState`, `runScenario` (hazır
 senaryolar), `toggleSim` (otomatik yayın simülasyonu), `renderView`/`bindView` (görünüm ayarları),
-`refreshTikTok`, kartpostal/timelapse (`capturePostcard`, `saveTimelapseFrame`), `bindPanelMode`
+`refreshTikTok`, `refreshTunnel` (iPad tünel kartı ve karekod), kartpostal/timelapse (`capturePostcard`, `saveTimelapseFrame`), `bindPanelMode`
 (Canlı Yayın / Test & Simülasyon / Tümü), `init`.
 
 ## Teknik tuzaklar (öğrenilmiş dersler)
@@ -186,6 +188,9 @@ senaryolar), `toggleSim` (otomatik yayın simülasyonu), `renderView`/`bindView`
 - **`baslat.bat`:** CRLF ve yalnızca ASCII, `if (...)` blokları içinde kaçırılmamış `)` olmaz,
   güncelleme dosyanın geçici kopyasından çalışır (çalışan .bat değişince CMD bozulur);
   `tests/baslat.test.js` metin olarak denetler.
+- **Tünel:** cloudflared'ın adresi çıktısında (stderr) yazar; `parseTunnelUrl` `api.trycloudflare.com`'u
+  atlar. winget kurulumundan sonra açık pencerede PATH yenilenmez → `findCloudflared` Program Files'a da bakar.
+  Hızlı tünel adresi her açılışta değişir; iPad'deki ana ekran simgesi eski adresi açar.
 - **Belge testi** (`tests/docs.test.js`): MIMARI, AGENTS, CONTRIBUTING, README ve bu belgede
   ters tırnak içinde geçen kod adı (camelCase, alt çizgili, BÜYÜK_HARF) kodda bulunmalı. Her uç,
   olay, adres parametresi ve test dosyası MIMARI'de yazmalı. Sürüm `package.json`,
@@ -232,3 +237,4 @@ Ayrıntı [CHANGELOG.md](../CHANGELOG.md)'de; burada hangi özelliğin ne zaman 
 | 0.18.6 | `baslat.bat` güncelleme menüsü |
 | 0.18.7 | Bu belge (`docs/BAGLAM.md`) ve yeni oturum düzeni; belge testine sürüm denetimi |
 | 0.18.8 | Sürüm kuralı (PATCH / MINOR / MAJOR) belgelere yazıldı, CHANGELOG sırası testle denetleniyor |
+| 0.19.0 | `baslat.bat` TikTok adını sorar; `TUNNEL=1` ile cloudflared tüneli (`src/tunnel.js`), panelde karekod (`admin/qr.js`) |

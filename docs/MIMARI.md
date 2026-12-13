@@ -150,9 +150,15 @@ her karede yeniden çizilir. Dosya tek bir IIFE'dir ve bölümlere ayrılmışt�
 
 ### Sahne ve güvenli alan
 
-- Sahne her zaman 1080×1920 çizilir ve CSS `transform: scale` ile pencereye sığdırılır
-  (`fitStage`); masaüstünde telefon önizlemesi gibi görünür. Ölçü `clientWidth`/`clientHeight`'tan
-  alınır: iPad ve telefon tarayıcıları büyük sahne yüzünden `innerWidth`'i ekrandan büyük bildirir.
+- Sahne 1080×1920 çizilir ve CSS `transform: scale` ile pencereye sığdırılır (`fitStage`);
+  masaüstünde telefon önizlemesi gibi görünür. Ölçü `clientWidth`/`clientHeight`'tan alınır: iPad
+  ve telefon tarayıcıları büyük sahne yüzünden `innerWidth`'i ekrandan büyük bildirir.
+- Ekran 9:16'dan genişse (dik iPad / tablet) sahne yanlara uzar: `STAGE_W` 1080'den en fazla
+  `STAGE_W_MAX`'a (1536) çıkar, yükseklik 1920 kalır; böylece ekran paylaşımlı yayında siyah şerit
+  olmaz. Köyün yerleşimi ve kartpostal ortadaki `SAFE_W` (1080) sütununa göre yapılır; başlık ve
+  bildirimler CSS `--yan` değişkeniyle bu sütuna kayar.
+- Dokunmatik ekran yatay tutulursa `body.yatay` sınıfı "Tableti dik çevirin" uyarısını (`#yatay`)
+  gösterir: TikTok yatay ekran paylaşımını izleyicinin telefonunda küçük bir kutu olarak verir.
 - Güvenli alan: üst 0–200 px ve alt 1300–1920 px TikTok arayüzü altında kalır. Başlık, bildirimler
   ve köy arada durur. Köyün alt sınırı `MAP_BOTTOM`.
 - Ayarlanabilir sınırlar dosyanın başındadır: `NAME_SHOW_MS`, `HIGHLIGHT_MS`, `MAX_NAMES`,

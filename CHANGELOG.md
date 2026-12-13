@@ -1,5 +1,18 @@
 # Değişiklik günlüğü
 
+## 0.20.1 — 2026-12-13 · iPad / tablet yayınında köy telefonu tam kaplar
+
+- **Sorun:** iPad'den ekran paylaşımıyla yayında izleyicinin telefonunda köy küçük bir kutu olarak
+  görünüyordu; ekranın büyük kısmı siyah kalıyor, TikTok'un yorum alanı köyün altına denk gelmiyordu.
+  Tablet yatay tutulunca yayın yatay gidiyor, dik tutulunca da köyün iki yanında siyah şeritler kalıyordu.
+- **Dik tablette ekran dolar:** Köy artık tabletin ekranını kenardan kenara kaplar; iki yandaki
+  siyah şeritler yerine köyün zemini, karı, tarlası uzanır. Başlık, ipuçları, bildirimler ve köyün
+  kendisi yine ortada, telefonun gördüğü alanda durur; yorum alanının yüksekliği değişmez.
+- **Yatay tablette uyarı:** Tablet yatay tutulursa köyün üstünde **"Tableti dik çevirin"** uyarısı
+  çıkar. Tableti dik çevirip yön kilidini dik konumda açın; uyarı kendiliğinden kalkar.
+- Bilgisayardan (LIVE Studio / OBS, 1080×1920) yayında görünüm değişmedi; kartpostal ve timelapse
+  yine 1080×1920.
+
 ## 0.20.0 — 2026-12-13 · ZIP ile indirilen klasör Git olmadan güncellenir
 
 - **Sorun:** Proje GitHub'dan **Download ZIP** ile indirildiyse `baslat.bat` menüsündeki güncelleme

@@ -3,9 +3,10 @@
 /*
  * Sanal Memleket overlay'i: sunucudan gelen köy durumunu izometrik (2.5D) olarak çizer.
  *
- * Sahne her zaman 1080×1920 (telefon ekranı, 9:16) olarak çizilir ve pencereye
- * sığacak şekilde ölçeklenir. TikTok LIVE Studio / OBS'te 1080×1920 tarayıcı
- * kaynağı olarak eklenir.
+ * Sahne 1080×1920 (telefon ekranı, 9:16) olarak çizilir ve pencereye sığacak şekilde
+ * ölçeklenir. TikTok LIVE Studio / OBS'te 1080×1920 tarayıcı kaynağı olarak eklenir.
+ * iPad / tablet gibi daha geniş dik ekranlarda sahne yanlara uzar (fitStage); yatay
+ * tutulan dokunmatik ekranda "dik çevirin" uyarısı çıkar.
  *
  * Köydeki her şey (evler, ağaçlar, köylüler) kodla çizilir; resim dosyası yoktur.
  * Işık bilgisayarın saatine göre değişir: sabah, gündüz, akşam ve gece.
@@ -23,8 +24,13 @@
  * (snapshot.view). Adresteki ?saat bu ayarı yalnızca o sayfa için geçersiz kılar.
  */
 (() => {
-  const STAGE_W = 1080;
+  // Güvenli sütun: başlık, bildirimler ve köy her zaman ortadaki 1080 px'lik sütunda durur.
+  const SAFE_W = 1080;
   const STAGE_H = 1920;
+  // Sahne genişliği: OBS / LIVE Studio'da 1080. iPad / tablet gibi daha geniş dik ekranlarda
+  // sahne yanlara uzar (en fazla STAGE_W_MAX); iki yanda siyah şerit kalmaz, yayın ekranı dolar.
+  const STAGE_W_MAX = Math.round(STAGE_H * 0.8);
+  let STAGE_W = SAFE_W;
   const MAP_BOTTOM = 1330; // Köy, TikTok'un yorum alanının (1300+) hemen üstünde biter.
   // Kalabalıkta okunabilirlik: isim yalnızca kısa süre ve en fazla MAX_NAMES kişi için görünür.
   const NAME_SHOW_MS = 10000; // Bu kadar süre içinde etkileşimde bulunan köylünün adı görünür.
@@ -336,6 +342,20 @@
     const root = document.documentElement;
     const W = root.clientWidth || window.innerWidth;
     const H = root.clientHeight || window.innerHeight;
+    // Ekran 9:16'dan genişse sahne yanlara uzar: yükseklik oranları (TikTok'un yorum alanı
+    // y ≥ 1300) değişmez, köy ve başlık ortadaki güvenli sütunda kalır.
+    const wide = Math.round((STAGE_H * W) / Math.max(1, H));
+    const nextW = Math.max(SAFE_W, Math.min(STAGE_W_MAX, wide));
+    if (nextW !== STAGE_W) {
+      STAGE_W = nextW;
+      if (snap) computeLayout();
+    }
+    stage.style.width = `${STAGE_W}px`;
+    canvas.style.width = `${STAGE_W}px`;
+    stage.style.setProperty('--yan', `${(STAGE_W - SAFE_W) / 2}px`);
+    // Dokunmatik ekran yatay tutuluyorsa TikTok yayını telefonda küçük, yatay bir kutu olur.
+    const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    document.body.classList.toggle('yatay', !!touch && W > H);
     const s = Math.min(W / STAGE_W, H / STAGE_H);
     stage.style.transform = `translate(${(W - STAGE_W * s) / 2}px, ${(H - STAGE_H * s) / 2}px) scale(${s})`;
     pixelRatio = Math.max(0.5, Math.min(2, (window.devicePixelRatio || 1) * s));
@@ -364,7 +384,7 @@
     // Elmas genişliği: span·tw/2; yüksekliği: span·tw/4 + üstte bina payı + altta toprak kalınlığı.
     // Adanın sol ve sağ uçları (yalnızca boş çimen) ekranın dışına taşabilir; köy böylece daha büyük görünür.
     const HEADROOM = 1.1;
-    const tw = Math.min((STAGE_W - 40) * 2 / (span - crop * 2), availH / (span / 4 + HEADROOM + 0.5));
+    const tw = Math.min((SAFE_W - 40) * 2 / (span - crop * 2), availH / (span / 4 + HEADROOM + 0.5));
     const hw = tw / 2;
     const hh = tw / 4;
     const D = Math.max(14, tw * 0.5);
@@ -962,7 +982,7 @@
     const grow = 0.35 + 0.65 * g;
     const rTop = Math.floor(top - 40);
     const pr = pixelRatio;
-    const key = `${g}|${tintKey}|${rTop}|${pr}|${currentSeason()}`;
+    const key = `${g}|${tintKey}|${rTop}|${pr}|${currentSeason()}|${STAGE_W}`;
     if (key !== fieldKey) {
       fieldKey = key;
       const cw = Math.ceil((STAGE_W + FIELD_PAD * 2) * pr);
@@ -4348,13 +4368,15 @@
   // Yönetim paneli için 1080×1920 kartpostal / timelapse karesi üretir (yalnızca aynı kaynak).
   function renderPostcardDataUrl() {
     const out = document.createElement('canvas');
-    out.width = STAGE_W;
+    out.width = SAFE_W;
     out.height = STAGE_H;
     const g = out.getContext('2d');
     if (!transparent) {
       g.fillStyle = '#6fae52';
-      g.fillRect(0, 0, STAGE_W, STAGE_H);
+      g.fillRect(0, 0, SAFE_W, STAGE_H);
     }
+    // Sahne genişlemişse (tablet) kartpostal yine ortadaki 1080 px'lik sütundur.
+    const side = (STAGE_W - SAFE_W) / 2;
     if (snap && L) {
       // Panel önizlemesi küçük olduğu için pixelRatio düşük olabilir; kartpostalı
       // geçici olarak tam 1080×1920 (pixelRatio = 1) çözünürlükte ayrı tuvale çiz.
@@ -4363,22 +4385,25 @@
       ctx = g;
       pixelRatio = 1;
       groundKey = '';
+      g.save();
+      g.translate(-side, 0);
       try {
         updateSky();
         drawWorld(performance.now(), 0);
       } finally {
+        g.restore();
         ctx = prevCtx;
         pixelRatio = prevRatio;
         groundKey = '';
       }
     } else {
-      g.drawImage(canvas, 0, 0, STAGE_W, STAGE_H);
+      g.drawImage(canvas, -side, 0, STAGE_W, STAGE_H);
     }
     if (snap) {
       // Kartpostal üst başlığı (HTML HUD tuvalde olmadığı için özet şeridi burada çizilir).
       const x = 44;
       const y = 58;
-      const w = STAGE_W - 88;
+      const w = SAFE_W - 88;
       const h = 138;
       const r = 34;
       g.save();

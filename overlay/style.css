@@ -85,7 +85,7 @@ body.transparent #stage {
   position: absolute;
   left: 0;
   top: 0;
-  width: 1080px;
+  width: 1080px; /* fitStage geniş ekranda sahneyle birlikte genişletir */
   height: 1920px;
 }
 
@@ -106,8 +106,8 @@ header,
 #hud {
   position: absolute;
   top: 210px;
-  left: 32px;
-  right: 32px;
+  left: calc(var(--yan, 0px) + 32px);
+  right: calc(var(--yan, 0px) + 32px);
   border-radius: 32px;
   padding: 20px 30px 22px;
   background: linear-gradient(165deg, var(--mevsim-cam), transparent 52%), var(--hud-bg);
@@ -276,8 +276,8 @@ header,
 
 #help {
   position: absolute;
-  left: 16px;
-  right: 16px;
+  left: calc(var(--yan, 0px) + 16px);
+  right: calc(var(--yan, 0px) + 16px);
   display: flex;
   gap: 8px;
   justify-content: center;
@@ -308,8 +308,8 @@ body.night .chip {
 
 #feed {
   position: absolute;
-  left: 60px;
-  right: 60px;
+  left: calc(var(--yan, 0px) + 60px);
+  right: calc(var(--yan, 0px) + 60px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -379,8 +379,8 @@ body.night .chip {
 
 #banner {
   position: absolute;
-  left: 64px;
-  right: 64px;
+  left: calc(var(--yan, 0px) + 64px);
+  right: calc(var(--yan, 0px) + 64px);
   top: 800px;
   transform: translateY(-50%) scale(0.65);
   background: linear-gradient(135deg, #ad3d2e 0%, #d46932 52%, #e6a838 100%);
@@ -419,8 +419,8 @@ body.night .chip {
 
 #summary {
   position: absolute;
-  left: 44px;
-  right: 44px;
+  left: calc(var(--yan, 0px) + 44px);
+  right: calc(var(--yan, 0px) + 44px);
   top: 535px;
   border-radius: 38px;
   padding: 28px 32px 26px;
@@ -603,4 +603,47 @@ body.guides .guide {
   #summary {
     transition: none;
   }
+}
+
+/* ==========================================================================
+   Yatay tutulan tablet / telefon uyarısı (fitStage → body.yatay)
+   TikTok yatay ekran paylaşımını telefonda küçük bir kutu olarak gösterir.
+   ========================================================================== */
+
+#yatay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  background: rgba(18, 15, 13, 0.92);
+  color: #fdf9f2;
+  font-family: var(--font);
+}
+
+body.yatay #yatay {
+  display: flex;
+}
+
+#yatay .y-ikon {
+  font-size: 64px;
+  line-height: 1;
+}
+
+#yatay .y-baslik {
+  font-size: 28px;
+  font-weight: 900;
+}
+
+#yatay .y-metin {
+  max-width: 520px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: rgba(245, 236, 222, 0.82);
 }

@@ -213,14 +213,17 @@ Sunucuyu yeniden başlatın (`baslat.bat` ya da `npm.cmd start`). Pencerede iPad
 3. Ana ekrandaki **Köy** simgesinden açın. Böylece adres çubuğu ve sekmeler olmadan tam ekran açılır.
 4. Sesin çıkması için köye bir kez dokunun. iPad'in sessiz modu kapalı, sesi açık olsun.
 
-iPad'in ekranı telefondan daha geniş olduğu için köyün iki yanında koyu şeritler kalır; bu normaldir,
-köy dikey (9:16) çizilir.
+iPad'i **dik** tutun. Köy tabletin ekranını kenardan kenara kaplar; başlık ve köy ortada, izleyicinin
+telefonunda görünen alanda durur. iPad **yatay** tutulursa köyün üstünde **"Tableti dik çevirin"**
+uyarısı çıkar: TikTok yatay paylaşımı izleyicinin telefonunda küçük bir kutu olarak gösterir ve
+yorumlar köyün altına denk gelmez.
 
 **3. iPad ayarları (yayından önce bir kez)**
 
 - **Ayarlar → Ekran ve Parlaklık → Otomatik Kilit → Hiçbir Zaman**: ekran kararmasın.
 - **Denetim Merkezi → Odak → Rahatsız Etme**: bildirimler yayına çıkmasın.
-- **Denetim Merkezi → Yön kilidi**: iPad'i dik tutup kilitleyin.
+- **Denetim Merkezi → Yön kilidi**: iPad'i dik tutup kilitleyin. Yayın başladıktan sonra iPad
+  yan çevrilirse yayın yatay gider; yön kilidi bunu önler.
 - iPad'i şarja takın; yayın ve ekran paylaşımı pili hızlı bitirir.
 
 **4. TikTok'ta yayını başlatma**

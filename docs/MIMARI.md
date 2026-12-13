@@ -91,8 +91,11 @@ Sunucu her değişiklikte `/events` akışına `{ events: [...], snapshot: {...}
 
 ## API
 
-Sunucu yalnızca `127.0.0.1`'de dinler. Tünelden (uzak) gelen isteklere yalnızca `/`, `/overlay/…` ve
-`/events` açıktır; aşağıdaki diğer uçlar yalnızca bu bilgisayardan çalışır. `POST` istekleri `Content-Type: application/json` olmalı
+Sunucu varsayılan olarak yalnızca `127.0.0.1`'de dinler. `HOST=0.0.0.0` ile aynı Wi-Fi'deki iPad /
+telefon da overlay'i açabilir; sunucu açılışta bu adresleri yazar (`lanAddresses`). Tünelden ya da
+ağdaki başka bir cihazdan (uzak) gelen isteklere yalnızca `/`, `/overlay/…` ve `/events` açıktır.
+`isRemote` önce bağlantının geldiği adrese bakar (`isLoopback`), çünkü ağdaki bir cihaz `Host`
+başlığını `127.0.0.1` diye uydurabilir; aşağıdaki diğer uçlar yalnızca bu bilgisayardan çalışır. `POST` istekleri `Content-Type: application/json` olmalı
 ve başka bir siteden (`Origin`) gelmemelidir; bu, açık bir web sayfasının sahte hediye
 göndermesini engeller.
 
@@ -140,7 +143,8 @@ her karede yeniden çizilir. Dosya tek bir IIFE'dir ve bölümlere ayrılmışt�
 ### Sahne ve güvenli alan
 
 - Sahne her zaman 1080×1920 çizilir ve CSS `transform: scale` ile pencereye sığdırılır
-  (`fitStage`); masaüstünde telefon önizlemesi gibi görünür.
+  (`fitStage`); masaüstünde telefon önizlemesi gibi görünür. Ölçü `clientWidth`/`clientHeight`'tan
+  alınır: iPad ve telefon tarayıcıları büyük sahne yüzünden `innerWidth`'i ekrandan büyük bildirir.
 - Güvenli alan: üst 0–200 px ve alt 1300–1920 px TikTok arayüzü altında kalır. Başlık, bildirimler
   ve köy arada durur. Köyün alt sınırı `MAP_BOTTOM`.
 - Ayarlanabilir sınırlar dosyanın başındadır: `NAME_SHOW_MS`, `HIGHLIGHT_MS`, `MAX_NAMES`,
@@ -266,6 +270,9 @@ saklar; `since` eskiyse ya da sunucu yeniden başladıysa tam durum döner.
 - **Ses** (`Sound`): Web Audio ile üretilir, dosya yoktur. `Sound.play('building')` gibi çağrılır;
   düğün müziği `musicTick` ile çalar. `?sessiz=1` (panel önizlemesi) ses çıkarmaz.
 - **Yayın sonu özeti:** `summary` olayıyla `showSummary` HTML kartını doldurur.
+- **iPad / telefon:** `keepAwake` ekran paylaşımı sırasında ekranın kararmaması için Screen Wake
+  Lock ister (yalnızca `https` adreste çalışır; izin yoksa sessizce geçer). `index.html`'deki
+  `apple-mobile-web-app-capable` etiketi "Ana Ekrana Ekle" ile açılınca adres çubuğunu gizler.
 
 ### Adres parametreleri
 
@@ -338,7 +345,7 @@ npm.cmd run test:overlay
 | `tests/server.test.js` | Tünelden gelen isteklerin yalnızca overlay'e erişebildiği, bozuk istekler, kopan canlı akış, `/overlay/poll` |
 | `tests/store.test.js` | Kaydın atomik yazılması, günlük yedek, Windows dosya kilidi (`EPERM`) durumları |
 | `tests/docs.test.js` | Belgeler kodla uyumlu mu: sürüm numaraları, API uçları, olaylar, adres parametreleri, test listesi, belgede adı geçen fonksiyonlar |
-| `tests/overlay.smoke.mjs` | Overlay'i gerçek tarayıcıda (Playwright) açıp JS hatası olmadığını kontrol eder; Playwright yoksa yerelde atlanır, `CI=true` iken başarısız olur |
+| `tests/overlay.smoke.mjs` | Overlay'i gerçek tarayıcıda (Playwright) açıp JS hatası olmadığını ve iPad / telefon ekranında sahnenin taşmadan sığdığını kontrol eder; Playwright yoksa yerelde atlanır, `CI=true` iken başarısız olur |
 
 Görünüm ve panel ayrıca elle (panelin senaryolarıyla, farklı saat, mevsim ve havada) kontrol edilir.
 GitHub'da her PR'da `npm test` ve `npm run test:overlay` çalışır (`.github/workflows/pr-kontrolleri.yml`);

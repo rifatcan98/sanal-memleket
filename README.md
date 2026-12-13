@@ -47,7 +47,7 @@ böyle tutun.
 
 | Belge | İçerik |
 | --- | --- |
-| [Kurulum ve kullanım kılavuzu](docs/KURULUM.md) | Windows'ta sıfırdan kurulum, test, TikTok bağlama, TikTok LIVE Studio / OBS'e ekleme, her yayında yapılacaklar, güncelleme, yedekler, sorun giderme |
+| [Kurulum ve kullanım kılavuzu](docs/KURULUM.md) | Windows'ta sıfırdan kurulum, test, TikTok bağlama, TikTok LIVE Studio / OBS'e ekleme, iPad'den ekran paylaşımıyla yayın, her yayında yapılacaklar, güncelleme, yedekler, sorun giderme |
 | [Overlay'i internete açma](docs/INTERNET.md) | LIVE Studio yerel adresi kabul etmezse Cloudflare Tunnel ile `https://` adres |
 | [Nasıl çalışır?](docs/MIMARI.md) | Sistem şeması, dosyalar, oyun kuralları, olaylar, API, yeni bina / hediye ekleme |
 | [Konsept notları](docs/KONSEPT.md) | Neden bu oyun, haftalık yayın akışı önerisi |
@@ -103,6 +103,11 @@ npm start
 - Adres: `http://127.0.0.1:3000/overlay/`
 - Boyut: **1080 × 1920** (dikey yayın)
 - Kamerayı köyün üstüne bindirmek isterseniz: `http://127.0.0.1:3000/overlay/?bg=transparent`
+
+LIVE Studio kullanamıyorsanız köyü **iPad'de ya da telefonda** açıp TikTok uygulamasının ekran
+paylaşımıyla (**CANLI → Mobil oyun**) yayınlayabilirsiniz: `.env`'de `HOST=0.0.0.0`, sunucunun
+yazdığı `http://192.168.…:3000/overlay/` adresini aynı Wi-Fi'deki iPad'de açın. Adım adım:
+[docs/KURULUM.md → iPad'den yayın](docs/KURULUM.md#ipadden-ya-da-telefondan-ekran-paylaşımıyla-yayın).
 
 ### Telefonda izlenmeye göre tasarım
 

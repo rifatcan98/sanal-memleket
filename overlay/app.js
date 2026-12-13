@@ -331,8 +331,11 @@
 
   // ---------- sahne ve yerleşim ----------
   function fitStage() {
-    const W = window.innerWidth;
-    const H = window.innerHeight;
+    // innerWidth değil: iPad / telefon tarayıcıları 1080 px'lik sahne yüzünden innerWidth'i
+    // ekrandan büyük bildirir ve köy taşar. clientWidth gerçek ekran genişliğidir.
+    const root = document.documentElement;
+    const W = root.clientWidth || window.innerWidth;
+    const H = root.clientHeight || window.innerHeight;
     const s = Math.min(W / STAGE_W, H / STAGE_H);
     stage.style.transform = `translate(${(W - STAGE_W * s) / 2}px, ${(H - STAGE_H * s) / 2}px) scale(${s})`;
     pixelRatio = Math.max(0.5, Math.min(2, (window.devicePixelRatio || 1) * s));
@@ -4438,6 +4441,24 @@
   window.addEventListener('resize', () => {
     fitStage();
   });
+
+  // iPad / telefondan ekran paylaşırken ekran kararmasın. Tarayıcı izin vermezse (http adresi,
+  // eski Safari) sessizce geçilir; o durumda cihazda otomatik kilidi kapatmak gerekir.
+  let wakeLock = null;
+  async function keepAwake() {
+    if (!navigator.wakeLock || wakeLock || document.visibilityState !== 'visible') return;
+    try {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => {
+        wakeLock = null;
+      });
+    } catch {
+      /* izin yok: yoksay */
+    }
+  }
+  document.addEventListener('visibilitychange', keepAwake);
+  window.addEventListener('pointerdown', keepAwake, { passive: true });
+  keepAwake();
   // Yazı tipi geç yüklenirse başlığın yüksekliği değişebilir; yerleşimi yenile.
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => computeLayout());
 

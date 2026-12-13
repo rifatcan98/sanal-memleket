@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
 const net = require('node:net');
-const { createServer, loadConfig } = require('../src/server');
+const { createServer, loadConfig, isRemote, lanAddresses } = require('../src/server');
 
 function request(port, { method = 'GET', pathname, headers = {}, body }) {
   return new Promise((resolve, reject) => {
@@ -21,6 +21,27 @@ function request(port, { method = 'GET', pathname, headers = {}, body }) {
     req.end();
   });
 }
+
+test('aynı Wi-Fi\'deki cihaz (iPad) Host başlığını uydursa da yerel sayılmaz', () => {
+  const req = (remoteAddress, host = '127.0.0.1:3000', extra = {}) => ({ socket: { remoteAddress }, headers: { host, ...extra } });
+  assert.equal(isRemote(req('127.0.0.1')), false);
+  assert.equal(isRemote(req('::1', 'localhost:3000')), false);
+  assert.equal(isRemote(req('::ffff:127.0.0.1')), false);
+  // HOST=0.0.0.0 iken iPad'den gelen istek: Host "127.0.0.1" yazsa da uzak sayılır.
+  assert.equal(isRemote(req('192.168.1.20')), true);
+  assert.equal(isRemote(req('::ffff:192.168.1.20', 'localhost')), true);
+  // Tünel: bağlantı yerelden gelir ama başlıklar dış dünyayı gösterir.
+  assert.equal(isRemote(req('127.0.0.1', 'koy.ornek.com')), true);
+  assert.equal(isRemote(req('127.0.0.1', '127.0.0.1', { 'cf-connecting-ip': '203.0.113.5' })), true);
+  // Soket bilgisi olmayan istek eskisi gibi yalnızca başlıklara göre değerlendirilir.
+  assert.equal(isRemote({ headers: { host: '127.0.0.1' } }), false);
+});
+
+test('ağ adresleri yalnızca HOST=0.0.0.0 iken listelenir', () => {
+  assert.deepEqual(lanAddresses('127.0.0.1'), []);
+  assert.deepEqual(lanAddresses('192.168.1.5'), ['192.168.1.5']);
+  for (const ip of lanAddresses('0.0.0.0')) assert.match(ip, /^\d+\.\d+\.\d+\.\d+$/);
+});
 
 test('internetten (tünelden) gelen istek yalnızca overlay\'i görür; panel ve API kapalıdır', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-'));

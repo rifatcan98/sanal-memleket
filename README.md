@@ -50,6 +50,8 @@ böyle tutun.
 | [Kurulum ve kullanım kılavuzu](docs/KURULUM.md) | Windows'ta sıfırdan kurulum, test, TikTok bağlama, TikTok LIVE Studio / OBS'e ekleme, iPad'den ekran paylaşımıyla yayın, her yayında yapılacaklar, güncelleme, yedekler, sorun giderme |
 | [Overlay'i internete açma](docs/INTERNET.md) | LIVE Studio yerel adresi kabul etmezse Cloudflare Tunnel ile `https://` adres |
 | [Nasıl çalışır?](docs/MIMARI.md) | Sistem şeması, dosyalar, oyun kuralları, olaylar, API, yeni bina / hediye ekleme |
+| [Geliştirme bağlamı](docs/BAGLAM.md) | Geliştiriciler ve yapay zeka oturumları için başlangıç: güncel durum, mimari özeti, veri yapısı, teknik tuzaklar, sürüm geçmişi özeti |
+| [Geliştirme notları](docs/GELISTIRME-NOTLARI.md) | Sıradaki iş adayları ve fikirler |
 | [Konsept notları](docs/KONSEPT.md) | Neden bu oyun, haftalık yayın akışı önerisi |
 | [Değişiklik günlüğü](CHANGELOG.md) | Hangi sürümde ne yapıldı |
 | [Katkı rehberi](CONTRIBUTING.md) | Geliştirme ortamı, testler, değişmemesi gereken kurallar, PR düzeni |
@@ -317,7 +319,7 @@ admin/                 Yönetim ve test paneli
 config/default.json    Varsayılan ayarlar
 tests/                 Testler (npm test, npm run test:overlay)
 scripts/               Yardımcı betikler (README ekran görüntüleri)
-docs/                  Kurulum kılavuzu, mimari, konsept, ekran görüntüleri
+docs/                  Kurulum kılavuzu, mimari, geliştirme bağlamı, konsept, ekran görüntüleri
 .github/workflows/     GitHub'da PR kontrolleri ve otomatik birleştirme
 baslat.bat             Windows'ta çift tıklayarak başlatma ve güncelleme menüsü
 CHANGELOG.md           Değişiklik günlüğü

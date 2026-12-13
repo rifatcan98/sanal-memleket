@@ -1,7 +1,8 @@
-# Geliştirme notları (askıda)
+# Geliştirme notları (sıradaki işler ve fikirler)
 
-> **Durum:** Geliştirme 2026-12-04 itibarıyla durduruldu. Bu liste ileride devam edilirse
-> nereden başlanacağını göstermek için tutuluyor. Son sürüm: 0.18.2.
+> **Durum:** Geliştirme devam ediyor (2026-12-04'te kısa bir ara verilmişti; 0.18.3'ten beri
+> yeniden sürüyor). Güncel sürüm ve son işler için [BAGLAM.md](BAGLAM.md) → "Güncel durum".
+> Bir fikir yapılınca buradan silinir; yeni fikir uygun başlığa eklenir.
 > Hepsi proje kurallarına uygun: şans mekaniği yok, bağımlılık yok, kalabalık sınırları aynı.
 
 ## Önerilen öncelik
@@ -40,7 +41,7 @@
 
 ## 4. Kod ve test
 
-- **`overlay/app.js` (~4450 satır) bölünebilir:** Derleme adımı olmadan zemin, binalar,
+- **`overlay/app.js` (~4470 satır) bölünebilir:** Derleme adımı olmadan zemin, binalar,
   köylüler, efektler, HUD dosyalarına; yalnızca yeniden düzenleme yapan ayrı bir PR olarak.
 - **Performans bütçesi testi:** 0.12 / 0.18.1 / 0.18.2'de elle yapılan kare süresi ölçümü
   CI'da eşikli bir teste dönüştürülebilir.
@@ -54,3 +55,8 @@
 - **Sürüm artırma kontrolü CI'da:** Sürüm `main`'dekinden büyük değilse PR kırmızı olsun;
   otomatik birleştirme açık olduğu için önemli.
 - **Görsel PR'larda ekran görüntüsü** şartı ya da insan incelemesi.
+
+## 6. Henüz doğrulanmayanlar
+
+- `baslat.bat` güncelleme menüsü (0.18.6) gerçek Windows'ta denenmedi; yalnızca metin olarak test ediliyor.
+- TikTok bağlantısı gerçek canlı yayında denenmedi (README → Yol haritası).

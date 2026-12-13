@@ -57,7 +57,7 @@ böyle tutun.
 | [Katkı rehberi](CONTRIBUTING.md) | Geliştirme ortamı, testler, değişmemesi gereken kurallar, PR düzeni |
 | [AGENTS.md](AGENTS.md) | Yapay zeka kod asistanları için kısa talimatlar |
 
-## Hızlı başlangıç (Windows)
+## Hızlı başlangıç (Windows ve Mac)
 
 1. [Node.js](https://nodejs.org) LTS sürümünü kurun.
 2. Projeyi indirin (`git clone https://github.com/rifatcan98/sanal-memleket.git` ya da **Code → Download ZIP**).
@@ -66,6 +66,11 @@ böyle tutun.
    köyü iPad / tablet için tünelle başlatır (panelde karekod), **2** yalnızca bu bilgisayarda.
 4. Güncellemek için yine **`baslat.bat`**: açılan menüde **4** oyunu, **5** oyunu ve bütün paketleri
    günceller. Komut yazmanız gerekmez.
+
+**Mac'te:** aynı menü **`baslat.command`** dosyasında; Finder'da çift tıklayın. Menüdeki **6**
+Masaüstüne Dock'a sürüklenebilen bir **Sanal Memleket** uygulama simgesi oluşturur. İlk açılışta
+macOS uyarı verirse dosyaya sağ tıklayıp **Aç**'ı seçin
+([ayrıntı](docs/KURULUM.md#kolay-yol-macos-baslatcommand)).
 
 Ayrıntılar ve sorun giderme için [kurulum kılavuzuna](docs/KURULUM.md) bakın.
 
@@ -328,6 +333,7 @@ scripts/               Yardımcı betikler (README ekran görüntüleri, TikTok 
 docs/                  Kurulum kılavuzu, mimari, geliştirme bağlamı, konsept, ekran görüntüleri
 .github/workflows/     GitHub'da PR kontrolleri ve otomatik birleştirme
 baslat.bat             Windows'ta çift tıklayarak başlatma (TikTok adı, iPad tüneli) ve güncelleme menüsü
+baslat.command         Mac'te aynı menü (çift tıklanır) + Masaüstüne uygulama simgesi
 CHANGELOG.md           Değişiklik günlüğü
 CONTRIBUTING.md        Katkı rehberi
 AGENTS.md, CLAUDE.md   Yapay zeka kod asistanları için talimatlar

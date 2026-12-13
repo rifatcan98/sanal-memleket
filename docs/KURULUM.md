@@ -58,6 +58,35 @@ açılabilecek bir internet adresiyle (Cloudflare tüneli) başlatır; ayrıntı
 Pencereyi kapatınca sunucu durur. Köy zaten başka bir pencerede açıksa yalnızca paneli açar.
 Güncelleme seçenekleri için [8. bölüm](#8-güncelleme).
 
+### Kolay yol (macOS): `baslat.command`
+
+Mac'te aynı menü **`baslat.command`** dosyasındadır: Finder'da çift tıklayın, Terminal açılır.
+Windows'taki bütün seçenekler (tünel, TikTok adı, güncelleme, 15 saniyede kendiliğinden başlama)
+aynıdır; ek olarak **6** Masaüstüne **Sanal Memleket** uygulama simgesi oluşturur:
+
+```
+   [1] Koyu baslat - iPad / tablet icin tunelle
+   [2] Koyu baslat - yalnizca bu bilgisayarda
+   [3] TikTok kullanici adini degistir
+   [4] Oyunu guncelle, sonra baslat
+   [5] Oyunu ve tum paketleri guncelle, sonra baslat
+   [6] Masaustune uygulama simgesi olustur
+   [7] Cikis
+```
+
+- **Uygulama simgesi:** **6**'ya bir kez basın. Masaüstündeki **Sanal Memleket** uygulamasına çift
+  tıklayınca bu menü açılır; simgeyi Dock'a ya da **Uygulamalar** klasörüne sürükleyebilirsiniz.
+  Oyun klasörünü başka yere taşırsanız simgeyi **6** ile yeniden oluşturun.
+- **İlk açılışta "açılamıyor / Apple denetleyemiyor" uyarısı:** İnternetten indirilen dosyalarda
+  macOS bir kez sorar. `baslat.command`'a **sağ tıklayın → Aç → Aç**. (macOS 15 ve sonrasında:
+  **Sistem Ayarları → Gizlilik ve Güvenlik** → aşağıda **Yine de Aç**.) Bir kez yeterlidir;
+  **6** ile oluşturulan uygulama bu uyarıyı vermez.
+- **"İzin reddedildi" / dosya metin düzenleyicide açılıyorsa:** Terminal'de bir kez
+  `chmod +x ~/sanal-memleket/baslat.command` yazın (klasör yolu sizinkine göre).
+- **cloudflared** (iPad tüneli) yoksa **1** sorar; **E** derseniz Homebrew varsa `brew install
+  cloudflared` ile, yoksa Cloudflare'in sayfasından oyun klasörüne (`.araclar/`) indirerek kurar.
+- Köyü kapatmak için Terminal penceresinde **Ctrl+C**; köy kaydı otomatik kaydedilir.
+
 ### Elle
 
 ```powershell
@@ -172,7 +201,7 @@ yapıldığı fark etmez), köy de iPad'de anında değişir.
 
 **1. Bilgisayar: iPad'in köyü açabilmesi**
 
-**Kolay yol (tünel, önerilen):** `baslat.bat`'a çift tıklayın ve **1**'i seçin (ya da 15 saniye
+**Kolay yol (tünel, önerilen):** `baslat.bat`'a (Mac'te `baslat.command`'a) çift tıklayın ve **1**'i seçin (ya da 15 saniye
 bekleyin). Köy, iPad'in her yerden (aynı Wi-Fi şart değil, mobil veri de olur) açabileceği bir
 `https://….trycloudflare.com/overlay/` adresiyle başlar.
 
@@ -294,7 +323,8 @@ Kapalı alanları görmek için: `http://127.0.0.1:3000/overlay/?guides=1`
 
 ### Kolay yol: `baslat.bat` menüsü
 
-Açık bir köy penceresi varsa kapatın (pencerede **Ctrl+C**), sonra **`baslat.bat`**'a çift tıklayın:
+Açık bir köy penceresi varsa kapatın (pencerede **Ctrl+C**), sonra **`baslat.bat`**'a (Mac'te
+**`baslat.command`**'a ya da **Sanal Memleket** uygulamasına) çift tıklayın:
 
 | Tuş | Ne yapar |
 | --- | --- |
@@ -420,7 +450,7 @@ Komutlar aynıdır; yalnızca şu farklar vardır:
 | `notepad .env` | `open -e .env` |
 | `findstr version package.json` | `grep version package.json` |
 | `Remove-Item package-lock.json` | `rm package-lock.json` |
-| `baslat.bat` | Terminal'de `npm start` (çift tıklanan dosya yok) |
+| `baslat.bat` | `baslat.command` ya da menüden oluşturulan **Sanal Memleket** uygulaması ([Kolay yol (macOS)](#kolay-yol-macos-baslatcommand)) |
 | Tarayıcıda yenileme: **Ctrl+F5** | **Cmd+Shift+R** |
 | Ekran kaydı: **Win+Alt+R** | **Cmd+Shift+5** |
 

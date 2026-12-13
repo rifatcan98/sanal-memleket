@@ -2,7 +2,7 @@
 
 /*
  * Git olmadan güncelleme: projenin ZIP'ini GitHub'dan indirir ve dosyaları bu klasöre yazar.
- * Proje ZIP ile indirildiyse (klasörde .git yoksa) baslat.bat bunu çağırır; elle de çalışır:
+ * Proje ZIP ile indirildiyse (klasörde .git yoksa) baslat.bat ve baslat.command bunu çağırır; elle de çalışır:
  *
  *   node scripts/zip-guncelle.js
  *
@@ -23,7 +23,10 @@ const ZIP_URL = 'https://codeload.github.com/rifatcan98/sanal-memleket/zip/refs/
 const KORUNAN_KLASOR = ['data/', 'node_modules/', '.git/'];
 const KORUNAN_DOSYA = ['.env', 'config/local.json'];
 
-/** ZIP arabelleğini açar: [{ name, data }] (klasör girdileri hariç). */
+/**
+ * ZIP arabelleğini açar: [{ name, data, executable }] (klasör girdileri hariç). executable: ZIP'te
+ * Unix "çalıştırılabilir" izni var (GitHub ZIP'inde baslat.command); Mac'te çift tıklamak için gerekir.
+ */
 function readZip(buf) {
   let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
@@ -44,6 +47,7 @@ function readZip(buf) {
     const nameLen = buf.readUInt16LE(p + 28);
     const extraLen = buf.readUInt16LE(p + 30);
     const commentLen = buf.readUInt16LE(p + 32);
+    const external = buf.readUInt32LE(p + 38);
     const local = buf.readUInt32LE(p + 42);
     const name = buf.toString('utf8', p + 46, p + 46 + nameLen);
     p += 46 + nameLen + extraLen + commentLen;
@@ -56,18 +60,18 @@ function readZip(buf) {
     else if (method === 8) data = zlib.inflateRawSync(raw);
     else throw new Error(`ZIP'te desteklenmeyen sıkıştırma (${method}): ${name}`);
     if (zlib.crc32(data) !== crc) throw new Error(`ZIP bozuk (CRC): ${name}`);
-    files.push({ name, data });
+    files.push({ name, data, executable: ((external >>> 16) & 0o111) !== 0 });
   }
   return files;
 }
 
 /**
  * GitHub ZIP'indeki üst klasörü ("sanal-memleket-main/") atar, korunan ve güvensiz yolları
- * eler: [{ rel, data }]. package.json ve baslat.bat yoksa bu proje değildir, hata verir.
+ * eler: [{ rel, data, executable }]. package.json ve baslat.bat yoksa bu proje değildir, hata verir.
  */
 function planFiles(files) {
   const plan = [];
-  for (const { name, data } of files) {
+  for (const { name, data, executable } of files) {
     const slash = name.indexOf('/');
     if (slash < 0) continue;
     const rel = name.slice(slash + 1).replace(/\\/g, '/');
@@ -76,7 +80,7 @@ function planFiles(files) {
       throw new Error(`ZIP'te güvensiz dosya yolu: ${name}`);
     }
     if (KORUNAN_DOSYA.includes(rel) || KORUNAN_KLASOR.some((k) => rel.startsWith(k))) continue;
-    plan.push({ rel, data });
+    plan.push({ rel, data, executable: Boolean(executable) });
   }
   for (const gerekli of ['package.json', 'baslat.bat']) {
     if (!plan.some((f) => f.rel === gerekli)) throw new Error(`İndirilen ZIP bu oyunun değil (${gerekli} yok).`);
@@ -97,10 +101,11 @@ function compareVersions(a, b) {
 
 /** Planı klasöre yazar; yazılan dosya sayısını döndürür. */
 function writePlan(root, plan) {
-  for (const { rel, data } of plan) {
+  for (const { rel, data, executable } of plan) {
     const target = path.join(root, ...rel.split('/'));
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, data);
+    if (executable) fs.chmodSync(target, 0o755); // Windows'ta etkisiz, zararsız
   }
   return plan.length;
 }

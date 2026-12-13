@@ -4,3 +4,4 @@ data/
 config/local.json
 *.log
 .DS_Store
+.araclar/

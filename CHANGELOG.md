@@ -1,5 +1,23 @@
 # Değişiklik günlüğü
 
+## 0.22.0 — 2026-12-13 · Mac'te çift tıklayarak başlatma ve uygulama simgesi
+
+- **Yeni: `baslat.command`.** Windows'taki `baslat.bat` menüsünün Mac karşılığı. Finder'da çift
+  tıklayınca Terminal açılır, aynı menü gelir: köyü iPad / tablet tüneliyle ya da yalnızca bu
+  bilgisayarda başlatma, TikTok kullanıcı adını değiştirme, oyunu (ve paketleri) güncelleme.
+  15 saniye içinde seçim yapılmazsa köy tünelle kendiliğinden başlar. TikTok adı boşsa ilk
+  açılışta sorulur; ilk seferde paketler kurulur, yönetim paneli tarayıcıda açılır.
+- **Masaüstüne uygulama simgesi:** Menüdeki **6**, Masaüstüne **Sanal Memleket** uygulaması
+  oluşturur. Çift tıklayınca menü açılır; Dock'a sürüklenip sabitlenebilir.
+- **Tünel programı:** cloudflared yoksa sorar; Homebrew varsa onunla, yoksa Cloudflare'in
+  sayfasından oyun klasörüne indirerek kurar.
+- **Güncelleme:** Git ile indirilmiş klasörde `git pull`, ZIP ile indirilmişte Git olmadan ZIP
+  indirerek; yerel değişiklikleri sormadan silmez. Köy kaydı, `.env` ve `config/local.json`'a dokunulmaz.
+- **ZIP güncellemesi** artık dosyaların "çalıştırılabilir" iznini korur; böylece ZIP ile kurulan
+  Mac'lerde de `baslat.command` güncellemeden sonra çift tıklanabilir kalır.
+- İlk açılışta macOS "Apple denetleyemiyor" derse: dosyaya sağ tıklayın → **Aç** (ayrıntı:
+  KURULUM.md → Kolay yol (macOS)).
+
 ## 0.21.0 — 2026-12-13 · TikTok yorumları köye yansıyor, komutlar ekranda yazıyor
 
 - **Sorun:** Canlı yayında izleyiciler yorum yazınca ("selam" dahil) köye köylü eklenmiyordu;

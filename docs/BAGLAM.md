@@ -9,8 +9,9 @@
 
 ## Güncel durum
 
-- **Güncel sürüm:** 0.19.0 (2026-12-13)
-- **Son işler:** 0.19.0 `baslat.bat`'tan TikTok adı, iPad / tablet için tünel ve panelde karekod ·
+- **Güncel sürüm:** 0.20.0 (2026-12-13)
+- **Son işler:** 0.20.0 ZIP ile indirilen klasörü Git olmadan güncelleme ·
+  0.19.0 `baslat.bat`'tan TikTok adı, iPad / tablet için tünel ve panelde karekod ·
   0.18.8 sürüm kuralı (PATCH / MINOR / MAJOR) ve testi · 0.18.7 bu belge ve oturum düzeni · 0.18.6 `baslat.bat` güncelleme menüsü ·
   0.18.5 iPad'den ekran paylaşımıyla yayın · 0.18.4 TikTok paketi 2.6.0 · 0.18.3 panel ve HUD
   arayüz yenilemesi.
@@ -41,7 +42,7 @@
 | Sunucu ucu, güvenlik | `src/server.js` → `routes`, `isPublicPath`; `tests/server.test.js` | MIMARI → API tablosu (test denetler) |
 | TikTok bağlantısı | `src/sources/tiktok.js` (~190 satır), `tests/tiktok.test.js` | |
 | Kayıt / yedek | `src/store.js` (~115 satır), `tests/store.test.js` | |
-| Kurulum, Windows başlatıcı | `docs/KURULUM.md` ilgili bölüm, `baslat.bat`, `tests/baslat.test.js` | `scripts/tiktok-hesap.js` (kullanıcı adı → `.env`) |
+| Kurulum, Windows başlatıcı | `docs/KURULUM.md` ilgili bölüm, `baslat.bat`, `tests/baslat.test.js` | `scripts/tiktok-hesap.js` (kullanıcı adı → `.env`), `scripts/zip-guncelle.js` (Git'siz güncelleme) |
 | iPad / tablet tüneli | `src/tunnel.js`, `tests/tunnel.test.js` | panel kartı `refreshTunnel`, `admin/qr.js` |
 
 ## Mimari tek bakışta
@@ -200,6 +201,9 @@ senaryolar), `toggleSim` (otomatik yayın simülasyonu), `renderView`/`bindView`
   `npm run test:overlay` doğrudan çalışır. CI'da (`CI=true`) atlanmaz.
 - **Rastgelelik:** görsel rastgelelik (yürüyüş) serbest; oyun sonucunu etkileyen her seçim
   sabit sıra ya da `hash`/`seeded` ile belirlenir.
+- **ZIP ile kurulan kullanıcılar:** Klasörde `.git` olmayabilir; `baslat.bat` güncellemesi o zaman
+  `scripts/zip-guncelle.js`'e gider. Bu yol yalnızca dosya yazar, silmez: kaldırılan ya da adı
+  değişen bir dosya eski kopyada durur; koddan `require` edilmediği sürece zararsızdır.
 
 ## Bitirme listesi
 
@@ -238,3 +242,4 @@ Ayrıntı [CHANGELOG.md](../CHANGELOG.md)'de; burada hangi özelliğin ne zaman 
 | 0.18.7 | Bu belge (`docs/BAGLAM.md`) ve yeni oturum düzeni; belge testine sürüm denetimi |
 | 0.18.8 | Sürüm kuralı (PATCH / MINOR / MAJOR) belgelere yazıldı, CHANGELOG sırası testle denetleniyor |
 | 0.19.0 | `baslat.bat` TikTok adını sorar; `TUNNEL=1` ile cloudflared tüneli (`src/tunnel.js`), panelde karekod (`admin/qr.js`) |
+| 0.20.0 | ZIP ile indirilen klasör `baslat.bat`'tan Git olmadan güncellenir (`scripts/zip-guncelle.js`) |

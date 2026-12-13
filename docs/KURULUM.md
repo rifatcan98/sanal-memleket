@@ -304,12 +304,20 @@ Pencerede eski ve yeni sürüm numarası yazar. Komut yazmanız gerekmez.
 - `package-lock.json`'daki yerel değişiklikler kendiliğinden geri alınır; npm bu dosyayı yeniden üretir.
 - Proje dosyalarını elle değiştirdiyseniz güncelleme durur ve sorar: **E** değişiklikleri kenara
   koyar (`git stash`, geri almak için `git stash pop`) ve günceller, **H** güncellemeden başlatır.
-- Git kurulu değilse ya da proje ZIP ile indirildiyse ne yapacağınızı yazar; **5** seçildiyse
+- **Proje ZIP ile indirildiyse** (Git yok) güncelleme, oyunun ZIP'ini GitHub'dan kendisi indirip
+  dosyaları yerine yazar (`scripts/zip-guncelle.js`). Köy kaydınız (`data/`), `.env` ve
+  `config/local.json` olduğu gibi kalır. Bu 0.20.0 ile geldi.
+- Proje Git ile indirilmiş ama Git çalışmıyorsa Git'i kurmanızı söyler; **5** seçildiyse
   paketleri yine de günceller.
 - İnternet yoksa ya da bir hata olursa mesajı gösterir; bir tuşa basınca köy mevcut sürümle başlar.
 
 > Menü 0.18.6 sürümüyle geldi. Daha eski bir `baslat.bat`'ınız varsa bu güncellemeyi bir kez
 > aşağıdaki gibi elle yapın; sonrakiler menüden yapılır.
+>
+> **ZIP ile kurduysanız ve sürümünüz 0.20.0'dan eskiyse** menü güncelleyemez, bir kez elle yapın:
+> GitHub'dan yeni ZIP'i indirip yeni bir klasöre çıkarın, eski klasördeki `data` klasörünü,
+> `.env` dosyasını ve (varsa) `config\local.json`'u yeni klasöre kopyalayın. Sonrakiler menüden
+> yapılır.
 
 ### Elle
 

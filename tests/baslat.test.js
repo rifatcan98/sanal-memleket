@@ -96,3 +96,14 @@ test('baslat.bat: güncelleme yerel değişiklikleri sormadan silmez', () => {
   assert.match(RAW, /git stash push/);
   assert.match(RAW, /call npm\.cmd update/);
 });
+
+test('baslat.bat: ZIP ile indirilmiş klasör Git olmadan ZIP indirerek güncellenir', () => {
+  // .git yoksa git pull denenmez; scripts/zip-guncelle.js çalışır, sonra paketler kurulur.
+  const zipJump = LINES.findIndex((l) => /if not exist \.git goto zip_guncelle/.test(l));
+  const gitCheck = LINES.findIndex((l) => /where git/.test(l) && !isComment(l));
+  assert.ok(zipJump >= 0 && zipJump < gitCheck, '.git denetimi git aramasından önce olmalı');
+  const start = LINES.findIndex((l) => code(l) === ':zip_guncelle');
+  const block = LINES.slice(start, start + 12).map(code);
+  assert.ok(block.includes('node scripts\\zip-guncelle.js'));
+  assert.ok(block.includes('call :paketler'));
+});

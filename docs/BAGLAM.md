@@ -9,8 +9,9 @@
 
 ## Güncel durum
 
-- **Güncel sürüm:** 0.20.0 (2026-12-13)
-- **Son işler:** 0.20.0 ZIP ile indirilen klasörü Git olmadan güncelleme ·
+- **Güncel sürüm:** 0.20.1 (2026-12-13)
+- **Son işler:** 0.20.1 dik tablette sahne ekranı doldurur, yatayda "dik çevirin" uyarısı ·
+  0.20.0 ZIP ile indirilen klasörü Git olmadan güncelleme ·
   0.19.0 `baslat.bat`'tan TikTok adı, iPad / tablet için tünel ve panelde karekod ·
   0.18.8 sürüm kuralı (PATCH / MINOR / MAJOR) ve testi · 0.18.7 bu belge ve oturum düzeni · 0.18.6 `baslat.bat` güncelleme menüsü ·
   0.18.5 iPad'den ekran paylaşımıyla yayın · 0.18.4 TikTok paketi 2.6.0 · 0.18.3 panel ve HUD
@@ -180,6 +181,10 @@ senaryolar), `toggleSim` (otomatik yayın simülasyonu), `renderView`/`bindView`
   anahtara koyarken kademelendir.
 - **Ev pencere ışıkları** (`hash(b.id)` bitleri) `drawHouse` ile `groundLights`'ta aynı olmalı.
 - **iPad / telefon:** `innerWidth` büyük sahne yüzünden yanlış; `fitStage` `clientWidth` kullanır.
+- **Sahne genişliği değişkendir:** `STAGE_W` OBS'te 1080, dik tablette en fazla `STAGE_W_MAX`'a
+  uzar. Ekranın tamamına yayılan şeyler (zemin, tarla, hava) `STAGE_W`'yi; yerleşim, kartpostal
+  ve okunması gereken içerik `SAFE_W`'yi (ortadaki 1080 sütun) kullanır. HTML öğeleri CSS
+  `--yan` ile ortalanır. Genişliğe bağlı önbellek anahtarına `STAGE_W` eklenir (tarla gibi).
 - **Güvenlik:** `isRemote` önce soket adresine bakar (`isLoopback`); `Host` başlığına güvenme.
   Yeni uç varsayılan kapalı; `tests/server.test.js` uzaktan erişimi dener.
 - **Windows kayıt kilidi:** `Store.replaceFile` `EPERM`/`EACCES`/`EBUSY`'de tekrar dener, sonra
@@ -243,3 +248,4 @@ Ayrıntı [CHANGELOG.md](../CHANGELOG.md)'de; burada hangi özelliğin ne zaman 
 | 0.18.8 | Sürüm kuralı (PATCH / MINOR / MAJOR) belgelere yazıldı, CHANGELOG sırası testle denetleniyor |
 | 0.19.0 | `baslat.bat` TikTok adını sorar; `TUNNEL=1` ile cloudflared tüneli (`src/tunnel.js`), panelde karekod (`admin/qr.js`) |
 | 0.20.0 | ZIP ile indirilen klasör `baslat.bat`'tan Git olmadan güncellenir (`scripts/zip-guncelle.js`) |
+| 0.20.1 | Dik tablette sahne yanlara uzar (`STAGE_W` değişken, `SAFE_W` sütunu), yatay dokunmatik ekranda uyarı (`body.yatay`) |

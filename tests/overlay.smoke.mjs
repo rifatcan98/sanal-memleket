@@ -154,6 +154,34 @@ async function main() {
       if (!inside || !fills) errors.push(`${name}: sahne ekrana sığmıyor ${JSON.stringify(fit)}`);
       await page.close();
     }
+
+    // Dik tablet: sahne yanlara uzar, iki yanda siyah şerit kalmaz (TikTok yayını tam dolsun).
+    // Yatay tablet: "dik çevirin" uyarısı. Bilgisayar (OBS, 9:16): sahne 1080 genişlikte kalır.
+    const ipad = playwright.devices['iPad (gen 7)'];
+    for (const c of [
+      { name: 'iPad dik', opts: ipad, full: true, yatay: false },
+      { name: 'iPad yatay', opts: playwright.devices['iPad (gen 7) landscape'], full: false, yatay: true },
+      { name: 'OBS 9:16', opts: { viewport: { width: 540, height: 960 } }, full: true, yatay: false, w: 1080 },
+    ]) {
+      const page = await browser.newPage({ ...c.opts });
+      page.on('pageerror', (err) => errors.push(`${c.name} pageerror: ${err.stack || err.message}`));
+      await page.goto(`${base}/overlay/?saat=12`, { waitUntil: 'load' });
+      await sleep(300);
+      const r = await page.evaluate(() => {
+        const st = document.getElementById('stage');
+        const b = st.getBoundingClientRect();
+        return {
+          w: st.offsetWidth,
+          fullW: Math.abs(b.right - b.left - document.documentElement.clientWidth) < 2,
+          fullH: Math.abs(b.bottom - b.top - document.documentElement.clientHeight) < 2,
+          yatay: document.body.classList.contains('yatay'),
+        };
+      });
+      if (c.full && !(r.fullW && r.fullH)) errors.push(`${c.name}: sahne ekranı doldurmuyor ${JSON.stringify(r)}`);
+      if (r.yatay !== c.yatay) errors.push(`${c.name}: yatay uyarısı ${r.yatay ? 'çıktı' : 'çıkmadı'}`);
+      if (c.w && r.w !== c.w) errors.push(`${c.name}: sahne genişliği ${r.w}, beklenen ${c.w}`);
+      await page.close();
+    }
   } finally {
     if (browser) await browser.close();
     child.kill('SIGTERM');
@@ -167,7 +195,7 @@ async function main() {
     if (serverLog) console.error('--- sunucu çıktısı ---\n' + serverLog);
     return 1;
   }
-  console.log(`[overlay-smoke] Tamam: ${PAGES.join(', ')} hatasız çalıştı; iPad ve telefonda sahne ekrana sığıyor.`);
+  console.log(`[overlay-smoke] Tamam: ${PAGES.join(', ')} hatasız çalıştı; iPad ve telefonda sahne ekrana sığıyor, dik tablette ekranı dolduruyor.`);
   return 0;
 }
 

@@ -9,8 +9,8 @@
 
 ## Güncel durum
 
-- **Güncel sürüm:** 0.18.7 (2026-12-13)
-- **Son işler:** 0.18.7 bu belge ve oturum düzeni · 0.18.6 `baslat.bat` güncelleme menüsü ·
+- **Güncel sürüm:** 0.18.8 (2026-12-13)
+- **Son işler:** 0.18.8 sürüm kuralı (PATCH / MINOR / MAJOR) ve testi · 0.18.7 bu belge ve oturum düzeni · 0.18.6 `baslat.bat` güncelleme menüsü ·
   0.18.5 iPad'den ekran paylaşımıyla yayın · 0.18.4 TikTok paketi 2.6.0 · 0.18.3 panel ve HUD
   arayüz yenilemesi.
 - **Geliştirme:** Devam ediyor. Sıradaki iş adayları: [GELISTIRME-NOTLARI.md](GELISTIRME-NOTLARI.md).
@@ -189,7 +189,8 @@ senaryolar), `toggleSim` (otomatik yayın simülasyonu), `renderView`/`bindView`
 - **Belge testi** (`tests/docs.test.js`): MIMARI, AGENTS, CONTRIBUTING, README ve bu belgede
   ters tırnak içinde geçen kod adı (camelCase, alt çizgili, BÜYÜK_HARF) kodda bulunmalı. Her uç,
   olay, adres parametresi ve test dosyası MIMARI'de yazmalı. Sürüm `package.json`,
-  `package-lock.json` (iki yer), CHANGELOG başı ve bu belgenin "Güncel sürüm" satırında aynı olmalı.
+  `package-lock.json` (iki yer), CHANGELOG başı ve bu belgenin "Güncel sürüm" satırında aynı olmalı;
+  CHANGELOG'daki ardışık sürümler PATCH / MINOR / MAJOR adımından biri olmalı (atlama yok).
 - **Overlay testi** yerelde Playwright yoksa atlanır; bu bulut ortamında Playwright kurulu,
   `npm run test:overlay` doğrudan çalışır. CI'da (`CI=true`) atlanmaz.
 - **Rastgelelik:** görsel rastgelelik (yürüyüş) serbest; oyun sonucunu etkileyen her seçim
@@ -198,8 +199,10 @@ senaryolar), `toggleSim` (otomatik yayın simülasyonu), `renderView`/`bindView`
 ## Bitirme listesi
 
 1. `npm test` (overlay'e dokunduysan `npm run test:overlay`).
-2. Sürüm: `package.json` + `package-lock.json` (iki `version`). Yeni özellik `0.x.0`, düzeltme
-   `0.x.y`; `main`'dekinden büyük olmalı.
+2. Sürüm: `package.json` + `package-lock.json` (iki `version`), `main`'deki sürümden **tam bir
+   adım**, istisnasız: PATCH `1.2.3` → `1.2.4` (düzeltme, küçük güncelleme) · MINOR `1.2.3` →
+   `1.3.0` (yeni özellik; PATCH `0`'a döner) · MAJOR `1.2.3` → `2.0.0` (büyük güncelleme; MINOR ve
+   PATCH `0`'a döner; önce kullanıcıya sor). Test CHANGELOG sırasını denetler.
 3. `CHANGELOG.md` en üste, yayıncının anlayacağı dille.
 4. Bu belge: "Güncel durum" (sürüm, son işler) + "Sürüm geçmişi" satırı (+ yeni tuzak).
 5. Davranış değiştiyse README / KURULUM / MIMARI; biten fikir GELISTIRME-NOTLARI'ndan silinir.
@@ -228,3 +231,4 @@ Ayrıntı [CHANGELOG.md](../CHANGELOG.md)'de; burada hangi özelliğin ne zaman 
 | 0.18.5 | iPad / telefondan ekran paylaşımıyla yayın, `HOST=0.0.0.0`, `Host` uydurmaya karşı koruma |
 | 0.18.6 | `baslat.bat` güncelleme menüsü |
 | 0.18.7 | Bu belge (`docs/BAGLAM.md`) ve yeni oturum düzeni; belge testine sürüm denetimi |
+| 0.18.8 | Sürüm kuralı (PATCH / MINOR / MAJOR) belgelere yazıldı, CHANGELOG sırası testle denetleniyor |

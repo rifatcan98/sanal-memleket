@@ -11,6 +11,10 @@ En önemlileri:
 - Yönetim paneli ve API internete kapalı kalır (`src/server.js` → `isPublicPath`).
 - Eski köy kayıtları bozulmaz: yeni alan → `createState` + `migrate` + test.
 - Her değişiklikten sonra `npm test`; overlay'e dokunduysan `npm run test:overlay`.
+- Sürüm kuralı, her güncellemede istisnasız (`main`'deki sürümden tam bir adım):
+  PATCH `1.2.3` → `1.2.4` düzeltme ve küçük güncelleme · MINOR `1.2.3` → `1.3.0` yeni özellik,
+  PATCH `0`'a döner · MAJOR `1.2.3` → `2.0.0` büyük güncelleme, MINOR ve PATCH `0`'a döner
+  (MAJOR'dan önce kullanıcıya sor). Ayrıntı: CONTRIBUTING.md → Sürüm kuralı.
 - Sürüm (`package.json` + `package-lock.json`) + `CHANGELOG.md` + ilgili belge + `docs/BAGLAM.md`
   ("Güncel durum" ve "Sürüm geçmişi") güncellenir; `tests/docs.test.js` belge-kod uyumunu dener.
   Her şey Türkçe.

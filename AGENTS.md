@@ -3,6 +3,11 @@
 Bu dosya kod asistanları (Codex, Cursor, Copilot, Claude Code vb.) içindir. Ayrıntılar
 [CONTRIBUTING.md](CONTRIBUTING.md)'de; burada kısa ve kesin kurallar var.
 
+**Yeni oturuma [docs/BAGLAM.md](docs/BAGLAM.md) ile başla.** Güncel durum, mimari özeti, köy
+kaydının yapısı, overlay bölüm haritası ve öğrenilmiş tuzaklar orada. Depoyu baştan sona okuma:
+büyük dosyalarda (`overlay/app.js` ~4500, `admin/admin.js` ~1200 satır) `grep -n` ile ilgili
+fonksiyonu bulup yalnızca o aralığı oku; `CHANGELOG.md`'nin yalnızca en üstüne bak.
+
 ## Proje
 
 TikTok LIVE için kalıcı bir köy oyunu. İzleyicilerin yorum, beğeni ve hediyeleri köyü kurar.
@@ -13,6 +18,7 @@ Yayıncı teknik biri değil; Windows ve macOS'ta çalıştırıyor. Bütün met
 
 | Ne değiştireceksin | Önce oku |
 | --- | --- |
+| Her iş | `docs/BAGLAM.md` (işe göre okuma tablosu orada) |
 | Oyun kuralları, hediyeler, komutlar | `src/village.js`, `docs/MIMARI.md` → Oyun kuralları |
 | Sunucu, API, güvenlik | `src/server.js`, `tests/server.test.js` |
 | Overlay görünümü | `docs/MIMARI.md` → Overlay, `overlay/app.js`'in baş kısmı |
@@ -53,6 +59,9 @@ Geliştirirken gerçek köyü bozma: `DATA_FILE=data/gelistirme.json npm run dev
 - [ ] `npm test` geçiyor; overlay'e dokunduysan `npm run test:overlay` da.
 - [ ] Yeni kural ya da uç için test eklendi.
 - [ ] `package.json` ve `package-lock.json` sürümü artırıldı, `CHANGELOG.md`'nin en üstüne yazıldı.
+- [ ] `docs/BAGLAM.md` güncellendi: "Güncel durum" (sürüm, son işler), "Sürüm geçmişi" satırı;
+      yeni bir tuzak öğrenildiyse "Teknik tuzaklar", veri yapısı değiştiyse "Veri modeli".
+- [ ] Biten fikir `docs/GELISTIRME-NOTLARI.md`'den silindi, yeni fikir eklendi.
 - [ ] `main` dala birleştirildi; sürüm `main`'dekinden büyük (aynı anda açık PR'lar çakışmasın).
 - [ ] Davranış değiştiyse README / `docs/KURULUM.md` / `docs/MIMARI.md` güncellendi. Yeni görsel
       özellik README'nin "Görünüm" bölümüne, yeni uç / olay / adres parametresi `docs/MIMARI.md`'ye.

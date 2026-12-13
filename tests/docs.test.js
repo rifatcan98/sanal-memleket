@@ -5,7 +5,7 @@
  *
  * Belgelerde adı geçen fonksiyon, uç, olay ve adres parametreleri kodda gerçekten var mı;
  * koddaki her uç, olay, adres parametresi ve test dosyası belgede yazıyor mu; sürüm numarası
- * package.json, package-lock.json ve CHANGELOG.md'de aynı mı? Bu test kırılırsa kodu değil
+ * package.json, package-lock.json, CHANGELOG.md ve docs/BAGLAM.md'de aynı mı? Bu test kırılırsa kodu değil
  * ilgili belgeyi güncelleyin (ya da belgedeki eski adı düzeltin).
  */
 
@@ -35,7 +35,7 @@ function section(doc, heading) {
   return next < 0 ? rest : rest.slice(0, next);
 }
 
-test('sürüm package.json, package-lock.json ve CHANGELOG.md en üstünde aynı', () => {
+test('sürüm package.json, package-lock.json, CHANGELOG.md en üstü ve docs/BAGLAM.md\'de aynı', () => {
   const pkg = JSON.parse(read('package.json'));
   const lock = JSON.parse(read('package-lock.json'));
   assert.equal(lock.version, pkg.version, 'package-lock.json "version" eski: npm install çalıştırın ya da elle düzeltin');
@@ -43,6 +43,9 @@ test('sürüm package.json, package-lock.json ve CHANGELOG.md en üstünde aynı
   const top = read('CHANGELOG.md').match(/^## (\d+\.\d+\.\d+)/m);
   assert.ok(top, "CHANGELOG.md'de sürüm başlığı yok");
   assert.equal(top[1], pkg.version, "CHANGELOG.md'nin en üstündeki sürüm package.json ile aynı olmalı");
+  const baglam = read('docs/BAGLAM.md').match(/\*\*Güncel sürüm:\*\* (\d+\.\d+\.\d+)/);
+  assert.ok(baglam, 'docs/BAGLAM.md\'de "**Güncel sürüm:**" satırı yok');
+  assert.equal(baglam[1], pkg.version, 'docs/BAGLAM.md → "Güncel durum" bölümünü bu sürüme göre güncelleyin');
 });
 
 test("sunucudaki her uç docs/MIMARI.md'de yazıyor", () => {
@@ -82,7 +85,7 @@ test('belgelerde adı geçen kod tanımlayıcıları kodda var (silinen ya da ad
   const looksLikeCode = (w) => /[a-z][A-Z]|_|^[A-Z][A-Z0-9_]+$/.test(w);
   const ALLOW = new Set(['drawX', 'TIKTOK_SESSION_ID', 'TIKTOK_USERNAME', 'DATA_FILE', 'LICENSE']);
   const missing = [];
-  for (const doc of ['docs/MIMARI.md', 'AGENTS.md', 'CONTRIBUTING.md', 'README.md']) {
+  for (const doc of ['docs/MIMARI.md', 'docs/BAGLAM.md', 'AGENTS.md', 'CONTRIBUTING.md', 'README.md']) {
     for (const [, w] of read(doc).matchAll(/`([A-Za-z_][A-Za-z0-9_]{2,})(?:\(\))?`/g)) {
       if (looksLikeCode(w) && !ALLOW.has(w) && !SOURCE.includes(w)) missing.push(`${doc}: ${w}`);
     }

@@ -1,7 +1,9 @@
 # Claude Code talimatları
 
-Bu projenin yapay zeka talimatları [AGENTS.md](AGENTS.md) dosyasındadır; önce onu oku.
-Katkı kuralları için [CONTRIBUTING.md](CONTRIBUTING.md), kodun yapısı için [docs/MIMARI.md](docs/MIMARI.md).
+**Yeni oturumda önce [docs/BAGLAM.md](docs/BAGLAM.md)'yi oku.** Güncel durum, mimari özeti, veri
+yapısı, overlay bölüm haritası ve teknik tuzaklar orada; depoyu baştan sona okuma, yalnızca işin
+gerektirdiği dosya bölümünü aç (`grep -n` ile). Kesin kurallar [AGENTS.md](AGENTS.md)'de; ayrıntı
+gerekirse [docs/MIMARI.md](docs/MIMARI.md), süreç için [CONTRIBUTING.md](CONTRIBUTING.md).
 
 En önemlileri:
 
@@ -9,7 +11,8 @@ En önemlileri:
 - Yönetim paneli ve API internete kapalı kalır (`src/server.js` → `isPublicPath`).
 - Eski köy kayıtları bozulmaz: yeni alan → `createState` + `migrate` + test.
 - Her değişiklikten sonra `npm test`; overlay'e dokunduysan `npm run test:overlay`.
-- Sürüm (`package.json` + `package-lock.json`) + `CHANGELOG.md` + ilgili belge güncellenir;
-  `tests/docs.test.js` belge-kod uyumunu dener. Her şey Türkçe.
+- Sürüm (`package.json` + `package-lock.json`) + `CHANGELOG.md` + ilgili belge + `docs/BAGLAM.md`
+  ("Güncel durum" ve "Sürüm geçmişi") güncellenir; `tests/docs.test.js` belge-kod uyumunu dener.
+  Her şey Türkçe.
 - PR açmadan önce `main`'i birleştir, sürüm `main`'dekinden büyük olsun. Geçen PR otomatik birleşir.
 - Görünüm belirgin değiştiyse `npm run ekran-goruntuleri` ile README görüntülerini yenile.

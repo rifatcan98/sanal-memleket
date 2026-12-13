@@ -1,5 +1,20 @@
 # Değişiklik günlüğü
 
+## 0.18.7 — 2026-12-13 · Geliştirme bağlamı belgesi ve yeni oturum düzeni
+
+- **Yeni belge [docs/BAGLAM.md](docs/BAGLAM.md):** Her özellik ya da yama yeni bir yapay zeka
+  oturumuyla başladığı için depoyu baştan okumadan işe girilebilsin diye tek giriş noktası.
+  İçinde güncel durum, işe göre hangi dosyanın okunacağı, mimari özeti, köy kaydının (`state`),
+  snapshot'ın ve ayarların yapısı, overlay'in bölüm haritası (satır aralıklarıyla), öğrenilmiş
+  teknik tuzaklar, bitirme listesi ve sürüm geçmişinin tek satırlık özeti var.
+- **Belge testi:** `tests/docs.test.js` artık `docs/BAGLAM.md`'deki "Güncel sürüm" satırının
+  `package.json` ile aynı olduğunu ve belgede adı geçen kod adlarının kodda bulunduğunu da
+  deniyor; belge eskirse `npm test` kırılır.
+- **Kurallar ve belgeler:** CLAUDE.md, AGENTS.md ve CONTRIBUTING.md yeni oturumda önce
+  `docs/BAGLAM.md`'nin okunmasını ve her PR'da güncellenmesini istiyor. README'nin belge
+  tablosuna BAGLAM ve geliştirme notları eklendi. `docs/GELISTIRME-NOTLARI.md`'deki "geliştirme
+  askıda" notu kaldırıldı, fikir listesi güncellendi. Oyunda değişiklik yok.
+
 ## 0.18.6 — 2026-12-13 · `baslat.bat` ile tek tıkla güncelleme
 
 - **Menü:** `baslat.bat`'a çift tıklayınca **[1] Köyü başlat**, **[2] Oyunu güncelle**,

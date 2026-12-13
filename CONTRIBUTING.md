@@ -2,6 +2,8 @@
 
 Sanal Memleket'te geliştirme yapmak isteyen herkes (insan ya da yapay zeka) için kısa rehber.
 Önce [README](README.md)'yi, kod için [Nasıl çalışır?](docs/MIMARI.md) belgesini okuyun.
+Kısa bir başlangıç ve projenin güncel durumu için [Geliştirme bağlamı](docs/BAGLAM.md) yeterlidir
+(yapay zeka oturumları her işe bununla başlar).
 
 ## Geliştirme ortamı
 
@@ -82,7 +84,9 @@ Her birleştirilen değişiklikte:
 
 1. `package.json`'daki sürümü artırın (yeni özellik: `0.x.0`, düzeltme: `0.x.y`).
    `package-lock.json`'daki iki `version` satırı da aynı olmalı (`npm install` kendisi düzeltir).
-2. [CHANGELOG.md](CHANGELOG.md)'nin en üstüne ne değiştiğini yayıncının anlayacağı dille yazın.
+2. [CHANGELOG.md](CHANGELOG.md)'nin en üstüne ne değiştiğini yayıncının anlayacağı dille yazın;
+   [docs/BAGLAM.md](docs/BAGLAM.md)'nin "Güncel durum" ve "Sürüm geçmişi" bölümlerini de
+   güncelleyin (sürüm satırını `tests/docs.test.js` denetler).
    Sürüm `main`'dekinden büyük olmalı: PR açmadan önce `main`'i dalınıza birleştirin. Aynı anda
    iki PR aynı sürüm numarasını alırsa ikincisi çakışır ve otomatik birleşmez; sonra açılanın
    sürümünü bir artırın.
@@ -92,6 +96,8 @@ Her birleştirilen değişiklikte:
    - Kurulum, yayın, sorun giderme: [docs/KURULUM.md](docs/KURULUM.md)
    - Kod, olaylar, API: [docs/MIMARI.md](docs/MIMARI.md)
    - İnternete açma: [docs/INTERNET.md](docs/INTERNET.md)
+   - Veri yapısı, yeni tuzak ya da dersler: [docs/BAGLAM.md](docs/BAGLAM.md)
+   - Yapılan / yeni fikirler: [docs/GELISTIRME-NOTLARI.md](docs/GELISTIRME-NOTLARI.md)
 
 ## Dal ve PR düzeni
 

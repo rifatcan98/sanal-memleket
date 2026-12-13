@@ -4,6 +4,9 @@ Sanal Memleket bağımlılıksız bir Node.js sunucusudur. TikTok'tan (ya da tes
 yorum, beğeni ve hediyeleri köy kurallarına göre işler, sonucu dosyaya kaydeder ve
 overlay'e canlı olarak gönderir.
 
+> Kısa özet, güncel durum, köy kaydının yapısı ve öğrenilmiş tuzaklar için önce
+> [Geliştirme bağlamı](BAGLAM.md)'na bakın; bu belge ayrıntılı başvuru kaynağıdır.
+
 ```mermaid
 flowchart LR
   TT[TikTok LIVE] -->|tiktok-live-connector| SRC[src/sources/tiktok.js<br/>olayları tek biçime çevirir]
@@ -345,7 +348,7 @@ npm.cmd run test:overlay
 | `tests/server.test.js` | Tünelden gelen isteklerin yalnızca overlay'e erişebildiği, bozuk istekler, kopan canlı akış, `/overlay/poll` |
 | `tests/store.test.js` | Kaydın atomik yazılması, günlük yedek, Windows dosya kilidi (`EPERM`) durumları |
 | `tests/baslat.test.js` | `baslat.bat` metin olarak denetlenir (CI Linux'ta): CRLF ve ASCII, eksik etiket, blok içinde kaçırılmamış parantez, menünün kendiliğinden başlatması, güncellemenin geçici kopyadan yapılması, yıkıcı git komutu olmaması |
-| `tests/docs.test.js` | Belgeler kodla uyumlu mu: sürüm numaraları, API uçları, olaylar, adres parametreleri, test listesi, belgede adı geçen fonksiyonlar |
+| `tests/docs.test.js` | Belgeler kodla uyumlu mu: sürüm numaraları (`docs/BAGLAM.md` dahil), API uçları, olaylar, adres parametreleri, test listesi, belgede adı geçen fonksiyonlar |
 | `tests/overlay.smoke.mjs` | Overlay'i gerçek tarayıcıda (Playwright) açıp JS hatası olmadığını ve iPad / telefon ekranında sahnenin taşmadan sığdığını kontrol eder; Playwright yoksa yerelde atlanır, `CI=true` iken başarısız olur |
 
 Görünüm ve panel ayrıca elle (panelin senaryolarıyla, farklı saat, mevsim ve havada) kontrol edilir.
@@ -354,5 +357,6 @@ geçen PR otomatik birleştirilir (`pr-otomatik-birlestir.yml`).
 
 `tests/docs.test.js` kırılırsa kodu değil belgeyi düzeltin: yeni uç, olay, adres parametresi ya da
 test dosyası eklediyseniz bu belgeye yazın; bir fonksiyonu silip adını değiştirdiyseniz belgede de
-değiştirin; sürümü artırdıysanız `package-lock.json`'daki iki `version` satırını da güncelleyin.
+değiştirin; sürümü artırdıysanız `package-lock.json`'daki iki `version` satırını ve
+`docs/BAGLAM.md`'deki "Güncel sürüm" satırını da güncelleyin.
 Katkı kuralları için [CONTRIBUTING.md](../CONTRIBUTING.md).

@@ -1,5 +1,22 @@
 # Değişiklik günlüğü
 
+## 0.18.6 — 2026-12-13 · `baslat.bat` ile tek tıkla güncelleme
+
+- **Menü:** `baslat.bat`'a çift tıklayınca **[1] Köyü başlat**, **[2] Oyunu güncelle**,
+  **[3] Oyunu ve tüm paketleri güncelle**, **[4] Çıkış** seçenekleri çıkıyor. Tuşa basılmazsa
+  15 saniye sonra köy eskisi gibi kendiliğinden başlıyor.
+- **Güncelleme:** **2** `git pull` + `npm install`, **3** buna ek olarak `npm update` (TikTok
+  bağlantı paketi dahil) yapıyor; eski ve yeni sürüm numarasını yazıyor. CMD ya da PowerShell'e
+  komut yazmak gerekmiyor.
+- **Güvenli:** Güncelleme `baslat.bat`'ı değiştirse de pencere bozulmuyor (güncelleme dosyanın
+  geçici bir kopyasından yapılıyor). `package-lock.json` çakışması kendiliğinden çözülüyor; elle
+  değiştirilmiş dosyalar sorulmadan silinmiyor (`git stash` ile kenara konuyor). Köy açıkken
+  güncelleme yapılmıyor; köy zaten açıksa **1** yalnızca paneli açıyor.
+- **Test:** `tests/baslat.test.js` dosyayı metin olarak denetliyor (eksik etiket, blok içinde
+  parantez, Türkçe karakter, CRLF). Dosya gerçek Windows'ta henüz denenmedi.
+- Bu sürüme bir kez elle güncellemek gerekiyor ([docs/KURULUM.md](docs/KURULUM.md) → Güncelleme);
+  sonraki güncellemeler menüden yapılır.
+
 ## 0.18.5 — 2026-12-13 · iPad'den ekran paylaşımıyla yayın
 
 - **iPad / telefonda köy ekrana sığıyor:** iPad ve telefon tarayıcıları 1080 px'lik sahne yüzünden

@@ -61,6 +61,8 @@ böyle tutun.
 2. Projeyi indirin (`git clone https://github.com/rifatcan98/sanal-memleket.git` ya da **Code → Download ZIP**).
 3. Klasördeki **`baslat.bat`** dosyasına çift tıklayın. Paketler kurulur, sunucu başlar,
    yönetim paneli tarayıcıda açılır.
+4. Güncellemek için yine **`baslat.bat`**: açılan menüde **2** oyunu, **3** oyunu ve bütün paketleri
+   günceller. Komut yazmanız gerekmez.
 
 Ayrıntılar ve sorun giderme için [kurulum kılavuzuna](docs/KURULUM.md) bakın.
 
@@ -317,7 +319,7 @@ tests/                 Testler (npm test, npm run test:overlay)
 scripts/               Yardımcı betikler (README ekran görüntüleri)
 docs/                  Kurulum kılavuzu, mimari, konsept, ekran görüntüleri
 .github/workflows/     GitHub'da PR kontrolleri ve otomatik birleştirme
-baslat.bat             Windows'ta çift tıklayarak başlatma
+baslat.bat             Windows'ta çift tıklayarak başlatma ve güncelleme menüsü
 CHANGELOG.md           Değişiklik günlüğü
 CONTRIBUTING.md        Katkı rehberi
 AGENTS.md, CLAUDE.md   Yapay zeka kod asistanları için talimatlar

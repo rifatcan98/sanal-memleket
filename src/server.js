@@ -2,6 +2,7 @@
 
 const http = require('node:http');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { Store } = require('./store');
 const { Game } = require('./game');
@@ -82,11 +83,21 @@ function serveStatic(req, res, urlPath) {
 
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
 
+/** Bağlantı bu bilgisayarın kendisinden mi (127.x, ::1)? Soket bilgisi yoksa yerel sayılır. */
+function isLoopback(address) {
+  if (!address) return true;
+  const a = String(address).replace(/^::ffff:/, '');
+  return a === '::1' || /^127\./.test(a);
+}
+
 /**
- * İstek internetten mi geliyor? (Cloudflare Tunnel gibi bir tünel ya da ters vekil üzerinden.)
- * Tüneller kendi başlıklarını ekler ve Host olarak dış alan adını iletir.
+ * İstek bu bilgisayarın dışından mı geliyor? (Cloudflare Tunnel gibi bir tünel ya da ters vekil
+ * üzerinden, ya da HOST=0.0.0.0 iken aynı Wi-Fi'deki iPad / telefondan.)
+ * Tüneller kendi başlıklarını ekler ve Host olarak dış alan adını iletir. Ağdaki başka bir cihaz
+ * Host başlığını "127.0.0.1" diye uydurabileceği için önce bağlantının geldiği adrese bakılır.
  */
 function isRemote(req) {
+  if (!isLoopback(req.socket && req.socket.remoteAddress)) return true;
   const h = req.headers;
   if (h['cf-connecting-ip'] || h['cf-ray'] || h['x-forwarded-for'] || h['x-forwarded-host'] || h.forwarded) return true;
   const host = String(h.host || '').toLowerCase().replace(/:\d+$/, '');
@@ -323,6 +334,15 @@ function parsePort(value) {
   return port;
 }
 
+/** HOST=0.0.0.0 iken aynı ağdaki cihazların açabileceği adresler (192.168.x.x gibi). */
+function lanAddresses(host) {
+  if (host !== '0.0.0.0' && host !== '::') return LOCAL_HOSTS.has(host) ? [] : [host];
+  return Object.values(os.networkInterfaces())
+    .flat()
+    .filter((n) => n && n.family === 'IPv4' && !n.internal)
+    .map((n) => n.address);
+}
+
 async function main() {
   const config = loadConfig();
   const host = process.env.HOST || '127.0.0.1';
@@ -332,8 +352,12 @@ async function main() {
 
   game.start();
   server.listen(port, host, () => {
-    console.log(`[sunucu] Overlay:        http://${host}:${port}/overlay/`);
-    console.log(`[sunucu] Yönetim paneli: http://${host}:${port}/admin/`);
+    const local = LOCAL_HOSTS.has(host) ? host : '127.0.0.1';
+    console.log(`[sunucu] Overlay:        http://${local}:${port}/overlay/`);
+    console.log(`[sunucu] Yönetim paneli: http://${local}:${port}/admin/`);
+    for (const ip of lanAddresses(host)) {
+      console.log(`[sunucu] iPad / telefon (aynı Wi-Fi): http://${ip}:${port}/overlay/`);
+    }
   });
 
   let tiktok = { stop() {} };
@@ -374,4 +398,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createServer, loadConfig, isRemote, isPublicPath };
+module.exports = { createServer, loadConfig, isRemote, isPublicPath, lanAddresses };

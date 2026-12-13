@@ -138,15 +138,69 @@ LIVE Studio "erişiminiz yok" diyorsa başka bir yayın programı bu engeli aşm
 hesap iznine bakar. Durumunuzu LIVE Studio'daki **CANLI Yayın erişimi** bölümünde görebilirsiniz.
 Hesap ya da "LIVE erişimi" satan kişi ve ajanslardan uzak durun; TikTok kurallarına aykırıdır.
 
-**Telefondan ekran paylaşımı:** Telefon uygulamasında **CANLI** düğmesi varsa köyü telefonun
-ekranından yayınlayabilirsiniz:
+**LIVE Studio açılmıyorsa:** TikTok uygulamasında **CANLI** düğmesi görünüyorsa köyü iPad'in ya
+da telefonun ekranından yayınlayabilirsiniz; bir sonraki bölüme bakın.
 
-1. Bilgisayarda sunucuyu ve [Cloudflare Tunnel](INTERNET.md)'ı çalıştırın.
-2. Telefonun tarayıcısında tünel adresini açın: `https://…/overlay/`.
-3. Otomatik kilidi kapatın, bildirimler yayına çıkmasın diye **Rahatsız Etme**'yi açın.
-4. TikTok'ta **CANLI → Mobil oyun / ekran paylaşımı** ile yayını başlatın ve tarayıcıya dönün.
+### iPad'den (ya da telefondan) ekran paylaşımıyla yayın
 
-Ses, telefonun ekran paylaşımı ayarlarına göre yayına gitmeyebilir.
+Oyun yine **bilgisayarda** çalışır, TikTok'u dinler ve köyü kaydeder. iPad yalnızca köyü ekranında
+gösterir; TikTok uygulaması da iPad'in ekranını yayına verir. İzleyicilerin yorum, beğeni ve
+hediyeleri bilgisayardaki sunucuya gelir (sunucu yayını kullanıcı adınızla dinler, yayının nereden
+yapıldığı fark etmez), köy de iPad'de anında değişir.
+
+> Ekran paylaşımı da hesabın canlı yayın iznine bağlıdır. TikTok uygulamasında **CANLI**
+> düğmesi ya da **Mobil oyun** seçeneği yoksa bu yol da açılmaz
+> ([Canlı yayın izni](#canlı-yayın-izni-yeni-hesaplar)). Menü adları sürüme ve ülkeye göre değişebilir.
+
+**1. Bilgisayar: iPad'in köyü açabilmesi**
+
+iPad ve bilgisayar **aynı Wi-Fi**'ye bağlı olsun. `.env` dosyasında `HOST` satırını değiştirin:
+
+```
+HOST=0.0.0.0
+```
+
+Sunucuyu yeniden başlatın (`baslat.bat` ya da `npm.cmd start`). Pencerede iPad'de açılacak adres yazar:
+
+```
+[sunucu] iPad / telefon (aynı Wi-Fi): http://192.168.1.23:3000/overlay/
+```
+
+- Windows Güvenlik Duvarı izin sorarsa **Özel ağlar**'ı işaretleyip izin verin (Genel ağları değil).
+- Aynı ağdaki cihazlara yalnızca köy açıktır. Yönetim paneli yine yalnızca bu bilgisayardan,
+  `http://127.0.0.1:3000/admin/` adresinden açılır; iPad'den `/admin/` açmaya çalışırsanız 403 görürsünüz.
+- Bu adres modem yeniden başlayınca değişebilir; her yayından önce sunucu penceresine bakın.
+- iPad başka bir ağdaysa (ör. mobil veri) Wi-Fi yerine [Cloudflare Tunnel](INTERNET.md) adresini
+  kullanın: `https://…/overlay/`.
+
+**2. iPad: köyü tam ekran açma**
+
+1. Safari'de sunucu penceresindeki adresi açın; köy görünmeli.
+2. **Paylaş** düğmesi (yukarı oklu kare) → **Ana Ekrana Ekle** → **Ekle**.
+3. Ana ekrandaki **Köy** simgesinden açın. Böylece adres çubuğu ve sekmeler olmadan tam ekran açılır.
+4. Sesin çıkması için köye bir kez dokunun. iPad'in sessiz modu kapalı, sesi açık olsun.
+
+iPad'in ekranı telefondan daha geniş olduğu için köyün iki yanında koyu şeritler kalır; bu normaldir,
+köy dikey (9:16) çizilir.
+
+**3. iPad ayarları (yayından önce bir kez)**
+
+- **Ayarlar → Ekran ve Parlaklık → Otomatik Kilit → Hiçbir Zaman**: ekran kararmasın.
+- **Denetim Merkezi → Odak → Rahatsız Etme**: bildirimler yayına çıkmasın.
+- **Denetim Merkezi → Yön kilidi**: iPad'i dik tutup kilitleyin.
+- iPad'i şarja takın; yayın ve ekran paylaşımı pili hızlı bitirir.
+
+**4. TikTok'ta yayını başlatma**
+
+1. TikTok uygulamasında **+ → CANLI → Mobil oyun** (ekran paylaşımı) seçin, başlığı yazın.
+2. **CANLI yayına geç** → iOS'un **Yayını Başlat** penceresi açılır. Mikrofonla konuşacaksanız
+   bu pencerede **Mikrofon**'u açın.
+3. Geri sayım bitince ana ekrana dönün ve **Köy** simgesine dokunun. Artık izleyiciler köyü görür.
+4. Yayını bitirmek için ekranın üstündeki kırmızı kayıt simgesine ya da TikTok uygulamasına dönüp
+   **Bitir**'e dokunun.
+
+Yayın sırasında TikTok uygulamasına geçerseniz izleyiciler o ekranı görebilir. Yorumları ve
+hediyeleri bilgisayardaki yönetim panelinin **olay günlüğünden** ya da başka bir telefondan izleyin.
 
 ## 6. Overlay'i yayına ekleme
 
@@ -274,6 +328,9 @@ Yayını hangi bilgisayardan yapacaksanız köyü orada büyütün.
 | TikTok'a bağlanmıyor | Canlı yayında olduğunuzdan ve kullanıcı adının `@` olmadan yazıldığından emin olun. Bazı hesaplarda `.env` içine `TIKTOK_SESSION_ID` gerekebilir (bu değer hesabınıza erişim sağlar, kimseyle paylaşmayın). Paketi güncelleyin: `npm.cmd update tiktok-live-connector`. |
 | LIVE Studio "Doğru URL'yi girin" diyor | Yerel adres kabul edilmiyor. [Cloudflare Tunnel](INTERNET.md) ile `https://` adres kullanın ya da pencere yakalama kullanın ([6. bölüm](#6-overlayi-yayına-ekleme)). |
 | LIVE Studio yayına izin vermiyor | Hesabın canlı yayın izni yok (yeni hesap, takipçi sayısı). Başka program bunu aşmaz; [Canlı yayın izni](#canlı-yayın-izni-yeni-hesaplar) bölümüne bakın. |
+| iPad'de köy adresi açılmıyor | iPad ve bilgisayar aynı Wi-Fi'de mi? `.env`'de `HOST=0.0.0.0` yazıp sunucuyu yeniden başlattınız mı? Windows Güvenlik Duvarı'nda Node.js'e **Özel ağlar** izni verin. Adres değişmiş olabilir: sunucu penceresindeki `iPad / telefon` satırına bakın ([ayrıntı](#ipadden-ya-da-telefondan-ekran-paylaşımıyla-yayın)). |
+| iPad'de ekran kararıyor | **Ayarlar → Ekran ve Parlaklık → Otomatik Kilit → Hiçbir Zaman**. |
+| iPad'de köyün sesi yok | Köye bir kez dokunun; iPad'in sessiz modunu kapatın. |
 | Tünel adresinde `/admin/` 403 veriyor | Doğru: panel internetten kapalıdır. Paneli bu bilgisayarda `http://127.0.0.1:3000/admin/` adresinden açın. |
 | Tünel penceresinde `stream … canceled` / `Request failed … /events` | Zararsız: bir tarayıcı sekmesi kapanınca ya da yenilenince canlı bağlantı kesilir. |
 | Telefonda / tünel adresinde başlık görünüyor ama köy boş, isimler gelmiyor | Sürüm 0.10.2 veya üstüne güncelleyin (`git pull`). Eski sürümlerde canlı akış tünelde takılıyordu; yeni sürüm akış gelmezse 6 sn içinde kendiliğinden sorgulama moduna geçer. |

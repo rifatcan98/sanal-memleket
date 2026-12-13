@@ -1,5 +1,23 @@
 # Değişiklik günlüğü
 
+## 0.18.5 — 2026-12-13 · iPad'den ekran paylaşımıyla yayın
+
+- **iPad / telefonda köy ekrana sığıyor:** iPad ve telefon tarayıcıları 1080 px'lik sahne yüzünden
+  ekran genişliğini olduğundan büyük bildiriyordu; köy sağa kayıp alttan ve sağdan kesiliyordu
+  (iPhone'da ekranın yaklaşık 2,5 katı). Sahne artık gerçek ekran ölçüsüyle sığdırılıyor
+  (`fitStage`). Bilgisayardaki OBS / LIVE Studio görüntüsü değişmedi.
+- **Aynı Wi-Fi'den açma:** `.env`'de `HOST=0.0.0.0` yazınca sunucu açılışta iPad'de açılacak
+  `http://192.168.…:3000/overlay/` adresini yazıyor; tünel gerekmiyor.
+- **Güvenlik:** Ağdaki başka bir cihaz `Host` başlığını `127.0.0.1` diye uydursa da yönetim paneline
+  ve API'ye ulaşamıyor; sunucu önce bağlantının geldiği adrese bakıyor (`isRemote`). Aynı ağdan
+  yalnızca köy açılır.
+- **Tam ekran ve ekran kararmaması:** Safari'de **Ana Ekrana Ekle** ile açılan köy adres çubuğu
+  olmadan tam ekran açılıyor; tarayıcı izin verirse (`https` adres) ekranın kararmaması isteniyor.
+- **Kılavuz:** [docs/KURULUM.md](docs/KURULUM.md) → "iPad'den (ya da telefondan) ekran paylaşımıyla
+  yayın" bölümü adım adım yazıldı; sorun giderme tablosuna iPad satırları eklendi.
+- **Test:** Overlay testi iPad ve iPhone ekranında sahnenin taştığını yakalıyor; sunucu testi uydurma
+  `Host` başlığını deniyor.
+
 ## 0.18.4 — 2026-12-11 · TikTok bağlantı paketi güncellendi
 
 - **TikTok bağlantısı:** `tiktok-live-connector` paketi 2.5.0 → 2.6.0 sürümüne güncellendi

@@ -1,6 +1,6 @@
 // Overlay duman testi: sunucuyu geçici bir kayıt dosyasıyla başlatır, overlay'i
 // gerçek bir tarayıcıda açar, birkaç sahte olay gönderir ve sayfada JavaScript
-// hatası olmadığını kontrol eder.
+// hatası olmadığını kontrol eder. iPad ve telefon ekranında sahnenin sığdığını da dener.
 //
 // Çalıştırma: npm run test:overlay
 // Playwright kurulu değilse test atlanır (çıkış kodu 0). GitHub Actions'ta (CI=true) atlanmaz:
@@ -136,6 +136,24 @@ async function main() {
 
     await sleep(1000);
     for (const page of pages) await page.close();
+
+    // iPad / telefondan ekran paylaşımı: sahne ekrana tam sığmalı, taşmamalı.
+    for (const name of ['iPad (gen 7)', 'iPhone 13']) {
+      const page = await browser.newPage({ ...playwright.devices[name] });
+      page.on('pageerror', (err) => errors.push(`${name} pageerror: ${err.stack || err.message}`));
+      await page.goto(`${base}/overlay/?saat=12`, { waitUntil: 'load' });
+      await sleep(300);
+      const fit = await page.evaluate(() => {
+        const r = document.getElementById('stage').getBoundingClientRect();
+        const W = document.documentElement.clientWidth;
+        const H = document.documentElement.clientHeight;
+        return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, W, H };
+      });
+      const inside = fit.left >= -1 && fit.top >= -1 && fit.right <= fit.W + 1 && fit.bottom <= fit.H + 1;
+      const fills = Math.abs(fit.bottom - fit.top - fit.H) < 2 || Math.abs(fit.right - fit.left - fit.W) < 2;
+      if (!inside || !fills) errors.push(`${name}: sahne ekrana sığmıyor ${JSON.stringify(fit)}`);
+      await page.close();
+    }
   } finally {
     if (browser) await browser.close();
     child.kill('SIGTERM');
@@ -149,7 +167,7 @@ async function main() {
     if (serverLog) console.error('--- sunucu çıktısı ---\n' + serverLog);
     return 1;
   }
-  console.log(`[overlay-smoke] Tamam: ${PAGES.join(', ')} hatasız çalıştı.`);
+  console.log(`[overlay-smoke] Tamam: ${PAGES.join(', ')} hatasız çalıştı; iPad ve telefonda sahne ekrana sığıyor.`);
   return 0;
 }
 

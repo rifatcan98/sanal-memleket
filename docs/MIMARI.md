@@ -348,7 +348,7 @@ npm.cmd run test:overlay
 | `tests/server.test.js` | Tünelden gelen isteklerin yalnızca overlay'e erişebildiği, bozuk istekler, kopan canlı akış, `/overlay/poll` |
 | `tests/store.test.js` | Kaydın atomik yazılması, günlük yedek, Windows dosya kilidi (`EPERM`) durumları |
 | `tests/baslat.test.js` | `baslat.bat` metin olarak denetlenir (CI Linux'ta): CRLF ve ASCII, eksik etiket, blok içinde kaçırılmamış parantez, menünün kendiliğinden başlatması, güncellemenin geçici kopyadan yapılması, yıkıcı git komutu olmaması |
-| `tests/docs.test.js` | Belgeler kodla uyumlu mu: sürüm numaraları (`docs/BAGLAM.md` dahil), API uçları, olaylar, adres parametreleri, test listesi, belgede adı geçen fonksiyonlar |
+| `tests/docs.test.js` | Belgeler kodla uyumlu mu: sürüm numaraları (`docs/BAGLAM.md` dahil) ve sürüm kuralına göre artışları, API uçları, olaylar, adres parametreleri, test listesi, belgede adı geçen fonksiyonlar |
 | `tests/overlay.smoke.mjs` | Overlay'i gerçek tarayıcıda (Playwright) açıp JS hatası olmadığını ve iPad / telefon ekranında sahnenin taşmadan sığdığını kontrol eder; Playwright yoksa yerelde atlanır, `CI=true` iken başarısız olur |
 
 Görünüm ve panel ayrıca elle (panelin senaryolarıyla, farklı saat, mevsim ve havada) kontrol edilir.

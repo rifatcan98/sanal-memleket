@@ -48,6 +48,25 @@ test('sürüm package.json, package-lock.json, CHANGELOG.md en üstü ve docs/BA
   assert.equal(baglam[1], pkg.version, 'docs/BAGLAM.md → "Güncel durum" bölümünü bu sürüme göre güncelleyin');
 });
 
+test('sürüm numaraları kurala göre artıyor (PATCH / MINOR / MAJOR, atlama yok)', () => {
+  // Kural (CONTRIBUTING.md → Sürüm ve belgeler): her sürüm bir öncekinden tam bir adım ileride.
+  //   PATCH 1.2.3 → 1.2.4 · MINOR 1.2.3 → 1.3.0 · MAJOR 1.2.3 → 2.0.0
+  const versions = [...read('CHANGELOG.md').matchAll(/^## (\d+)\.(\d+)\.(\d+)\b/gm)]
+    .map((m) => m.slice(1, 4).map(Number))
+    .reverse(); // en eskiden en yeniye
+  assert.ok(versions.length > 1);
+  for (let i = 1; i < versions.length; i++) {
+    const [a, b, c] = versions[i - 1];
+    const next = versions[i].join('.');
+    const allowed = [`${a}.${b}.${c + 1}`, `${a}.${b + 1}.0`, `${a + 1}.0.0`];
+    assert.ok(
+      allowed.includes(next),
+      `CHANGELOG.md: ${a}.${b}.${c} → ${next} geçersiz. Olabilecekler: ${allowed[0]} (PATCH), ` +
+        `${allowed[1]} (MINOR), ${allowed[2]} (MAJOR)`,
+    );
+  }
+});
+
 test("sunucudaki her uç docs/MIMARI.md'de yazıyor", () => {
   const routes = [...new Set(SERVER.match(/'(?:GET|POST) \/[^']+'/g).map((r) => r.slice(1, -1)))];
   assert.ok(routes.length > 10);

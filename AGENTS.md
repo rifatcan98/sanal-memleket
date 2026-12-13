@@ -53,12 +53,19 @@ Geliştirirken gerçek köyü bozma: `DATA_FILE=data/gelistirme.json npm run dev
 8. **Ücretsiz ev / yayıncı işlemleri** haftalık sıralamaya ve muhtarlığa elmas eklemez.
 9. **Gizli bilgi yazma:** `.env`, `data/`, `config/local.json` git'e girmez; `TIKTOK_SESSION_ID` asla.
 10. **Türkçe yaz:** arayüz metni, yorumlar, belgeler, commit mesajları.
+11. **Sürüm kuralı, her güncellemede istisnasız** (`main`'deki sürümden tam bir adım):
+    - PATCH `1.2.3` → `1.2.4`: düzeltmeler ve küçük güncellemeler.
+    - MINOR `1.2.3` → `1.3.0`: orta boy güncellemeler (yeni özellikler); PATCH `0`'a döner.
+    - MAJOR `1.2.3` → `2.0.0`: büyük güncellemeler; MINOR ve PATCH `0`'a döner. Önce kullanıcıya sor.
+
+    Ayrıntı: CONTRIBUTING.md → Sürüm kuralı. `tests/docs.test.js` CHANGELOG'daki sırayı denetler.
 
 ## Bir değişikliği bitirmeden önce
 
 - [ ] `npm test` geçiyor; overlay'e dokunduysan `npm run test:overlay` da.
 - [ ] Yeni kural ya da uç için test eklendi.
-- [ ] `package.json` ve `package-lock.json` sürümü artırıldı, `CHANGELOG.md`'nin en üstüne yazıldı.
+- [ ] `package.json` ve `package-lock.json` sürümü **sürüm kuralına** göre artırıldı,
+      `CHANGELOG.md`'nin en üstüne yazıldı.
 - [ ] `docs/BAGLAM.md` güncellendi: "Güncel durum" (sürüm, son işler), "Sürüm geçmişi" satırı;
       yeni bir tuzak öğrenildiyse "Teknik tuzaklar", veri yapısı değiştiyse "Veri modeli".
 - [ ] Biten fikir `docs/GELISTIRME-NOTLARI.md`'den silindi, yeni fikir eklendi.

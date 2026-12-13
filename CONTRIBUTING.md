@@ -82,14 +82,14 @@ Bu kurallar kodda tek bir yerde yazmaz ama bozulursa yayın, hesap ya da izleyic
 
 Her birleştirilen değişiklikte:
 
-1. `package.json`'daki sürümü artırın (yeni özellik: `0.x.0`, düzeltme: `0.x.y`).
+1. `package.json`'daki sürümü aşağıdaki **sürüm kuralına** göre artırın.
    `package-lock.json`'daki iki `version` satırı da aynı olmalı (`npm install` kendisi düzeltir).
 2. [CHANGELOG.md](CHANGELOG.md)'nin en üstüne ne değiştiğini yayıncının anlayacağı dille yazın;
    [docs/BAGLAM.md](docs/BAGLAM.md)'nin "Güncel durum" ve "Sürüm geçmişi" bölümlerini de
    güncelleyin (sürüm satırını `tests/docs.test.js` denetler).
    Sürüm `main`'dekinden büyük olmalı: PR açmadan önce `main`'i dalınıza birleştirin. Aynı anda
    iki PR aynı sürüm numarasını alırsa ikincisi çakışır ve otomatik birleşmez; sonra açılanın
-   sürümünü bir artırın.
+   sürümünü `main`'deki yeni sürümden, aynı kuralla yeniden hesaplayın.
 3. Davranış değiştiyse ilgili belgeyi güncelleyin:
    - Oynanış, ayarlar, panel, görünüm: [README](README.md) (yeni görsel özellikler README'nin
      **Görünüm** bölümüne de kısaca yazılır)
@@ -98,6 +98,25 @@ Her birleştirilen değişiklikte:
    - İnternete açma: [docs/INTERNET.md](docs/INTERNET.md)
    - Veri yapısı, yeni tuzak ya da dersler: [docs/BAGLAM.md](docs/BAGLAM.md)
    - Yapılan / yeni fikirler: [docs/GELISTIRME-NOTLARI.md](docs/GELISTIRME-NOTLARI.md)
+
+### Sürüm kuralı (her güncellemede, istisnasız)
+
+Sürüm `MAJOR.MINOR.PATCH` biçimindedir ve her güncellemede `main`'deki sürümden **tam bir adım**
+artar; numara atlanmaz, geri gidilmez:
+
+| Adım | Örnek | Ne zaman |
+| --- | --- | --- |
+| **PATCH** | `1.2.3` → `1.2.4` | Düzeltmeler ve küçük güncellemeler (hata düzeltme, belge, paket güncelleme, küçük ayar) |
+| **MINOR** | `1.2.3` → `1.3.0` | Orta boy güncellemeler, yeni özellikler; PATCH `0`'a döner |
+| **MAJOR** | `1.2.3` → `2.0.0` | Büyük güncellemeler; MINOR ve PATCH `0`'a döner |
+
+- Kararsız kalırsanız küçük olanı değil, değişikliğin gerçek boyutunu seçin: yeni bir oynanış
+  özelliği, komut, bina ya da panel aracı en az MINOR'dur.
+- MAJOR'a geçiş (ör. `0.x` → `1.0.0`) yalnızca proje sahibinin kararıyla yapılır; yapay zeka
+  asistanları MAJOR artırmadan önce sorar.
+- Bir PR'da bir kez artırılır; aynı PR'a sonradan eklenen commit'ler sürümü yeniden artırmaz.
+- `tests/docs.test.js`, CHANGELOG'daki ardışık her sürümün bu üç adımdan biri olduğunu denetler;
+  kurala uymayan sürüm `npm test`'i kırar.
 
 ## Dal ve PR düzeni
 

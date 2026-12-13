@@ -10,7 +10,7 @@
 1. `member` ve takip / paylaşım olaylarını bağlamak (küçük iş, büyük etki)
 2. 100 evden sonraki kilometre taşları
 3. Panelden timelapse video
-4. CI'da sürüm artırma kontrolü ve performans bütçesi testi
+4. CI'da `main`'e göre sürüm artırma kontrolü ve performans bütçesi testi
 
 ## 1. Koddaki boşluklar
 

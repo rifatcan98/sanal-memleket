@@ -1,5 +1,16 @@
 # Değişiklik günlüğü
 
+## 0.18.8 — 2026-12-13 · Sürüm numarası kuralı
+
+- **Sürüm kuralı:** Bundan sonra her güncellemede sürüm, bir önceki sürümden tam bir adım artıyor:
+  - **PATCH** `1.2.3` → `1.2.4`: düzeltmeler ve küçük güncellemeler.
+  - **MINOR** `1.2.3` → `1.3.0`: orta boy güncellemeler, yeni özellikler; PATCH `0`'a döner.
+  - **MAJOR** `1.2.3` → `2.0.0`: büyük güncellemeler; MINOR ve PATCH `0`'a döner.
+- Kural CONTRIBUTING.md (→ Sürüm kuralı), AGENTS.md, CLAUDE.md ve `docs/BAGLAM.md`'ye yazıldı.
+- **Test:** `tests/docs.test.js` CHANGELOG'daki ardışık her sürümün bu üç adımdan biri olduğunu
+  deniyor; numara atlanır ya da yanlış sıfırlanırsa `npm test` kırılır. Eski sürümlerin hepsi
+  kurala uyuyor. Oyunda değişiklik yok.
+
 ## 0.18.7 — 2026-12-13 · Geliştirme bağlamı belgesi ve yeni oturum düzeni
 
 - **Yeni belge [docs/BAGLAM.md](docs/BAGLAM.md):** Her özellik ya da yama yeni bir yapay zeka

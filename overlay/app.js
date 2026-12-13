@@ -19,6 +19,7 @@
  *   ?onbellek=0      bina önbelleğini kapatır (karşılaştırma ve sorun giderme için)
  *   ?sessiz=1        ses çıkarmaz (yönetim panelindeki önizleme bunu kullanır)
  *   ?kamera=sabit    durgun anlardaki yavaş kamera nefesini kapatır
+ *   ?komutlar=0      ara sıra çıkan komut tabelasını kapatır (?komutlar=hep sürekli gösterir)
  *
  * Normalde saat modu, gece karanlığı ve efektler yönetim panelinden ayarlanır
  * (snapshot.view). Adresteki ?saat bu ayarı yalnızca o sayfa için geçersiz kılar.
@@ -4220,6 +4221,7 @@
         if (e.free) toast(['Yayıncıdan hediye: ', { b: b.ownerNick }, e.level >= 3 ? ' artık konakta!' : ` evi ${e.level} katlı oldu!`], true, '🎁');
         else toast([{ b: b.ownerNick }, ` evini ${what}`], e.level >= 3, e.level >= 3 ? '🏡' : '⬆️');
         Sound.play('upgrade');
+        suggestTip('cati');
         break;
       }
       case 'goal_complete':
@@ -4252,6 +4254,7 @@
           toast([{ b: e.building.ownerNick }, ` ${LABEL[e.building.type] || e.label} yaptırdı`], BIG.has(e.building.type), EMOJI[e.building.type] || '🏠');
           Sound.play(BIG.has(e.building.type) ? 'fanfare' : 'building');
         }
+        if (e.building.type === 'ev' && e.building.owner !== '__koy') suggestTip('evim');
         break;
       case 'decor':
         newDecor.add(e.decor.id);
@@ -4265,6 +4268,7 @@
         Sound.play('join');
         batched('join', e.nick, (first, more) =>
           toast([{ b: first }, more ? ` ve ${more} kişi köye taşındı` : ' köye taşındı'], false, '👋'));
+        suggestTip('look');
         break;
       case 'grow':
         toast(['Köy büyüyor! Yeni arsalar açıldı'], true, '🚜');
@@ -4286,6 +4290,7 @@
       case 'muhtar':
         Sound.play('fanfare');
         banner(`Haftanın muhtarı: ${e.nick} 🎖️`, '"!isim Yeni Ad" yazıp köyün adını değiştirebilir');
+        suggestTip('isim');
         break;
       case 'rename':
         banner(`Köyün yeni adı: ${e.name}`, `Muhtar ${e.by} karar verdi`);
@@ -4453,15 +4458,74 @@
     }
   });
 
-  // Son yardım baloncuğu sırayla komutları hatırlatır.
-  const TIPS = ['🏠 !evim', '👋 !ben', '👩 !kadın · 👨 !erkek', '🎨 !çatı mavi'];
-  let tip = 0;
-  setInterval(() => {
+  // ---------- komut ipuçları ----------
+  // Yazılı komutlar iki yolla hatırlatılır: (1) yardım hapı (#tip-chip) komutu kısa açıklamasıyla
+  // sırayla gösterir; bir olay olunca o ana uyan komut öne alınır (yeni köylü → !kadın/!erkek,
+  // ev → !evim/!çatı, muhtar → !isim). (2) Komut tabelası (#komutlar) ara sıra bütün komutları
+  // açıklamalarıyla birkaç saniye gösterir; afiş ya da yayın özeti açıkken beklenir.
+  const TIPS = {
+    ben: '👋 !ben · köylünü bul',
+    look: '👩 !kadın · 👨 !erkek · köylünü seç',
+    evim: '🏠 !evim · evine git',
+    cati: '🎨 !çatı mavi · çatını boya',
+    isim: '🎖️ Muhtar: !isim Yeni Ad',
+  };
+  const TIP_ORDER = ['ben', 'look', 'evim', 'cati'];
+  const TIP_ROTATE_MS = 7000;
+  const TIP_HOLD_MS = 12000; // Olaya uyan ipucu bu kadar süre ekranda kalır.
+  const TIP_SAME_GAP_MS = 45000; // Aynı ipucu en erken bu kadar sonra yeniden öne alınır.
+  const BOARD_FIRST_MS = 40000; // Açılıştan sonra tabelanın ilk görünüşü.
+  const BOARD_EVERY_MS = 4 * 60 * 1000;
+  const BOARD_SHOW_MS = 12000;
+  let tipIdx = 0;
+  let tipHoldUntil = 0;
+  const tipLast = {};
+
+  function setTip(key, pulse) {
     const el = $('tip-chip');
     if (!el) return;
-    tip = (tip + 1) % TIPS.length;
-    el.textContent = TIPS[tip];
-  }, 7000);
+    el.textContent = TIPS[key];
+    if (pulse) {
+      el.classList.remove('pulse');
+      void el.offsetWidth; // Animasyonu yeniden başlat.
+      el.classList.add('pulse');
+    }
+  }
+
+  function suggestTip(key) {
+    const now = performance.now();
+    if (now - (tipLast[key] || -Infinity) < TIP_SAME_GAP_MS) return;
+    tipLast[key] = now;
+    tipHoldUntil = now + TIP_HOLD_MS;
+    setTip(key, true);
+  }
+
+  setInterval(() => {
+    if (performance.now() < tipHoldUntil) return;
+    tipIdx = (tipIdx + 1) % TIP_ORDER.length;
+    setTip(TIP_ORDER[tipIdx], false);
+  }, TIP_ROTATE_MS);
+  setTip(TIP_ORDER[0], false);
+
+  function showCommandBoard() {
+    const board = $('komutlar');
+    if (!board) return;
+    // Afiş ya da yayın özeti ekrandaysa tabela araya girmez; az sonra yeniden dener.
+    if (bannerBusy || $('summary').classList.contains('show')) {
+      setTimeout(showCommandBoard, 15000);
+      return;
+    }
+    board.classList.add('show');
+    setTimeout(() => board.classList.remove('show'), BOARD_SHOW_MS);
+  }
+  const boardParam = params.get('komutlar');
+  if (boardParam === 'hep') $('komutlar').classList.add('show');
+  else if (boardParam !== '0') {
+    setTimeout(() => {
+      showCommandBoard();
+      setInterval(showCommandBoard, BOARD_EVERY_MS);
+    }, BOARD_FIRST_MS);
+  }
 
   window.addEventListener('resize', () => {
     fitStage();

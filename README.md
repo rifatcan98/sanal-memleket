@@ -166,6 +166,9 @@ Sadece tek bir sayfada denemek için adrese saat de yazabilirsiniz (panel ayarı
   karşılaştırın: `http://127.0.0.1:3000/overlay/?onbellek=0`
 - Sessiz anlarda kamera köye doğru çok yavaş yaklaşıp uzaklaşır. Kamera hiç oynamasın
   isterseniz: `http://127.0.0.1:3000/overlay/?kamera=sabit`
+- Yazılı komutlar ekranda iki yerde hatırlatılır: başlığın altındaki ipucu hapı o ana uyan komutu
+  açıklamasıyla gösterir; **komut tabelası** da 4 dakikada bir bütün komutları 12 saniye gösterir.
+  Tabelayı kapatmak için `?komutlar=0`, sürekli göstermek için `?komutlar=hep`.
 
 Kalabalıkta ekran karışmasın diye köylünün adı yalnızca yorum yazdıktan ya da hediye
 gönderdikten sonraki 10 saniye görünür ve aynı anda en fazla 5 isim (en son yazanlar)

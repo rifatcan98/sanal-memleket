@@ -106,3 +106,9 @@ test('cloudflared kapanırsa yeniden açılır; sınırdan sonra "error"', async
   assert.equal(calls.length, 2 + MAX_RETRIES);
   t.stop();
 });
+
+test('cloudflared aynı parçada api adresini ve köy adresini yazarsa köy adresi alınır', () => {
+  const chunk = 'INF Requesting new quick Tunnel on https://api.trycloudflare.com/tunnel...\n'
+    + 'INF |  https://koy-adresi-burada-dort.trycloudflare.com  |\n';
+  assert.equal(parseTunnelUrl(chunk), 'https://koy-adresi-burada-dort.trycloudflare.com');
+});

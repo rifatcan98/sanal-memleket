@@ -99,9 +99,21 @@ function compareVersions(a, b) {
   return 0;
 }
 
+/**
+ * Sürüm dosyaları en sona yazılır: güncelleme yarıda kesilirse (elektrik, pencere kapatma)
+ * package.json eski sürümde kalır ve "Güncelle" yeniden denendiğinde yarım dosyalar tamamlanır.
+ */
+const SON_YAZILAN = ['package-lock.json', 'package.json'];
+
+/** Planı yazma sırasına dizer: önce oyun dosyaları, en sonda package-lock.json ve package.json. */
+function orderPlan(plan) {
+  const rank = (f) => SON_YAZILAN.indexOf(f.rel);
+  return [...plan].sort((a, b) => rank(a) - rank(b));
+}
+
 /** Planı klasöre yazar; yazılan dosya sayısını döndürür. */
 function writePlan(root, plan) {
-  for (const { rel, data, executable } of plan) {
+  for (const { rel, data, executable } of orderPlan(plan)) {
     const target = path.join(root, ...rel.split('/'));
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, data);
@@ -122,9 +134,12 @@ function applyZip(root, buf) {
   return { eski, yeni, durum: 'guncellendi' };
 }
 
+const INDIRME_SURESI_MS = 2 * 60 * 1000;
+
 async function main() {
   console.log('Yeni sürüm GitHub\'dan ZIP olarak indiriliyor...');
-  const res = await fetch(ZIP_URL);
+  // İnternet takılırsa sonsuza dek beklenmez (2 dakika).
+  const res = await fetch(ZIP_URL, { signal: AbortSignal.timeout(INDIRME_SURESI_MS) });
   if (!res.ok) throw new Error(`GitHub'dan indirilemedi (HTTP ${res.status}).`);
   const buf = Buffer.from(await res.arrayBuffer());
   const { eski, yeni, durum } = applyZip(ROOT, buf);
@@ -135,9 +150,10 @@ async function main() {
 
 if (require.main === module) {
   main().catch((err) => {
-    console.error(`Güncelleme yapılamadı: ${err.message}`);
+    const zaman = err && (err.name === 'TimeoutError' || err.name === 'AbortError');
+    console.error(`Güncelleme yapılamadı: ${zaman ? 'indirme 2 dakikada bitmedi, internet bağlantınızı kontrol edip yeniden deneyin.' : err.message}`);
     process.exitCode = 1;
   });
 }
 
-module.exports = { readZip, planFiles, compareVersions, applyZip, ZIP_URL };
+module.exports = { readZip, planFiles, orderPlan, writePlan, compareVersions, applyZip, ZIP_URL };

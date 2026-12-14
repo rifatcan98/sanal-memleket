@@ -9,8 +9,10 @@
 
 ## Güncel durum
 
-- **Güncel sürüm:** 0.22.1 (2026-12-13)
-- **Son işler:** 0.22.1 Mac Gatekeeper uyarısı (ZIP karantinası) çözümü belgelendi ·
+- **Güncel sürüm:** 0.22.2 (2026-12-14)
+- **Son işler:** 0.22.2 denetimde bulunan 32 sorunun düzeltmesi (TikTok eski olaylar, yedekten açılış,
+  yayın sayacının kendiliğinden sıfırlanması, panel onay kutuları, overlay yerleşimi, başlatıcılar) ·
+  0.22.1 Mac Gatekeeper uyarısı (ZIP karantinası) çözümü belgelendi ·
   0.22.0 Mac için çift tıklanan `baslat.command` ve Masaüstü uygulama simgesi ·
   0.21.0 TikTok 2.x kullanıcı adı (`displayId`) düzeltmesi, komut ipuçları ve tabelası ·
   0.20.1 dik tablette sahne ekranı doldurur, yatayda "dik çevirin" uyarısı ·
@@ -102,7 +104,7 @@ Panel (admin/) ─► POST /api/... ─► src/server.js ─┐
 | `totals` | `{ gifts, diamonds, comments }` |
 | `view` | `defaultView`: saat modu, gece karanlığı, `effects`, `season`, `weather`, `sound` |
 | `goal` | Haftalık ortak görev `{ likes, completed, doneWeek }` |
-| `session` | Yayın sayaçları (`newSession`): yorum, beğeni, hediye, bina, destekçi, `welcomed` |
+| `session` | Yayın sayaçları (`newSession`): yorum, beğeni, hediye, bina, destekçi, `welcomed`, `roomId` (TikTok odası), `lastAt` (son etkinlik; 12 saat ara → `autoSession` yeni yayın) |
 | `profiles` | `uid → { gender: 'e'\|'k', model: 1–6 }` (köylü ekrandan çıksa da kalır) |
 | `lastAutoClose` | `createState`'te yok; `Game.closeWeek` yazar |
 
@@ -191,6 +193,13 @@ senaryolar), `toggleSim` (otomatik yayın simülasyonu), `renderView`/`bindView`
   `--yan` ile ortalanır. Genişliğe bağlı önbellek anahtarına `STAGE_W` eklenir (tarla gibi).
 - **Güvenlik:** `isRemote` önce soket adresine bakar (`isLoopback`); `Host` başlığına güvenme.
   Yeni uç varsayılan kapalı; `tests/server.test.js` uzaktan erişimi dener.
+- **Yayın sayacı:** `Game.activity` her yorum / beğeni / hediyeden önce `autoSession` + `markSession`
+  çağırır; TikTok bağlanınca `Game.liveRoom(roomId)`. Panelde "Yeni Yayın Başlat" yine elle çalışır.
+- **Kayıt yükleme:** `migrate` bozuk alanları onarır ama yine de hata çıkarsa `Store.load` en yeni
+  sağlam yedeğe düşer. Yedek adı kayıt dosyasının adından gelir (`backupPrefix`).
+- **SSE:** `broadcast` `writableLength` 1 MB'ı geçen istemciyi kapatır (`MAX_SSE_BUFFER`), en çok
+  `MAX_SSE_CLIENTS`; overlay kaçırdığını `/overlay/poll`'dan alır.
+- **Panelde `alert` / `confirm` / `prompt` yok:** OBS'nin panel tarayıcısı engeller; `ask()` kullan.
 - **Windows kayıt kilidi:** `Store.replaceFile` `EPERM`/`EACCES`/`EBUSY`'de tekrar dener, sonra
   kopyalar. Kayıt hatası sunucuyu düşürmez.
 - **Türkçe harfler:** komut karşılaştırmasında `normalizeCommand` (`toLocaleLowerCase('tr')`);
@@ -266,3 +275,4 @@ Ayrıntı [CHANGELOG.md](../CHANGELOG.md)'de; burada hangi özelliğin ne zaman 
 | 0.21.0 | TikTok 2.x olaylarında kullanıcı adı `displayId`'den okunur, seri hediye `gift.type`; overlay komut ipuçları (`suggestTip`) ve komut tabelası (`#komutlar`, `?komutlar=`) |
 | 0.22.0 | Mac için `baslat.command` (çift tıklanan menü, Windows'takiyle aynı) ve Masaüstüne uygulama simgesi; ZIP güncellemesi çalıştırılabilir izni korur |
 | 0.22.1 | Mac Gatekeeper uyarısı: README / KURULUM'da Yine de Aç ve `xattr` adımı; `baslat.command` açılışta klasörün karantina işaretini kaldırır |
+| 0.22.2 | 32 sorun düzeltmesi: `processInitialData: false`, ESM için `import` yedeği, bozuk kayıtta yedekten açılış, `autoSession` (yeni oda / 12 saat), `safeCount`, sağlam `migrate`, SSE geri basıncı, SIGHUP kaydı, gecikmiş hafta kapanışı; panelde sayfa içi onay kutusu (`ask`); overlay'de dikey yazı sınırı; ZIP güncellemesinde `package.json` en son |

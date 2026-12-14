@@ -42,13 +42,88 @@
     try {
       const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) log('hata', `Hata: ${json.error || res.status}`);
+      if (!res.ok) {
+        log('hata', `Hata: ${json.error || res.status}`);
+        return { ...json, ok: false };
+      }
       return json;
     } catch (err) {
       log('hata', `Sunucuya ulaşılamadı: ${err.message}`);
-      return {};
+      return { ok: false, error: err.message };
     }
   }
+
+  // ---------- sayfa içi onay / bilgi kutusu ----------
+  // OBS'nin panel tarayıcısı alert / confirm / prompt pencerelerini engeller; bu yüzden onay ve
+  // kısa yazı girişi sayfanın içinde açılan küçük bir kutuyla sorulur. Promise döndürür:
+  // Tamam → true (girdi varsa yazılan metin), Vazgeç / Esc → null.
+  function ask({ title = 'Onay', text = '', input = null, okText = 'Tamam', cancelText = 'Vazgeç', danger = false } = {}) {
+    return new Promise((resolve) => {
+      const back = document.createElement('div');
+      back.className = 'ask-back';
+      const box = document.createElement('div');
+      box.className = 'ask-box';
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-modal', 'true');
+      const h = document.createElement('h3');
+      h.textContent = title;
+      box.append(h);
+      if (text) {
+        const p = document.createElement('p');
+        p.textContent = text;
+        box.append(p);
+      }
+      let field = null;
+      if (input !== null) {
+        field = document.createElement('input');
+        field.type = 'text';
+        field.value = input;
+        field.setAttribute('aria-label', title);
+        box.append(field);
+      }
+      const row = document.createElement('div');
+      row.className = 'row ask-actions';
+      const ok = document.createElement('button');
+      ok.type = 'button';
+      ok.className = danger ? 'danger' : 'primary';
+      ok.textContent = okText;
+      if (cancelText) {
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.textContent = cancelText;
+        cancel.addEventListener('click', () => done(null));
+        row.append(cancel);
+      }
+      row.append(ok);
+      box.append(row);
+      back.append(box);
+      const onKey = (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          done(null);
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          ok.click();
+        }
+      };
+      function done(value) {
+        back.remove();
+        document.removeEventListener('keydown', onKey, true);
+        resolve(value);
+      }
+      ok.addEventListener('click', () => done(field ? field.value : true));
+      back.addEventListener('click', (e) => { if (e.target === back) done(null); });
+      document.addEventListener('keydown', onKey, true);
+      document.body.append(back);
+      (field || ok).focus();
+      if (field) field.select();
+    });
+  }
+  const notice = (text) => ask({ title: 'Bilgi', text, cancelText: null });
+  const needViewer = () => notice('Önce listeden bir izleyici seçin.');
+
+  /** Panel çalışma modu: live (Canlı Yayın) · sim (Test & Simülasyon) · all (Tümü). */
+  const panelMode = () => (document.body && document.body.dataset.panelMode) || 'live';
 
   // ---------- izleyici listesi ----------
   const STORE_KEY = 'sm-test-izleyicileri';
@@ -100,9 +175,24 @@
         else map.set(v.uid, { uid: v.uid, nick: v.nick, inVillage: true });
         map.get(v.uid).gender = v.gender;
       }
+      // Ekrandan çıkmış (20 dk sessiz) ama köyde binası ya da bu hafta elmas desteği olan
+      // gerçek izleyiciler de listede kalır.
+      for (const b of snap.buildings) {
+        if (!b.owner || b.owner === '__koy') continue;
+        let e = map.get(b.owner);
+        if (!e) {
+          e = { uid: b.owner, nick: b.ownerNick || b.owner };
+          map.set(b.owner, e);
+        }
+        e.hasHome = true;
+      }
       for (const l of snap.leaderboard) {
-        const e = map.get(l.uid);
-        if (e) e.diamonds = l.diamonds;
+        let e = map.get(l.uid);
+        if (!e) {
+          e = { uid: l.uid, nick: l.nick || l.uid };
+          map.set(l.uid, e);
+        }
+        e.diamonds = l.diamonds;
       }
     }
     return [...map.values()];
@@ -132,7 +222,7 @@
       name.append(document.createElement('br'), uid);
       const badge = document.createElement('span');
       badge.className = 'badge';
-      badge.textContent = [v.gender === 'k' ? '👩' : v.gender === 'e' ? '👨' : '', v.inVillage ? '🏠' : '', v.diamonds ? `${v.diamonds}💎` : ''].filter(Boolean).join(' ');
+      badge.textContent = [v.gender === 'k' ? '👩' : v.gender === 'e' ? '👨' : '', v.hasHome ? '🏠' : '', v.inVillage ? '👋' : '', v.diamonds ? `${v.diamonds}💎` : ''].filter(Boolean).join(' ');
       row.append(name, badge);
       if (v.local) {
         const x = document.createElement('button');
@@ -160,8 +250,44 @@
     return colors[h % colors.length];
   }
 
+  /** Seçili izleyicinin evleri: "2 katlı ev · mavi çatı" ya da "Henüz evi yok". */
+  function homeText(uid) {
+    if (!snap) return '';
+    const own = snap.buildings.filter((b) => b.owner === uid);
+    const houses = own.filter((b) => b.type === 'ev').sort((a, b) => (b.level || 1) - (a.level || 1));
+    const others = own.length - houses.length;
+    const extra = others ? ` · ${others} başka yapı` : '';
+    if (!houses.length) return `Henüz evi yok${extra}`;
+    const top = houses[0];
+    const kat = `${top.level || 1} katlı`;
+    const head = houses.length > 1 ? `${houses.length} ev · en büyüğü ${kat}` : `${kat} ev`;
+    return `${head}${top.roofLabel ? ` · ${top.roofLabel} çatı` : ''}${extra}`;
+  }
+  const hasHouse = (uid) => Boolean(snap && snap.buildings.some((b) => b.owner === uid && b.type === 'ev'));
+
+  /** Seçili izleyici gerektiren düğmeler seçim yokken (çatı düğmeleri evi yokken) kapalı durur. */
+  function updateSelectionButtons() {
+    const none = !selected;
+    for (const id of ['make-muhtar', 'rename-quick', 'free-house', 'free-upgrade']) {
+      if ($(id)) $(id).disabled = none;
+    }
+    for (const b of document.querySelectorAll('#look-gender button, #look-models button')) b.disabled = none;
+    const noHouse = none || (snap ? !hasHouse(selected.uid) : false);
+    for (const b of document.querySelectorAll('#roof-colors button')) {
+      b.disabled = noHouse;
+      b.title = none ? 'Önce bir izleyici seçin' : noHouse ? 'Bu izleyicinin henüz evi yok' : '';
+    }
+  }
+
   function select(v) {
     selected = v ? { uid: v.uid, nick: v.nick } : null;
+    renderWho();
+    lookUi = null;
+    renderLook();
+    renderViewers();
+  }
+
+  function renderWho() {
     const who = $('who');
     who.replaceChildren();
     if (!selected) {
@@ -179,16 +305,23 @@
       const u = document.createElement('div');
       u.className = 'u';
       u.textContent = `@${selected.uid}`;
-      box.append(n, u);
+      const h = document.createElement('div');
+      h.className = 'h';
+      h.id = 'who-home';
+      h.textContent = homeText(selected.uid);
+      box.append(n, u, h);
       who.append(av, box);
     }
-    lookUi = null;
-    renderLook();
-    renderViewers();
+    updateSelectionButtons();
   }
 
   /** İşlemi yapacak izleyici: seçili olan ya da "rastgele" açıksa rastgele biri. */
   function actor() {
+    if (panelMode() === 'live') {
+      // Canlı yayında sahte izleyici üretilmez ve kendiliğinden seçilmez.
+      if (!selected) needViewer();
+      return selected;
+    }
     if ($('random-each').checked || !selected) {
       const all = allViewers();
       if (all.length === 0) return randomViewer();
@@ -226,8 +359,9 @@
       const b = document.createElement('button');
       b.textContent = `${i + 1}. ${name}`;
       b.classList.toggle('on', Boolean(cur && cur.gender === g && cur.model === i + 1));
+      b.disabled = !selected;
       b.addEventListener('click', () => {
-        if (!selected) return alert('Önce bir izleyici seçin.');
+        if (!selected) return needViewer();
         post('/api/villager/look', { ...selected, gender: g, model: i + 1 });
       });
       box.append(b);
@@ -237,18 +371,18 @@
   function bindLook() {
     for (const b of document.querySelectorAll('#look-gender button')) {
       b.addEventListener('click', () => {
-        if (!selected) return alert('Önce bir izleyici seçin.');
+        if (!selected) return needViewer();
         lookUi = b.dataset.gender;
         post('/api/villager/look', { ...selected, gender: b.dataset.gender || null });
         renderLook();
       });
     }
     $('free-house').addEventListener('click', () => {
-      if (!selected) return alert('Önce bir izleyici seçin.');
+      if (!selected) return needViewer();
       post('/api/house/give', { ...selected });
     });
     $('free-upgrade').addEventListener('click', () => {
-      if (!selected) return alert('Önce bir izleyici seçin.');
+      if (!selected) return needViewer();
       post('/api/house/give', { ...selected, upgrade: true });
     });
   }
@@ -426,38 +560,53 @@
       const sw = document.createElement('span');
       sw.className = 'swatch';
       sw.style.background = info.hex;
+      b.type = 'button';
       b.append(sw, info.label);
       b.addEventListener('click', () => {
-        if (!selected) return alert('Önce bir izleyici seçin.');
+        if (!selected) return needViewer();
         post('/api/house/roof', { ...selected, color: key });
       });
       box.append(b);
     }
     const resetBtn = document.createElement('button');
+    resetBtn.type = 'button';
     resetBtn.textContent = 'Varsayılan';
     resetBtn.addEventListener('click', () => {
-      if (!selected) return alert('Önce bir izleyici seçin.');
+      if (!selected) return needViewer();
       post('/api/house/roof', { ...selected, color: null });
     });
     box.append(resetBtn);
+    updateSelectionButtons();
   }
 
   // ---------- işlemler ----------
   async function comment(v, text) {
     const t = text.trim();
-    if (!t) return;
+    if (!v || !t) return;
     await post('/api/sim/chat', { uid: v.uid, nick: v.nick, text: t });
   }
 
+  // Panelden gönderilen beğeniler sayılır; canlı yayından gelenler yayın sayacındaki artıştan
+  // bunlar çıkarılarak bulunur (bkz. refreshSession).
+  let ownLikes = 0;
+  async function sendLikes(v, count) {
+    ownLikes += count;
+    const res = await post('/api/sim/like', { uid: v.uid, nick: v.nick, count });
+    if (!res.ok) ownLikes -= count;
+    return res;
+  }
+
   async function like(v, count) {
-    await post('/api/sim/like', { uid: v.uid, nick: v.nick, count });
-    log('begeni', `❤️ ${v.nick} ${count} beğeni gönderdi`);
+    if (!v) return;
+    const res = await sendLikes(v, count);
+    if (res.ok) log('begeni', `❤️ ${v.nick} ${count} beğeni gönderdi`);
   }
 
   async function gift(v, g, combo = 1) {
+    if (!v) return;
     const total = g.diamonds * combo;
-    await post('/api/sim/gift', { uid: v.uid, nick: v.nick, diamonds: total, giftName: g.name });
-    log('hediye', `${g.emoji || '🎁'} ${v.nick} → ${g.name}${combo > 1 ? ` ×${combo}` : ''} (${total} elmas)`);
+    const res = await post('/api/sim/gift', { uid: v.uid, nick: v.nick, diamonds: total, giftName: g.name });
+    if (res.ok) log('hediye', `${g.emoji || '🎁'} ${v.nick} → ${g.name}${combo > 1 ? ` ×${combo}` : ''} (${total} elmas)`);
   }
 
   function tierOf(diamonds) {
@@ -496,8 +645,6 @@
   let logPaused = false;
   function log(kind, text) {
     if (logPaused) return;
-    const filter = document.querySelector(`[data-f="${kind}"]`);
-    if (filter && !filter.checked) return;
     const el = document.createElement('div');
     el.className = kind;
     const time = document.createElement('span');
@@ -625,7 +772,7 @@
     const likesPerTick = rate('r-like') / 240;
     if (likesPerTick > 0 && Math.random() < Math.min(1, likesPerTick / 10)) {
       const n = Math.max(1, Math.round(10 + Math.random() * 15));
-      post('/api/sim/like', { ...any(), count: n });
+      sendLikes(any(), n);
       sim.counts.like += n;
     }
     if (Math.random() < p(rate('r-gift'))) {
@@ -721,7 +868,7 @@
           status('Bu haftanın ortak görevi zaten tamam (ya da kapalı).');
         } else {
           while (alive() && !snap.goal.done && i < 400) {
-            await post('/api/sim/like', { ...pick(vs), count: Math.ceil(snap.goal.target / 60) });
+            await sendLikes(pick(vs), Math.ceil(snap.goal.target / 60));
             i++;
             status(`Ortak görev %${Math.floor((snap.goal.current / snap.goal.target) * 100)}`);
             await sleep(60);
@@ -752,7 +899,7 @@
         let i = 0;
         const start = snap.harvests;
         while (alive() && snap.harvests === start && i < 500) {
-          await post('/api/sim/like', { ...pick(vs), count: 50 });
+          await sendLikes(pick(vs), 50);
           i++;
           status(`Ekin %${Math.round(snap.crop * 100)}`);
           await sleep(40);
@@ -781,8 +928,8 @@
       for (let i = 0; i < 5; i++) randomViewer();
       renderViewers();
     });
-    $('clear-viewers').addEventListener('click', () => {
-      if (!confirm('Test izleyici listesi temizlensin mi? (Köydeki binalar silinmez.)')) return;
+    $('clear-viewers').addEventListener('click', async () => {
+      if (!(await ask({ title: 'Listeyi temizle', text: 'Test izleyici listesi temizlensin mi? (Köydeki binalar silinmez.)', okText: 'Temizle' }))) return;
       roster = [];
       saveRoster();
       select(null);
@@ -816,12 +963,12 @@
     });
 
     $('make-muhtar').addEventListener('click', () => {
-      if (!selected) return alert('Önce bir izleyici seçin.');
+      if (!selected) return needViewer();
       post('/api/muhtar/set', selected);
     });
-    $('rename-quick').addEventListener('click', () => {
-      if (!selected) return alert('Önce bir izleyici seçin.');
-      const name = prompt('Köyün yeni adı:', 'Yeni Köy');
+    $('rename-quick').addEventListener('click', async () => {
+      if (!selected) return needViewer();
+      const name = await ask({ title: 'Köyün yeni adı', text: `${selected.nick} sohbete !isim komutunu yazacak.`, input: 'Yeni Köy', okText: 'Yazdır' });
       if (name) comment(selected, `${(config && config.chat.renameCommand) || '!isim'} ${name}`);
     });
 
@@ -830,13 +977,15 @@
     });
     $('reload-preview').addEventListener('click', () => { $('preview').src = $('preview').src; });
 
-    $('btn-week').addEventListener('click', () => {
-      if (confirm('Hafta kapatılsın ve en büyük destekçi muhtar ilan edilsin mi?')) post('/api/week/close');
+    $('btn-week').addEventListener('click', async () => {
+      if (await ask({ title: 'Haftayı kapat', text: 'Hafta kapatılsın ve en büyük destekçi muhtar ilan edilsin mi?', okText: 'Haftayı kapat' })) post('/api/week/close');
     });
     $('btn-dugun').addEventListener('click', () => post('/api/dugun/start'));
-    $('btn-reset').addEventListener('click', () => {
-      const answer = prompt('Tüm köy silinecek. Onaylamak için SIFIRLA yazın:');
-      if (answer === 'SIFIRLA') post('/api/reset', { confirm: 'SIFIRLA' });
+    $('btn-reset').addEventListener('click', async () => {
+      const answer = await ask({ title: 'Köyü sıfırla', text: 'Tüm köy silinecek, geri alınamaz. Onaylamak için SIFIRLA yazın:', input: '', okText: 'Sıfırla', danger: true });
+      if (answer === null) return;
+      if (answer.trim().toLocaleUpperCase('tr') === 'SIFIRLA') post('/api/reset', { confirm: 'SIFIRLA' });
+      else notice('SIFIRLA yazılmadığı için köy sıfırlanmadı.');
     });
 
     for (const k of ['chat', 'like', 'gift', 'join']) {
@@ -859,6 +1008,35 @@
       $('log-pause').textContent = logPaused ? 'Devam' : 'Duraklat';
     });
     $('log-clear').addEventListener('click', () => $('log').replaceChildren());
+    // Filtre kutucuğu ekrandaki eski satırları da gizler / gösterir.
+    for (const f of document.querySelectorAll('[data-f]')) {
+      const sync = () => $('log').classList.toggle(`hide-${f.dataset.f}`, !f.checked);
+      f.addEventListener('change', sync);
+      sync();
+    }
+
+    // Telefon önizlemesi küçültülebilir (dizüstü / telefonda yer kaplamasın).
+    const PREVIEW_KEY = 'sm_preview_hidden';
+    const setPreview = (hidden, persist) => {
+      $('preview-col').classList.toggle('collapsed', hidden);
+      $('preview-toggle').textContent = hidden ? 'Göster' : 'Gizle';
+      $('preview-toggle').setAttribute('aria-expanded', hidden ? 'false' : 'true');
+      if (persist) {
+        try {
+          localStorage.setItem(PREVIEW_KEY, hidden ? '1' : '0');
+        } catch {
+          /* depolama kapalı olabilir */
+        }
+      }
+    };
+    let previewHidden = false;
+    try {
+      previewHidden = localStorage.getItem(PREVIEW_KEY) === '1';
+    } catch {
+      /* depolama kapalı olabilir */
+    }
+    setPreview(previewHidden, false);
+    $('preview-toggle').addEventListener('click', () => setPreview(!$('preview-col').classList.contains('collapsed'), true));
 
     // ↑/↓ ile izleyici değiştir (yazı kutusundayken değil).
     document.addEventListener('keydown', (e) => {
@@ -979,8 +1157,8 @@
     setInterval(renderViewClock, 1000);
 
     // Yayın oturumu
-    $('btn-session-start').addEventListener('click', () => {
-      if (confirm('Bu yayının sayaçları (yorum, beğeni, hediye) sıfırlansın mı? Köy etkilenmez.')) post('/api/session/start').then(refreshSession);
+    $('btn-session-start').addEventListener('click', async () => {
+      if (await ask({ title: 'Yeni yayın', text: 'Bu yayının sayaçları (yorum, beğeni, hediye) sıfırlansın mı? Köy etkilenmez.', okText: 'Sıfırla' })) post('/api/session/start').then(refreshSession);
     });
     $('btn-summary').addEventListener('click', () => post('/api/session/summary'));
     $('btn-summary-hide').addEventListener('click', () => post('/api/session/hide'));
@@ -1012,6 +1190,7 @@
       return;
     }
     card.hidden = !s || s.state === 'off';
+    document.body.classList.toggle('tunnel-on', !card.hidden);
     if (card.hidden) return;
     const label = $('tunnel-state');
     const LABELS = {
@@ -1159,10 +1338,20 @@
     refreshPostcards();
   }
 
+  let lastSessionLikes = null;
   async function refreshSession() {
     try {
       const s = await (await fetch('/api/session')).json();
       const n = (x) => Number(x || 0).toLocaleString('tr-TR');
+      // Canlı yayından gelen beğeniler tek tek olay üretmez; yayın sayacındaki artıştan panelin
+      // kendi gönderdikleri çıkarılır ve en fazla 5 saniyede bir özet satırı yazılır.
+      const likes = Number(s.likes || 0);
+      if (lastSessionLikes !== null && likes > lastSessionLikes) {
+        const outside = likes - lastSessionLikes - ownLikes;
+        if (outside > 0) log('begeni', `❤️ Canlı yayından +${n(outside)} beğeni`);
+      }
+      ownLikes = 0;
+      lastSessionLikes = likes;
       $('session-stats').innerHTML = '';
       $('session-stats').append(
         'Bu yayın (', String(s.minutes), ' dk): ',
@@ -1187,8 +1376,10 @@
       renderState(snapshot);
       renderView(snapshot.view);
       renderLook();
+      renderWho();
       const key = snapshot.villagers.map((v) => `${v.uid}:${v.nick}:${v.gender || ''}`).join('|')
-        + '#' + snapshot.leaderboard.map((l) => `${l.uid}:${l.diamonds}`).join('|');
+        + '#' + snapshot.leaderboard.map((l) => `${l.uid}:${l.diamonds}`).join('|')
+        + '#' + snapshot.buildings.filter((b) => b.owner !== '__koy').map((b) => `${b.owner}:${b.ownerNick}`).join('|');
       if (key !== lastViewerKey) {
         lastViewerKey = key;
         renderViewers();
@@ -1201,12 +1392,38 @@
   const MODE_STORE_KEY = 'sm_panel_mode';
   const VALID_MODES = new Set(['live', 'sim', 'all']);
 
+  /** Canlı Yayın moduna geçilince test simülasyonu ve hazır senaryo durdurulur (düğmeleri gizlenir). */
+  function stopTestActivity() {
+    let stopped = false;
+    if (sim.on) {
+      toggleSim();
+      stopped = true;
+    }
+    const stopBtn = $('stop-scenario');
+    if (stopBtn && !stopBtn.disabled) {
+      scenarioRun++;
+      stopBtn.disabled = true;
+      $('scn-status').textContent = 'Durduruldu.';
+      stopped = true;
+    }
+    if (stopped) log('sistem', '⏹ Canlı Yayın moduna geçildi: test simülasyonu ve senaryo durduruldu');
+  }
+
+  /** Test isimleri yalnızca Test & Simülasyon / Tümü modunda ve liste boşsa eklenir. */
+  function seedTestViewers() {
+    if (roster.length > 0) return;
+    for (let i = 0; i < 6; i++) randomViewer();
+    renderViewers();
+  }
+
   function bindPanelMode() {
     const nav = $('mode-switch');
     const buttons = nav ? [...nav.querySelectorAll('button[data-set-mode]')] : [...document.querySelectorAll('button[data-set-mode]')];
     const apply = (mode, persist = true) => {
       const next = VALID_MODES.has(mode) ? mode : 'live';
       if (document.body) document.body.dataset.panelMode = next;
+      if (next === 'live') stopTestActivity();
+      else seedTestViewers();
       for (const b of buttons) {
         const active = b.dataset.setMode === next;
         b.setAttribute('aria-pressed', active ? 'true' : 'false');
@@ -1234,13 +1451,12 @@
   }
 
   async function init() {
-    bindPanelMode();
     try {
       config = await (await fetch('/api/config')).json();
     } catch {
       config = null;
     }
-    if (roster.length === 0) for (let i = 0; i < 6; i++) randomViewer();
+    bindPanelMode();
     bind();
     bindView();
     bindLook();
@@ -1249,7 +1465,8 @@
     initBuildButtons();
     initBuildingStats();
     renderRoofColors();
-    select(roster[0] || null);
+    // Canlı yayında hiçbir izleyici kendiliğinden seçilmez (yanlışlıkla bota ev verilmesin).
+    select(panelMode() === 'live' ? null : roster[0] || null);
     connect();
   }
 

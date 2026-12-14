@@ -26,14 +26,14 @@ flowchart LR
 | --- | --- |
 | `src/village.js` | Bütün oyun kuralları. Ağ, dosya veya zamanlayıcı kullanmaz; durum nesnesini değiştirir ve gösterilecek olayların listesini döndürür. Testler buna yazılır. |
 | `src/game.js` | Kuralları çağırır, sonucu kaydettirir ve yayınlar. Saniyede bir `tick` (düğün süresi), dakikada bir köylü temizliği ve otomatik hafta kapanışı. |
-| `src/store.js` | `data/koy.json`'a güvenli yazma: önce `.tmp` dosyasına yazar, sonra yeniden adlandırır (atomik). Windows'ta antivirüs ya da eşitleme aracı dosyayı kilitlerse (`EPERM`/`EACCES`/`EBUSY`) 50, 100, 200 ms arayla tekrar dener, yine olmazsa `.tmp`'yi hedefin üzerine kopyalar. Kayıt hatası sunucuyu durdurmaz (zamanlanmış kayıtta ve kapanışta günlüğe yazılır, son başarılı kayıt diskte kalır). Günlük yedek, bozuk dosyayı ayırma. |
+| `src/store.js` | `data/koy.json`'a güvenli yazma: önce `.tmp` dosyasına yazar, sonra yeniden adlandırır (atomik). Windows'ta antivirüs ya da eşitleme aracı dosyayı kilitlerse (`EPERM`/`EACCES`/`EBUSY`) 50, 100, 200 ms arayla tekrar dener, yine olmazsa `.tmp`'yi hedefin üzerine kopyalar. Kayıt hatası sunucuyu durdurmaz (zamanlanmış kayıtta ve kapanışta günlüğe yazılır, son başarılı kayıt diskte kalır). Günlük yedek (`yedekler/<dosya adı>-YYYY-AA-GG.json`, açılan dosyanın adıyla), bozuk dosyayı ayırma; ana kayıt bozuksa en yeni sağlam yedeği açar (`loadLatestBackup`). |
 | `src/server.js` | HTTP sunucusu: statik dosyalar, `/events` (Server-Sent Events), yönetim API'si, ayar yükleme. Tünelden gelen isteklere yalnızca overlay'i açar (`isRemote`, `isPublicPath`). |
 | `src/tunnel.js` | `TUNNEL=1` iken `cloudflared` ile hızlı tünel açar (`startTunnel`), çıktıdan `https://….trycloudflare.com` adresini bulur (`parseTunnelUrl`), kapanırsa 5 kez yeniden dener. Windows'ta PATH yenilenmemişse winget'in kurduğu yeri de arar (`findCloudflared`). Durum `GET /api/tunnel` ile panele gider. |
 | `baslat.command` | macOS başlatıcı: `baslat.bat`'ın menüsünün bash (3.2) karşılığı, ek olarak Masaüstüne `osacompile` ile uygulama simgesi. Bütün kod `ana()` fonksiyonunda (güncelleme dosyayı değiştirince bash bozulmasın), güncellemeden sonra `exec` ile yeniden açılır. cloudflared'ı Homebrew ya da `.araclar/` içine indirerek kurar (`CLOUDFLARED_PATH`). |
 | `scripts/tiktok-hesap.js` | `baslat.bat`'ın TikTok kullanıcı adını sorup `.env`'ye (`TIKTOK_USERNAME`) yazdığı yardımcı; `@ad` ve profil bağlantısını da kabul eder (`normalizeUsername`, `setEnvValue`). |
 | `scripts/zip-guncelle.js` | Git olmadan güncelleme: proje ZIP ile indirildiyse (`.git` yok) `baslat.bat` / `baslat.command` çağırır; GitHub'dan ZIP'i indirir, CRC'yi denetler, çalıştırılabilir izni (Mac) korur, `data/`, `.env`, `config/local.json`'a dokunmadan dosyaları yazar. Bağımlılıksız (`zlib`). |
 | `admin/qr.js` | Bağımlılıksız karekod üreticisi; panel iPad / tablet adresini karekod olarak gösterir. |
-| `src/sources/tiktok.js` | `tiktok-live-connector` 1.x ve 2.x olaylarını tek biçime çevirir; seri hediyeleri seri bitince toplar; kopunca artan beklemeyle yeniden bağlanır. |
+| `src/sources/tiktok.js` | `tiktok-live-connector` 1.x ve 2.x olaylarını tek biçime çevirir; seri hediyeleri seri bitince toplar; kopunca artan beklemeyle yeniden bağlanır. Bağlanınca eski olayları işlemez (`processInitialData: false`); paket `require` ile açılamazsa (Node 22.9–22.11, ESM) `import` ile yükler (`loadLibrary`); hata nesnelerini `errorText` ile okunur yazar; yayın bitince `ended` durumunu korur; bağlanılan odayı `game.liveRoom`'a bildirir. |
 | `overlay/` | 1080×1920 sabit sahne; izometrik köy çizimi, gece-gündüz, mevsim, ses, kamera, isim yerleşimi, bildirimler (ayrıntı aşağıda). |
 | `admin/` | Yönetim ve test paneli. |
 | `config/default.json` | Varsayılan ayarlar. Değişiklikler `config/local.json`'a yazılır. |
@@ -64,7 +64,13 @@ flowchart LR
 - **Haftalık ortak görev** (`weeklyGoal.likes`) → tüm beğeniler birlikte sayılır; dolunca köye
   sırayla yel değirmeni, okul, hamam yapılır (`goal_complete`, sahibi "Köy"). Hafta kapanınca sıfırlanır.
 - **Yayın oturumu** (`state.session`) → yorum, beğeni, hediye, bina ve destekçi sayaçları;
-  `startSession` sıfırlar, `sessionSummary` özet kartının verisini üretir.
+  `startSession` sıfırlar, `sessionSummary` özet kartının verisini üretir. `autoSession` yeni bir
+  TikTok yayın odasına bağlanınca (`session.roomId` değişince) ya da son etkinlikten (`session.lastAt`,
+  `markSession`) 12 saat sonra sayaçları kendiliğinden sıfırlar; aynı odaya yeniden bağlanmak sıfırlamaz.
+- **Ortak görevde yer yoksa** (ızgara en büyük boyutta ve dolu) görev tamamlanmış sayılmaz, ödül yanmaz.
+- **Gelen sayılar** (`safeCount`): beğeni ve elmas sonlu, pozitif tam sayıya çevrilir; tek olayda üst
+  sınır `MAX_LIKES_PER_EVENT`, `MAX_DIAMONDS_PER_GIFT`. `migrate` bozuk alanları (liste yerine `null`,
+  sonsuz sayı) varsayılana döndürür.
 - **Kilometre taşları** (`milestones`) → `houses` (hane sayısı: ev seviyeleri toplamı), `buildings` veya `harvests` türünde.
   `"event": "dugun"` olan hedef düğünü başlatır (`dugun.durationSeconds` sürer).
 
@@ -109,7 +115,8 @@ göndermesini engeller.
 
 | Uç | Açıklama |
 | --- | --- |
-| `GET /events` | Canlı olay akışı (SSE) |
+| `GET /`, `GET /overlay`, `GET /admin` | `/overlay/` (paneldekiyse `/admin/`) adresine yönlendirir; adresteki ayarlar (`?saat=22`) korunur |
+| `GET /events` | Canlı olay akışı (SSE); en çok 50 bağlantı, okumayan (donmuş) bağlantı 1 MB birikince kapatılır |
 | `GET /overlay/poll?since=<seq>` | Akış çalışmazsa overlay'in saniyede bir sorduğu yedek uç (aşağıda *Veri akışı*); tünelden de açıktır |
 | `GET /api/state` | Güncel durum |
 | `GET /api/config` | Hediye kademeleri, hedefler, sohbet ayarları |

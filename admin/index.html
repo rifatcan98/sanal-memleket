@@ -47,7 +47,7 @@
         <input id="filter" type="text" placeholder="İzleyici ara…" aria-label="İzleyici listesinde ara">
       </div>
       <div id="viewers" aria-label="İzleyici listesi"></div>
-      <p class="hint">🏠 köyde olanlar sunucudan gelir. Seçmek için tıkla; ↑/↓ tuşlarıyla da değiştirebilirsin.</p>
+      <p class="hint">🏠 köyde evi olanlar, 👋 şu an ekrandaki köylüler sunucudan gelir (sessiz kalsalar da listede durur). Seçmek için tıkla; ↑/↓ tuşlarıyla da değiştirebilirsin.</p>
     </section>
 
     <section data-mode-group="both">
@@ -155,7 +155,7 @@
   <!-- ORTA: canlı telefon önizlemesi ve kartpostal -->
   <div class="col" id="preview-col" data-mode-group="both">
     <section>
-      <h2>Telefonda görünüm <small>canlı önizleme</small></h2>
+      <h2><span>Telefonda görünüm <small>canlı önizleme</small></span> <button type="button" class="sm" id="preview-toggle" aria-controls="preview-col" aria-expanded="true" title="Önizlemeyi küçült / aç">Gizle</button></h2>
       <div class="phone"><iframe id="preview" src="/overlay/?sessiz=1" title="Overlay önizlemesi"></iframe></div>
       <div class="preview-bar">
         <label class="row check-row" for="guides"><input type="checkbox" id="guides"> TikTok'un kapattığı alanları göster</label>
@@ -203,7 +203,7 @@
           <span class="kpi-label">Hafta / Muhtar</span>
           <span class="kpi-val" id="s-week">-</span>
         </div>
-        <div class="kpi-tile">
+        <div class="kpi-tile kpi-wide">
           <span class="kpi-label">Binalar</span>
           <span class="kpi-val" id="s-houses">-</span>
         </div>
@@ -211,7 +211,7 @@
           <span class="kpi-label">Ekrandaki köylü</span>
           <span class="kpi-val" id="s-villagers">-</span>
         </div>
-        <div class="kpi-tile kpi-wide">
+        <div class="kpi-tile">
           <span class="kpi-label">Düğün</span>
           <span class="kpi-val" id="s-dugun">-</span>
         </div>

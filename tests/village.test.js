@@ -311,8 +311,8 @@ test('!isim komutu uid başındaki/sonundaki boşluklara rağmen muhtarı tanır
 test('çok yüksek beğeni sayısı hızlı hesaplanır ve sıfır adım ayarında kilitlenmez', () => {
   const s = fresh();
   const perHarvest = config.likes.likesPerCropStep * config.likes.cropStepsPerHarvest;
-  const e = v.handleLike(s, config, { uid: 'a', count: perHarvest * 100000 + 25 }, T0);
-  assert.equal(s.likes.harvests, 100000);
+  const e = v.handleLike(s, config, { uid: 'a', count: perHarvest * 50 + 25 }, T0);
+  assert.equal(s.likes.harvests, 50);
   assert.equal(e.filter((x) => x.type === 'harvest').length, 1);
 
   const badCfg = { ...config, likes: { likesPerCropStep: 0, cropStepsPerHarvest: 20 } };
@@ -452,4 +452,89 @@ test('panelden istenen yapı veya süs yaptırılır, sıralamaya elmas eklenmez
   assert.equal(s.villagers.__koy, undefined);
   assert.ok(!koyEv.some((e) => e.type === 'villager_join'));
   assert.equal(v.snapshot(s, config).counts.firin, 1);
+});
+
+test('bozuk sayı (Infinity, NaN, eksi) gelen beğeni ve hediye köy kaydını bozmaz', () => {
+  const s = fresh();
+  for (const count of [Infinity, -Infinity, NaN, -5, 'abc', null, 1e308]) {
+    v.handleLike(s, config, { uid: 'a', count }, T0);
+    v.handleGift(s, config, { uid: 'a', nick: 'A', diamonds: count }, T0);
+  }
+  const saved = JSON.parse(JSON.stringify(s));
+  for (const k of ['total', 'carry', 'cropSteps', 'harvests']) assert.ok(Number.isFinite(saved.likes[k]), `likes.${k}`);
+  assert.ok(Number.isFinite(saved.totals.diamonds));
+  assert.ok(saved.likes.total <= 100000, 'tek beğeni olayına üst sınır');
+});
+
+test('elle bozulmuş kayıt (null liste, null sayı) açılışta çökmez, sağlam değerle açılır', () => {
+  const broken = {
+    ...fresh(), buildings: null, villagers: null, decor: 'yok', milestonesReached: null, muhtarHistory: null,
+    likes: { total: null, carry: null, cropSteps: 2, harvests: 'x' }, totals: null, week: { number: null, supporters: null },
+    session: { supporters: null, welcomed: null }, profiles: null, grid: { width: null, height: 30 },
+  };
+  const s = v.migrate(JSON.parse(JSON.stringify(broken)), config, T0);
+  assert.deepEqual(s.buildings, []);
+  assert.deepEqual(s.villagers, {});
+  assert.deepEqual(s.decor, []);
+  assert.equal(s.likes.total, 0);
+  assert.equal(s.likes.cropSteps, 2);
+  assert.equal(s.week.number, 1);
+  assert.deepEqual(s.week.supporters, {});
+  assert.equal(s.grid.width, config.village.gridWidth);
+  assert.equal(s.grid.height, 30);
+  // Bozuk kayıtla oyun oynanabilir.
+  v.handleGift(s, config, { uid: 'a', nick: 'A', diamonds: 30 }, T0);
+  v.handleLike(s, config, { uid: 'a', count: 10 }, T0);
+  assert.ok(v.snapshot(s, config));
+});
+
+test('köy tamamen doluyken ortak görev bitse de ödül yanmaz; yer açılınca kurulur', () => {
+  const s = fresh();
+  const c = config.village;
+  s.grid = { width: c.maxGridWidth, height: c.maxGridHeight };
+  let id = 1;
+  for (let x = 0; x < s.grid.width; x++) {
+    for (let y = 0; y < s.grid.height; y++) s.buildings.push({ id: id++, type: 'ev', level: 1, x, y, owner: 'o', ownerNick: 'O', createdAt: T0 });
+  }
+  const target = config.weeklyGoal.likes;
+  const e = v.handleLike(s, config, { uid: 'a', count: target }, T0);
+  assert.ok(!e.some((x) => x.type === 'goal_complete'));
+  assert.equal(s.goal.completed, 0);
+  assert.notEqual(s.goal.doneWeek, s.week.number);
+  // Her beğenide "boş arsa yok" bildirimi çıkmaz.
+  assert.ok(!v.handleLike(s, config, { uid: 'a', count: 5 }, T0).some((x) => x.type === 'grid_full'));
+  // Bir arsa boşalınca ödül kurulur.
+  s.buildings.pop();
+  const e2 = v.handleLike(s, config, { uid: 'a', count: 1 }, T0);
+  assert.ok(e2.some((x) => x.type === 'goal_complete'));
+  assert.equal(s.goal.completed, 1);
+});
+
+test('yeni TikTok yayın odasında ya da 12 saat aradan sonra yayın sayaçları kendiliğinden sıfırlanır', () => {
+  const s = fresh();
+  assert.deepEqual(v.autoSession(s, { roomId: '111' }, T0), []);
+  assert.equal(s.session.roomId, '111');
+  s.session.comments = 5;
+  // Aynı odaya yeniden bağlanmak (internet gidip gelince) sıfırlamaz.
+  assert.deepEqual(v.autoSession(s, { roomId: '111' }, T0 + 1000), []);
+  assert.equal(s.session.comments, 5);
+  // Yeni oda: yeni yayın.
+  const e = v.autoSession(s, { roomId: '222' }, T0 + 2000);
+  assert.equal(e[0].type, 'session_start');
+  assert.equal(s.session.comments, 0);
+  assert.equal(s.session.roomId, '222');
+  // 12 saatten uzun sessizlik: yeni yayın.
+  v.markSession(s, T0 + 3000);
+  s.session.comments = 3;
+  assert.deepEqual(v.autoSession(s, {}, T0 + 3000 + 11 * 3600 * 1000), []);
+  assert.equal(v.autoSession(s, {}, T0 + 3000 + 13 * 3600 * 1000)[0].type, 'session_start');
+  assert.equal(s.session.comments, 0);
+  // Eski kayıtta lastAt yoksa yayının başladığı an sayılır.
+  const old = JSON.parse(JSON.stringify(fresh()));
+  delete old.session.lastAt;
+  delete old.session.roomId;
+  old.session.startedAt = T0 - 5 * 86400000;
+  const m = v.migrate(old, config, T0);
+  assert.equal(m.session.lastAt, T0 - 5 * 86400000);
+  assert.equal(m.session.roomId, null);
 });

@@ -31,3 +31,11 @@ test('.env: satır yoksa sona eklenir', () => {
   assert.equal(setEnvValue('HOST=127.0.0.1', 'TIKTOK_USERNAME', 'ad'), 'HOST=127.0.0.1\nTIKTOK_USERNAME=ad\n');
   assert.equal(setEnvValue('', 'TIKTOK_USERNAME', 'ad'), 'TIKTOK_USERNAME=ad\n');
 });
+
+test('.env\'de kullanıcı adı iki kez yazılmışsa Node gibi sonuncusu okunur, kayıtta tek satıra iner', () => {
+  const text = 'TIKTOK_USERNAME=eski\r\nPORT=3000\r\nTIKTOK_USERNAME=\'yeni\'\r\n';
+  assert.equal(getEnvValue(text, 'TIKTOK_USERNAME'), 'yeni');
+  const out = setEnvValue(text, 'TIKTOK_USERNAME', 'son');
+  assert.equal(out, 'TIKTOK_USERNAME=son\r\nPORT=3000\r\n');
+  assert.equal(getEnvValue(out, 'TIKTOK_USERNAME'), 'son');
+});

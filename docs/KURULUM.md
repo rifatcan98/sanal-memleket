@@ -412,7 +412,10 @@ Başka bir dosya adı yazıyorsa o dosyayı silmeden önce bir kopyasını alın
 | Dosya | İçerik |
 | --- | --- |
 | `data/koy.json` | Köyün güncel hali (binalar, muhtar, haftalık destekçiler…) |
-| `data/yedekler/koy-YYYY-AA-GG.json` | Her gün otomatik alınan yedek |
+| `data/yedekler/koy-YYYY-AA-GG.json` | Her gün otomatik alınan yedek (başka bir kayıt dosyasıyla açtıysanız, ör. `DATA_FILE=data/gelistirme.json`, o dosyanın adıyla: `gelistirme-YYYY-AA-GG.json`) |
+
+`data/koy.json` bozulursa (ör. elektrik kesintisi) köy boş açılmaz: bozuk dosya
+`koy.json.bozuk-…` adıyla saklanır ve en yeni sağlam yedek kendiliğinden açılır.
 
 Bir yedeğe dönmek için sunucuyu durdurun, yedek dosyayı `data/koy.json` adıyla kopyalayın ve
 sunucuyu başlatın. Panelden **Kaydı indir** ile o anki kaydı da indirebilirsiniz.

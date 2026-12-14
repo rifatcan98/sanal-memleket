@@ -136,3 +136,15 @@ test('applyZip: yeni sürüm yazılır, kayıt ve ayarlar korunur; aynı ya da e
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('güncellemede package.json en son yazılır (yarıda kesilirse yeniden güncellenebilsin)', () => {
+  const { orderPlan, writePlan } = require('../scripts/zip-guncelle');
+  const plan = [{ rel: 'a.js', data: Buffer.from('a') }, { rel: 'package.json', data: Buffer.from('{}') }, { rel: 'package-lock.json', data: Buffer.from('{}') }, { rel: 'src/z.js', data: Buffer.from('z') }];
+  const order = orderPlan(plan).map((f) => f.rel);
+  assert.deepEqual(order.slice(-2), ['package-lock.json', 'package.json']);
+  // Yazma sırası da bu: package.json'dan önceki bir dosyada hata çıkarsa package.json yazılmaz.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-zip-'));
+  fs.mkdirSync(path.join(dir, 'src', 'z.js'), { recursive: true }); // dosya yerine klasör: yazma hatası
+  assert.throws(() => writePlan(dir, plan));
+  assert.ok(!fs.existsSync(path.join(dir, 'package.json')));
+});

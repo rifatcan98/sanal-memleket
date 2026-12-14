@@ -38,6 +38,7 @@ if not exist .env (
 set "PANEL_PORT=3000"
 for /f "usebackq tokens=1,* delims==" %%a in (".env") do if /i "%%a"=="PORT" if not "%%b"=="" set "PANEL_PORT=%%b"
 set "PANEL_PORT=%PANEL_PORT:"=%"
+set "PANEL_PORT=%PANEL_PORT:'=%"
 set "PANEL_PORT=%PANEL_PORT: =%"
 if "%PANEL_PORT%"=="" set "PANEL_PORT=3000"
 
@@ -136,6 +137,7 @@ rem .env dosyasindaki TikTok kullanici adini TT_AD degiskenine okur (bos olabili
 set "TT_AD="
 for /f "usebackq tokens=1,* delims==" %%a in (".env") do if /i "%%a"=="TIKTOK_USERNAME" set "TT_AD=%%b"
 if defined TT_AD set "TT_AD=%TT_AD:"=%"
+if defined TT_AD set "TT_AD=%TT_AD:'=%"
 if defined TT_AD set "TT_AD=%TT_AD: =%"
 if defined TT_AD set "TT_AD=%TT_AD:@=%"
 exit /b 0
@@ -169,8 +171,10 @@ timeout /t 5 >nul
 exit /b 0
 
 rem Sunucu bu bilgisayarda calisiyor mu? Calisiyorsa errorlevel 0, calismiyorsa 1.
+rem Yalnizca portun cevap vermesi yetmez: cevap 200 olmali ve koy verisi (grid, buildings) icermeli;
+rem ayni portu kullanan baska bir program koy sanilmaz.
 :sunucu_acik
-node -e "require('http').get('http://127.0.0.1:%PANEL_PORT%/api/state',()=>process.exit(0)).on('error',()=>process.exit(1)).setTimeout(1500,()=>process.exit(1))"
+node -e "require('http').get('http://127.0.0.1:%PANEL_PORT%/api/state',r=>{let b='';r.on('data',c=>b+=c);r.on('end',()=>{try{const s=JSON.parse(b);process.exit(r.statusCode===200&&s&&s.grid&&Array.isArray(s.buildings)?0:1)}catch(e){process.exit(1)}})}).on('error',()=>process.exit(1)).setTimeout(1500,()=>process.exit(1))"
 exit /b %errorlevel%
 
 

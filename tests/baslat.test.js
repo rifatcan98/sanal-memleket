@@ -107,3 +107,13 @@ test('baslat.bat: ZIP ile indirilmiş klasör Git olmadan ZIP indirerek güncell
   assert.ok(block.includes('node scripts\\zip-guncelle.js'));
   assert.ok(block.includes('call :paketler'));
 });
+
+test('baslat.bat: "köy açık mı" denetimi cevabın gerçekten köy verisi olduğuna bakar', () => {
+  const line = LINES.find((l) => l.includes('/api/state'));
+  assert.ok(line.includes('statusCode===200') && line.includes('s.grid') && line.includes('buildings'));
+});
+
+test('baslat.bat: .env\'deki tek tırnaklar da temizlenir', () => {
+  assert.ok(RAW.includes('set "TT_AD=%TT_AD:\'=%"'));
+  assert.ok(RAW.includes('set "PANEL_PORT=%PANEL_PORT:\'=%"'));
+});

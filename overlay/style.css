@@ -342,6 +342,15 @@ body.night .chip {
   transform: translateY(0);
 }
 
+/* Yayın özeti ya da kutlama afişi ekrandayken ipucu hapları ve komut tabelası geçici gizlenir
+   (üst üste binmesinler). */
+#stage.ozet-acik #help,
+#stage.ozet-acik #komutlar.show,
+#stage.afis-acik #komutlar.show {
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
 #komutlar .k-title {
   font-size: 30px;
   font-weight: 900;
@@ -642,16 +651,20 @@ body.guides .guide {
   bottom: 0;
 }
 
+/* Bağlantı uyarısı TikTok'un üst çubuğunun (y < 200) altında kalmasın: köy tabelasının sağ üst
+   köşesine ("1. hafta" hapının yerine), güvenli alanın içine çıkar. */
 #offline {
   position: absolute;
-  top: 12px;
-  right: 12px;
+  top: 228px;
+  right: calc(var(--yan, 0px) + 52px);
+  z-index: 20;
+  box-shadow: 0 8px 22px rgba(40, 10, 6, 0.45);
   font-size: 22px;
   font-weight: 800;
   color: #fffdf8;
   background: #c83e36;
   border: 1px solid rgba(255, 240, 224, 0.35);
-  padding: 6px 14px;
+  padding: 9px 16px;
   border-radius: 10px;
   display: none;
 }

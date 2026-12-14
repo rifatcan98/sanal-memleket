@@ -1,5 +1,89 @@
 # Değişiklik günlüğü
 
+## 0.22.2 — 2026-12-14 · Canlı yayın, kayıt, panel ve başlatıcı düzeltmeleri
+
+Salt okunur denetimde bulunan 32 sorun düzeltildi.
+
+**Canlı yayın, kayıt ve sunucu**
+
+- **Hediyeler iki kez sayılmaz:** Yayının ortasında oyun açılınca ya da internet gidip gelince
+  TikTok'un topluca gönderdiği son dakikanın eski yorum ve hediyeleri artık işlenmez
+  (`processInitialData: false`); fazladan ev ve elmas verilmez.
+- **Node 22.9–22.11'de TikTok paketi bulunur:** Paket `require` ile açılamazsa `import` ile yüklenir.
+- **TikTok hataları okunur:** Panelde `[object Object]` yerine hatanın açıklaması yazar. Yayın
+  normal bitince "Yayın sona erdi" durumu korunur, saniyeler içinde "Bağlantı koptu"ya dönmez.
+- **iPad tünel adresi takılmaz:** cloudflared aynı anda iki adres yazsa da (önce kendi sistem
+  adresi) köyün adresi bulunur; panel "Tünel açılıyor…" yazısında kalmaz.
+- **Bozuk köy kaydı yedekten açılır:** `koy.json` bozulursa boş köy yerine `data/yedekler/`'deki en
+  yeni sağlam yedek açılır. Yedekler açılan dosyanın adıyla alınır (`gelistirme.json` →
+  `gelistirme-YYYY-AA-GG.json`); test dosyası gerçek köyün yedeğini ezmez.
+- **Yayın sayaçları kendiliğinden sıfırlanır:** "Yeni Yayın Başlat"a basmayı unutsanız da TikTok'ta
+  yeni bir canlı yayın odasına bağlanınca ya da son yayından 12 saat sonra sayaçlar sıfırlanır.
+  "Tekrar hoş geldin" mesajı yeniden çıkar, yayın özeti doğru süreyi gösterir. Aynı yayına
+  yeniden bağlanmak sayaçları sıfırlamaz.
+- **Bozuk sayı köyü silmez:** "Sonsuz" gibi geçersiz beğeni / elmas sayıları yok sayılır, tek olayda
+  üst sınır var (100 000 beğeni, 10 000 000 elmas); tarla, hasat ve elmas sayıları boşalmaz.
+- **Yarım bozuk kayıt çökertmez:** Elle düzenlenen kayıtta bina / köylü listesi ya da sayılar boş
+  (`null`) yazılmışsa köy açılışta çökmez; o alan sağlam varsayılan değerle açılır.
+- **Donmuş sekmeler sunucuyu şişirmez:** Veriyi okumayan canlı akış bağlantısı 1 MB birikince
+  kapanır (sekme geri gelince kendiliğinden bağlanır); en çok 50 eşzamanlı bağlantı. Dosya okuma
+  hatası sunucuyu düşürmez.
+- **Pencereyi X ile kapatınca kayıt yapılır:** Kapanış koruması sunucu açılır açılmaz kurulur;
+  Windows'ta pencerenin X'i, Mac'te Terminal penceresini kapatmak da köyü kaydeder. Port doluysa
+  "Bu port zaten kullanılıyor" diye Türkçe açıklama çıkar.
+- **Büyük istekte anlamlı uyarı:** Sınırı aşan istek bağlantı kopmadan "İstek çok büyük" cevabı alır.
+- **Ortak görev ödülü yanmaz:** Köy en büyük boyutta ve tamamen doluyken 20 000 beğeni tamamlansa da
+  ödül binası "yapıldı" sayılmaz; arsa boşalınca kurulur. Her beğenide "boş arsa yok" uyarısı çıkmaz.
+- **Gecikmiş hafta kapanışı:** Otomatik hafta kapanışı açıksa ve oyun kapanış saatinde kapalıysa
+  (ör. Pazar 20:30'da kapatılıp Pazartesi açıldıysa) hafta açılışta kapanır, muhtar seçilir.
+- **Kısa adresler ayarları korur:** `/?saat=22`, `/?komutlar=hep` yönlendirmede silinmez; `/admin`
+  (sonunda `/` olmadan) paneli açar.
+
+**Yönetim paneli**
+
+- **Simülasyon kendiliğinden durur:** "Canlı Yayın" moduna geçilince çalışan test simülasyonu ve
+  hazır senaryo durur; gerçek köye arka planda sahte izleyici ve ev gitmez.
+- **Canlı modda sahte isim yok:** Panel Canlı Yayın modunda açılınca listeye test isimleri eklenmez,
+  kimse kendiliğinden seçilmez. Test isimleri yalnızca Test & Simülasyon / Tümü modunda eklenir.
+- **Gerçek izleyiciler listede kalır:** Köyde evi ya da bu hafta elmas desteği olan izleyiciler 20
+  dakika sessiz kalsalar da listede durur (🏠 evi var, 👋 şu an ekranda).
+- **"Binalar" kutusu tam okunur:** Ev, bina, süs ve harita boyutu kesilmeden, gerekirse iki satırda.
+- **Seçili izleyicinin evi görünür:** Kartta "2 katlı ev · mavi çatı", "3 ev · en büyüğü 2 katlı" ya
+  da "Henüz evi yok" yazar. Evi olmayan izleyicide çatı rengi düğmeleri kilitlidir (yayına hata
+  mesajı düşmez); izleyici seçili değilken ona bağlı düğmeler kilitlidir.
+- **Olay günlüğü:** Filtre tiki kaldırılınca ekrandaki eski satırlar da gizlenir; canlı yayından gelen
+  beğeniler en fazla 5 saniyede bir "❤️ Canlı yayından +N beğeni" olarak yazılır; sunucuya
+  ulaşılamayan beğeni ve hediye "gönderdi" diye yazılmaz.
+- **Önizleme küçültülebilir:** Telefon önizlemesinde **Gizle / Göster** düğmesi (tercih hatırlanır).
+  Dar ekranda iPad tüneli açıkken karekod üstte kalır.
+- **OBS'de onaylar çalışır:** Köyü sıfırlama, haftayı kapatma, yeni yayın, listeyi temizleme ve köy
+  adı soruları tarayıcı penceresi yerine sayfanın içindeki küçük kutuyla sorulur.
+
+**Yayın ekranı (overlay)**
+
+- **"Bağlantı yok" uyarısı görünür:** TikTok'un üst çubuğunun altında kalmaz; köy tabelasının sağ
+  üst köşesinde çıkar.
+- **Özet ve afiş üst üste binmez:** Yayın özeti ya da kutlama afişi ekrandayken ipucu hapları ve
+  komut tabelası geçici gizlenir.
+- **Konuşma balonları tabelanın arkasına kaçmaz:** İsim ve balonlar köy tabelasının altı ile TikTok'un
+  yorum alanının üstü arasında tutulur.
+- **Tablette ilk açılış hizası:** Sahne genişliği önce güncellenir, yerleşim yeni ölçüyle hesaplanır.
+- **Gece inşaatı:** İnşaat iskelesi sürerken yerde bitmiş evin pencere ışığı yanmaz.
+- **Kartpostal:** Uzun köy adı tarihin üstüne binmez; çekim sırasında biri `!evim` yazmış olsa da
+  kare bütün köyü gösterir; aynı saniyede kaydedilen timelapse karelerinin adları sıfır dolgulu sıra
+  numarası alır (`-000`, `-001`), sıra karışmaz.
+- **Yavaş internette hızlı açılış:** Google yazı tipi sayfayı bekletmez; önce sistem yazı tipiyle açılır.
+
+**Başlatıcılar ve güncelleme**
+
+- **ZIP güncellemesi yarıda kesilse de onarılır:** `package.json` (sürüm) en son yazılır; yarım kalan
+  güncelleme "Güncelle" ile tamamlanır. İndirme 2 dakikada bitmezse açık bir uyarı çıkar.
+- **Mac menüsünde "3 + Enter":** Seçimden sonra basılan Enter temizlenir; TikTok adı sorusu boş geçmez.
+- **Başka program "köy açık" sanılmaz:** Başlatıcılar 3000 portundaki cevabın gerçekten köy verisi
+  olduğuna bakar.
+- **`.env` düzeltmeleri:** Kullanıcı adı iki kez yazılmışsa (Node gibi) sonuncusu okunur, ayar
+  kaydedilince tek satıra iner; Windows başlatıcısı tek tırnakları (`'...'`) da temizler.
+
 ## 0.22.1 — 2026-12-13 · Mac'te "baslat.command açılmadı" uyarısı için çözüm
 
 - **Sorun:** GitHub'dan **Download ZIP** ile indirilen klasörde `baslat.command`'a çift tıklayınca

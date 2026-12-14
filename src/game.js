@@ -17,6 +17,8 @@ class Game {
   }
 
   start() {
+    // Oyun kapalıyken kapanış saati geçtiyse hafta hemen kapanır.
+    this.autoCloseWeek();
     this.timers.push(setInterval(() => this.emit(village.tick(this.state)), 1000));
     this.timers.push(
       setInterval(() => {
@@ -48,15 +50,29 @@ class Game {
     this.broadcast({ events, snapshot: this.snapshot() });
   }
 
+  /** Yorum / beğeni / hediye öncesi: uzun aradan sonra yeni yayın sayılır, son etkinlik zamanı işlenir. */
+  activity(now = Date.now()) {
+    this.emit(village.autoSession(this.state, {}, now));
+    village.markSession(this.state, now);
+  }
+
+  /** TikTok'ta bir canlı yayın odasına bağlanıldı; yeni odaysa yayın sayaçları sıfırlanır. */
+  liveRoom(roomId) {
+    this.emit(village.autoSession(this.state, { roomId }));
+  }
+
   chat(payload) {
+    this.activity();
     this.emit(village.handleChat(this.state, this.config, payload));
   }
 
   like(payload) {
+    this.activity();
     this.emit(village.handleLike(this.state, this.config, payload));
   }
 
   gift(payload) {
+    this.activity();
     this.emit(village.handleGift(this.state, this.config, payload));
   }
 
@@ -142,15 +158,30 @@ class Game {
     return `${d.getUTCFullYear()}-H${week}`;
   }
 
-  /** Ayarlarda açıksa haftayı belirtilen gün ve saatte otomatik kapatır. */
+  /** Haftanın en son planlanmış kapanış anı (now ya da öncesi): dayOfWeek günü, saat hour:00. */
+  lastScheduledClose(now, rule) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Number(rule.hour) || 0, 0, 0, 0);
+    d.setDate(d.getDate() - ((now.getDay() - Number(rule.dayOfWeek) + 7) % 7));
+    if (d > now) d.setDate(d.getDate() - 7);
+    return d;
+  }
+
+  /**
+   * Ayarlarda açıksa haftayı belirtilen gün ve saatte otomatik kapatır. Oyun o saatte kapalıysa
+   * (ör. Pazar 20:30'da kapatılıp Pazartesi açıldıysa) gecikmiş kapanış açılışta yapılır.
+   * Hafta zaten planlanan andan sonra başladıysa (elle kapatıldıysa ya da yeni köyse) bir şey yapılmaz.
+   */
   autoCloseWeek(now = new Date()) {
     const rule = this.config.weeklyClose;
     if (!rule || !rule.enabled) return;
-    if (now.getDay() !== rule.dayOfWeek || now.getHours() < rule.hour) return;
-    const key = this.weekKey(now);
+    const due = this.lastScheduledClose(now, rule);
+    const key = this.weekKey(due);
     if (this.state.lastAutoClose === key) return;
-    this.logger.log(`[oyun] Hafta otomatik kapatılıyor (${key})`);
+    if ((Number(this.state.week.startedAt) || 0) >= due.getTime()) return;
+    const late = now.getTime() - due.getTime() > 60 * 60 * 1000;
+    this.logger.log(`[oyun] Hafta otomatik kapatılıyor (${key})${late ? ' — gecikmiş kapanış' : ''}`);
     this.closeWeek();
+    this.state.lastAutoClose = key;
   }
 }
 

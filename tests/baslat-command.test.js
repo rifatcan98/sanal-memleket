@@ -135,3 +135,12 @@ test('baslat.command: 2 tünelsiz başlatır, ilk seferde paketleri kurar ve pan
   assert.match(r.log, /^npm start TUNNEL=0$/m);
   assert.ok(r.log.indexOf('npm install') < r.log.indexOf('npm start'));
 });
+
+test('baslat.command: menüde seçimden sonra bekleyen Enter temizlenir; köy denetimi köy verisine bakar', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'baslat.command'), 'utf8');
+  const menu = src.indexOf('read -r -n 1 -t 15 SECIM');
+  assert.ok(menu > 0 && src.indexOf('klavyeyi_bosalt', menu) > menu);
+  assert.ok(/read -r -s -n 1 -t 1 _/.test(src), 'bash 3.2 tam sayı süre');
+  const line = src.split('\n').find((l) => l.includes('/api/state'));
+  assert.ok(line.includes('statusCode===200') && line.includes('s.grid'));
+});

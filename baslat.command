@@ -90,6 +90,9 @@ ana() {
     printf "Seciminiz [1-7]. 15 saniye icinde secmezseniz koy tunelle baslar: "
     read -r -n 1 -t 15 SECIM
     echo
+    # Tek tus okunur; kullanici aliskanlikla "3" + Enter yazarsa Enter klavyede bekler ve bir
+    # sonraki soruyu (TikTok adi) bos gecer. Bekleyen Enter burada temizlenir.
+    [ -z "$SECIM" ] || klavyeyi_bosalt
     [ -n "$SECIM" ] || SECIM=1
     case "$SECIM" in
       1) TUNNEL=1; basla; exit ;;
@@ -102,6 +105,12 @@ ana() {
       *) echo "Gecersiz secim: $SECIM" ;;
     esac
   done
+}
+
+# Klavyede bekleyen tuslari (menude secimden sonra basilan Enter) okuyup atar. macOS bash 3.2'de
+# read -t kesirli sure almaz; 1 saniye icinde gelen tuslar atilir.
+klavyeyi_bosalt() {
+  while read -r -s -n 1 -t 1 _; do :; done
 }
 
 # "Bir tusa basin" (Windows'taki pause).
@@ -123,8 +132,10 @@ tiktok_oku() {
 }
 
 # Sunucu bu bilgisayarda calisiyor mu? Calisiyorsa 0, calismiyorsa 1.
+# Yalnizca portun cevap vermesi yetmez: cevap 200 olmali ve koy verisi (grid, buildings) icermeli;
+# ayni portu kullanan baska bir program koy sanilmaz.
 sunucu_acik() {
-  node -e "require('http').get('http://127.0.0.1:$PANEL_PORT/api/state',()=>process.exit(0)).on('error',()=>process.exit(1)).setTimeout(1500,()=>process.exit(1))"
+  node -e "require('http').get('http://127.0.0.1:$PANEL_PORT/api/state',r=>{let b='';r.on('data',c=>b+=c);r.on('end',()=>{try{const s=JSON.parse(b);process.exit(r.statusCode===200&&s&&s.grid&&Array.isArray(s.buildings)?0:1)}catch(e){process.exit(1)}})}).on('error',()=>process.exit(1)).setTimeout(1500,()=>process.exit(1))"
 }
 
 basla() {

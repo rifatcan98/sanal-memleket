@@ -28,18 +28,32 @@ function normalizeUsername(input) {
   return /^[A-Za-z0-9._]{2,24}$/.test(s) ? s : null;
 }
 
-/** .env metninde bir anahtarın değeri (yoksa ''). Yorum satırları sayılmaz. */
+/**
+ * .env metninde bir anahtarın değeri (yoksa ''). Yorum satırları sayılmaz. Anahtar birden çok
+ * kez yazılmışsa Node gibi sonuncusu geçerlidir.
+ */
 function getEnvValue(text, key) {
-  const m = String(text || '').match(new RegExp(`^[ \\t]*${key}[ \\t]*=(.*)$`, 'm'));
-  return m ? m[1].trim().replace(/^(["'])(.*)\1$/, '$2') : '';
+  const all = [...String(text || '').matchAll(new RegExp(`^[ \\t]*${key}[ \\t]*=(.*?)\\r?$`, 'gm'))];
+  return all.length ? all[all.length - 1][1].trim().replace(/^(["'])(.*)\1$/, '$2') : '';
 }
 
-/** .env metninde anahtarı değiştirir ya da sona ekler; satır sonları (CRLF / LF) korunur. */
+/**
+ * .env metninde anahtarı değiştirir ya da sona ekler; satır sonları (CRLF / LF) korunur.
+ * Anahtarın eski kopyaları silinir, tek satır kalır (ilk yazıldığı yerde).
+ */
 function setEnvValue(text, key, value) {
   const src = String(text || '');
   const eol = src.includes('\r\n') ? '\r\n' : '\n';
-  const re = new RegExp(`^[ \\t]*${key}[ \\t]*=.*$`, 'm');
-  if (re.test(src)) return src.replace(re, `${key}=${value}`);
+  const re = new RegExp(`^[ \\t]*${key}[ \\t]*=.*$`, 'gm');
+  if (re.test(src)) {
+    let first = true;
+    // İlk kopya yeni değerle yazılır; sonrakiler satır sonlarıyla birlikte silinir.
+    return src.replace(new RegExp(`^[ \\t]*${key}[ \\t]*=.*(\\r?\\n|$)`, 'gm'), (line, end) => {
+      if (!first) return '';
+      first = false;
+      return `${key}=${value}${end}`;
+    });
+  }
   const sep = src === '' || src.endsWith('\n') ? '' : eol;
   return `${src}${sep}${key}=${value}${eol}`;
 }

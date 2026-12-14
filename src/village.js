@@ -405,18 +405,56 @@ function setRoofColor(state, { uid, nick, color }, now = Date.now()) {
   return events;
 }
 
-/** Yayın istatistikleri: yayın başlayınca sıfırlanır, bitince özet olarak gösterilir. */
-function newSession(now = Date.now()) {
+/**
+ * Yayın istatistikleri: yayın başlayınca sıfırlanır, bitince özet olarak gösterilir.
+ * roomId: bağlanılan TikTok canlı yayın odası; lastAt: yayının son yorum / beğeni / hediyesi.
+ */
+function newSession(now = Date.now(), roomId = null) {
   return {
     startedAt: now, comments: 0, likes: 0, gifts: 0, diamonds: 0,
     buildings: 0, upgrades: 0, decor: 0, joined: 0, supporters: {}, welcomed: [],
+    roomId, lastAt: now,
   };
 }
 
-function startSession(state, now = Date.now()) {
-  state.session = newSession(now);
+function startSession(state, now = Date.now(), roomId = null) {
+  state.session = newSession(now, roomId);
   return [{ type: 'session_start', startedAt: now }];
 }
+
+/** Son yayın etkinliğinden bu kadar süre geçtiyse yeni bir yayın sayılır (sayaçlar sıfırlanır). */
+const SESSION_GAP_MS = 12 * 60 * 60 * 1000;
+
+/**
+ * Yayıncı "Yeni Yayın Başlat"a basmayı unutsa da sayaçlar kendiliğinden sıfırlanır: yeni bir
+ * TikTok canlı yayın odasına bağlanıldıysa ya da son yayın etkinliğinin üzerinden 12 saat geçtiyse.
+ * Aynı odaya yeniden bağlanmak (internet gidip gelince) sayaçları sıfırlamaz.
+ */
+function autoSession(state, { roomId = null } = {}, now = Date.now()) {
+  const s = state.session;
+  const room = roomId ? String(roomId) : null;
+  const last = s ? Number(s.lastAt || s.startedAt) || 0 : 0;
+  const newRoom = room && s && s.roomId && s.roomId !== room;
+  if (!s || newRoom || now - last > SESSION_GAP_MS) return startSession(state, now, room);
+  if (room && !s.roomId) s.roomId = room;
+  return [];
+}
+
+/** Yayın etkinliği zamanını işler (12 saatlik ara hesabı için). */
+function markSession(state, now = Date.now()) {
+  if (state.session) state.session.lastAt = now;
+}
+
+/** Dışarıdan gelen sayıyı güvenli tam sayıya çevirir: Infinity / NaN / eksi → 0, üst sınırda kesilir. */
+function safeCount(value, max) {
+  const n = Math.floor(Number(value));
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(n, max);
+}
+/** Tek bir beğeni olayında en fazla bu kadar beğeni sayılır (TikTok genelde 1–15 gönderir). */
+const MAX_LIKES_PER_EVENT = 100000;
+/** Tek bir hediye (seri toplamı dahil) en fazla bu kadar elmas sayılır. */
+const MAX_DIAMONDS_PER_GIFT = 10000000;
 
 /** Yayın sonu özeti (overlay'de kart olarak gösterilir). */
 function sessionSummary(state, now = Date.now()) {
@@ -719,7 +757,7 @@ function handleChat(state, config, { uid, nick, text }, now = Date.now()) {
 
 function handleLike(state, config, { uid, nick, count }, now = Date.now()) {
   const events = [];
-  const n = Math.max(0, Math.floor(Number(count) || 0));
+  const n = safeCount(count, MAX_LIKES_PER_EVENT);
   if (n === 0) return events;
   const id = String(uid || '').trim();
   if (id && state.villagers[id]) touchVillager(state, id, nick, now);
@@ -763,10 +801,16 @@ function advanceGoal(state, config, n, now) {
   if (state.goal.likes < goalTarget(config)) return events;
   const type = goalReward(state);
   state.goal.likes = goalTarget(config);
-  state.goal.doneWeek = state.week.number;
-  state.goal.completed += 1;
+  // Önce yer aranır: köy tamamen doluysa görev "yapıldı" sayılmaz, ödül yanmaz; yer açılınca
+  // (ya da ızgara büyüyebilince) sonraki beğenide ödül binası kurulur.
+  // Her beğenide "boş arsa yok" bildirimi çıkmasın diye yer yoksa sessizce beklenir.
+  const c = config.village;
+  const canGrow = state.grid.width < c.maxGridWidth || state.grid.height < c.maxGridHeight;
+  if (!canGrow && !findFreeTile(state, config, type)) return events;
   const tile = placeTile(state, config, type, events);
   if (!tile) return events;
+  state.goal.doneWeek = state.week.number;
+  state.goal.completed += 1;
   const building = {
     id: nextBuildingId(state), type, x: tile.x, y: tile.y, level: 1,
     owner: '__koy', ownerNick: 'Köy', giftName: null, createdAt: now, reward: true,
@@ -818,7 +862,7 @@ function cropProgress(state, config) {
  */
 function handleGift(state, config, { uid, nick, diamonds, giftName }, now = Date.now()) {
   const events = [];
-  const value = Math.max(0, Math.floor(Number(diamonds) || 0));
+  const value = safeCount(diamonds, MAX_DIAMONDS_PER_GIFT);
   if (value === 0) return events;
 
   const touched = touchVillager(state, uid, nick, now);
@@ -954,33 +998,66 @@ function snapshot(state, config) {
 }
 
 /** Eski ya da eksik bir kayıt dosyasını güncel şemaya tamamlar. */
+/** Düz nesne mi (dizi ve null değil)? */
+const isObj = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+const objOr = (v) => (isObj(v) ? v : {});
+const listOr = (v) => (Array.isArray(v) ? v.filter((x) => x !== null && x !== undefined) : []);
+
+/** Sayı alanları sonlu sayı değilse (null, "abc", Infinity) varsayılana döner. */
+function fixNumbers(obj, fresh) {
+  for (const [k, v] of Object.entries(fresh)) {
+    if (typeof v === 'number' && !Number.isFinite(obj[k])) obj[k] = v;
+  }
+  return obj;
+}
+
+/**
+ * Eski ya da elle düzenlenmiş kaydı güncel biçime getirir. Bozuk alanlar (liste yerine null,
+ * sayı yerine null gibi) varsayılan sağlam değerle değiştirilir; köy açılışta çökmez.
+ */
 function migrate(saved, config, now = Date.now()) {
   const fresh = createState(config, now);
-  if (!saved || typeof saved !== 'object') return fresh;
-  return {
+  if (!isObj(saved)) return fresh;
+  const view = objOr(saved.view);
+  const session = objOr(saved.session);
+  const state = {
     ...fresh,
     ...saved,
-    grid: { ...fresh.grid, ...(saved.grid || {}) },
-    likes: { ...fresh.likes, ...(saved.likes || {}) },
-    week: { ...fresh.week, ...(saved.week || {}) },
-    dugun: { ...fresh.dugun, ...(saved.dugun || {}) },
-    totals: { ...fresh.totals, ...(saved.totals || {}) },
+    grid: fixNumbers({ ...fresh.grid, ...objOr(saved.grid) }, fresh.grid),
+    villagers: { ...objOr(saved.villagers) },
+    buildings: listOr(saved.buildings).filter(isObj),
+    decor: listOr(saved.decor).filter(isObj),
+    tierCounters: { ...objOr(saved.tierCounters) },
+    likes: fixNumbers({ ...fresh.likes, ...objOr(saved.likes) }, fresh.likes),
+    week: fixNumbers({ ...fresh.week, ...objOr(saved.week) }, fresh.week),
+    muhtar: isObj(saved.muhtar) ? saved.muhtar : null,
+    muhtarHistory: listOr(saved.muhtarHistory),
+    milestonesReached: listOr(saved.milestonesReached),
+    dugun: fixNumbers({ ...fresh.dugun, ...objOr(saved.dugun) }, fresh.dugun),
+    totals: fixNumbers({ ...fresh.totals, ...objOr(saved.totals) }, fresh.totals),
     view: {
       ...fresh.view,
-      ...(saved.view || {}),
-      effects: { ...fresh.view.effects, ...((saved.view && saved.view.effects) || {}) },
-      sound: { ...fresh.view.sound, ...((saved.view && saved.view.sound) || {}) },
+      ...view,
+      effects: { ...fresh.view.effects, ...objOr(view.effects) },
+      sound: { ...fresh.view.sound, ...objOr(view.sound) },
     },
-    goal: { ...fresh.goal, ...(saved.goal || {}) },
-    profiles: { ...(saved.profiles || {}) },
+    goal: fixNumbers({ ...fresh.goal, ...objOr(saved.goal) }, fresh.goal),
+    profiles: { ...objOr(saved.profiles) },
     session: {
       ...fresh.session,
-      ...(saved.session || {}),
-      supporters: { ...((saved.session && saved.session.supporters) || {}) },
-      welcomed: Array.isArray(saved.session && saved.session.welcomed) ? [...saved.session.welcomed] : [],
+      ...session,
+      supporters: { ...objOr(session.supporters) },
+      welcomed: listOr(session.welcomed),
+      // Eski kayıtta lastAt yok: yayının başladığı an sayılır (açılış anı değil).
+      lastAt: Number.isFinite(session.lastAt) ? session.lastAt : session.startedAt,
     },
     version: STATE_VERSION,
   };
+  fixNumbers(state, fresh);
+  fixNumbers(state.session, fresh.session);
+  if (!isObj(state.week.supporters)) state.week.supporters = {};
+  if (typeof state.name !== 'string' || !state.name.trim()) state.name = fresh.name;
+  return state;
 }
 
 module.exports = {
@@ -988,6 +1065,8 @@ module.exports = {
   DECOR_TYPES,
   createState,
   migrate,
+  autoSession,
+  markSession,
   cleanName,
   normalizeCommand,
   handleChat,

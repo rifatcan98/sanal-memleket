@@ -49,8 +49,13 @@ function readBody(req, limit = 64 * 1024) {
     req.on('data', (c) => {
       size += c.length;
       if (size > limit) {
-        reject(new Error('İstek çok büyük'));
-        req.destroy();
+        // Bağlantı hemen koparılmaz: önce Türkçe "İstek çok büyük" cevabı gider (413), gelen
+        // veri okunmadan atılır, cevap gidince bağlantı kapanır.
+        const err = new Error('İstek çok büyük');
+        err.status = 413;
+        req.removeAllListeners('data');
+        req.resume();
+        reject(err);
       } else chunks.push(c);
     });
     req.on('end', () => {
@@ -76,7 +81,13 @@ function serveStatic(req, res, urlPath) {
       'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
       'Cache-Control': 'no-cache',
     });
-    fs.createReadStream(file).pipe(res);
+    const stream = fs.createReadStream(file);
+    // Dosya okunamazsa (silindi, kilitli) sunucu düşmez; istek kapatılır.
+    stream.on('error', () => {
+      if (!res.headersSent) sendJson(res, 500, { ok: false, error: 'Dosya okunamadı' });
+      else res.destroy();
+    });
+    stream.pipe(res);
     return true;
   }
   return false;
@@ -111,6 +122,11 @@ function isPublicPath(method, pathname) {
   return pathname === '/' || pathname === '/events' || pathname.startsWith('/overlay/');
 }
 
+/** Aynı anda açık canlı akış (SSE) bağlantısı sınırı (panel, OBS, iPad sekmeleri). */
+const MAX_SSE_CLIENTS = 50;
+/** Okunmayan veri bu kadarı geçince (donmuş / arka plana atılmış sekme) bağlantı kapatılır. */
+const MAX_SSE_BUFFER = 1024 * 1024;
+
 function createServer({ config, dataFile, logger = console }) {
   const clients = new Set();
   const dropClient = (res) => {
@@ -137,6 +153,12 @@ function createServer({ config, dataFile, logger = console }) {
       try {
         if (res.writableEnded || res.destroyed) {
           clients.delete(res);
+          continue;
+        }
+        // Veriyi okumayan bağlantıda bellek şişmesin: biriken veri sınırı aşınca kapatılır.
+        // Tarayıcı EventSource kendiliğinden yeniden bağlanır, kaçırdığını /overlay/poll'dan alır.
+        if (res.writableLength > MAX_SSE_BUFFER) {
+          dropClient(res);
           continue;
         }
         res.write(line);
@@ -171,9 +193,11 @@ function createServer({ config, dataFile, logger = console }) {
     const d = new Date();
     const pad = (n) => String(n).padStart(2, '0');
     const base = `koy-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`;
-    let file = `${base}.png`;
-    let n = 1;
-    while (fs.existsSync(path.join(postcardDir, file))) file = `${base}-${n++}.png`;
+    // Aynı saniyede çekilen kareler sıfır dolgulu sıra numarası alır (-001, -002): dosya adına
+    // göre sıralayınca timelapse karışmaz ("-1" ekli ad eklentisizden önce gelmesin).
+    let n = 0;
+    let file = `${base}-${String(n).padStart(3, '0')}.png`;
+    while (fs.existsSync(path.join(postcardDir, file))) file = `${base}-${String(++n).padStart(3, '0')}.png`;
     fs.writeFileSync(path.join(postcardDir, file), buf);
     return { file, ...listPostcards() };
   }
@@ -226,11 +250,17 @@ function createServer({ config, dataFile, logger = console }) {
         // Yönetim paneli ve API yalnızca yayıncının bilgisayarından kullanılabilir.
         return sendJson(res, 403, { ok: false, error: 'Bu sayfa yalnızca yayıncının bilgisayarından açılabilir.' });
       }
-      if (key === 'GET /') {
-        res.writeHead(302, { Location: '/overlay/' });
+      if (key === 'GET /' || key === 'GET /overlay' || key === 'GET /admin') {
+        // Adresteki ayarlar (?saat=22, ?komutlar=hep) yönlendirmede korunur.
+        const target = key === 'GET /admin' ? '/admin/' : '/overlay/';
+        res.writeHead(302, { Location: `${target}${url.search}` });
         return res.end();
       }
       if (key === 'GET /events') {
+        if (clients.size >= MAX_SSE_CLIENTS) {
+          // En eski bağlantı kapatılır (çoğunlukla unutulmuş bir sekme); yeni açılan çalışır.
+          dropClient(clients.values().next().value);
+        }
         // no-transform ve X-Accel-Buffering: tüneller/vekiller akışı sıkıştırıp ara bellekte tutmasın.
         res.writeHead(200, {
           'Content-Type': 'text/event-stream; charset=utf-8',
@@ -322,7 +352,13 @@ function createServer({ config, dataFile, logger = console }) {
       if (req.method === 'GET' && serveStatic(req, res, url.pathname)) return;
       sendJson(res, 404, { ok: false, error: 'Bulunamadı' });
     } catch (err) {
-      sendJson(res, 400, { ok: false, error: err.message });
+      if (res.headersSent) return res.destroy();
+      if (err.status === 413) {
+        // Cevap gidince bağlantı kapanır (gövdenin geri kalanı okunmaz).
+        res.setHeader('Connection', 'close');
+        res.on('finish', () => req.destroy());
+      }
+      sendJson(res, err.status || 400, { ok: false, error: err.message });
     }
   });
 
@@ -357,39 +393,22 @@ async function main() {
   const dataFile = path.resolve(ROOT, process.env.DATA_FILE || 'data/koy.json');
   const { server, game, clients, setTikTokStatus, setTunnelStatus } = createServer({ config, dataFile });
 
-  game.start();
-  server.listen(port, host, () => {
-    const local = LOCAL_HOSTS.has(host) ? host : '127.0.0.1';
-    console.log(`[sunucu] Overlay:        http://${local}:${port}/overlay/`);
-    console.log(`[sunucu] Yönetim paneli: http://${local}:${port}/admin/`);
-    for (const ip of lanAddresses(host)) {
-      console.log(`[sunucu] iPad / telefon (aynı Wi-Fi): http://${ip}:${port}/overlay/`);
-    }
-  });
-
+  // Kapanış koruması sunucu açılır açılmaz kurulur: TikTok beklenirken pencere kapatılsa da
+  // köy kaydedilir. SIGHUP: Windows'ta komut penceresi sağ üstteki X ile kapatılınca gelir
+  // (Mac / Linux'ta terminal penceresi kapanınca).
   let tunnel = { stop() {} };
-  if (tunnelEnabled(process.env.TUNNEL)) {
-    console.log('[tünel] iPad / tablet için internet adresi açılıyor (birkaç saniye sürer)...');
-    tunnel = startTunnel({ port, onStatus: setTunnelStatus });
-  }
-
   let tiktok = { stop() {} };
-  const username = (process.env.TIKTOK_USERNAME || '').replace(/^@/, '').trim();
-  if (username) {
-    tiktok = await connectTikTok({
-      username,
-      game,
-      sessionId: process.env.TIKTOK_SESSION_ID,
-      onStatus: setTikTokStatus,
-    });
-  } else {
-    console.log('[tiktok] TIKTOK_USERNAME boş: sadece simülatör çalışıyor.');
-  }
-
+  let closing = false;
   const shutdown = () => {
+    if (closing) return;
+    closing = true;
     console.log('\n[sunucu] Kapatılıyor, köy kaydediliyor...');
-    tiktok.stop();
-    tunnel.stop();
+    try {
+      tiktok.stop();
+      tunnel.stop();
+    } catch {
+      /* bağlantılar zaten kapalı */
+    }
     game.stop();
     for (const res of [...clients]) {
       try {
@@ -401,8 +420,60 @@ async function main() {
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(0), 2000).unref();
   };
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) {
+    try {
+      process.on(signal, shutdown);
+    } catch {
+      /* bu sistemde olmayan sinyal */
+    }
+  }
+
+  server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+      console.error(`[sunucu] ${port} portu zaten kullanılıyor. Köy başka bir pencerede açık olabilir;`);
+      console.error('[sunucu] o pencereyi kapatın ya da .env dosyasında başka bir port yazın (ör. PORT=3001).');
+    } else if (err.code === 'EACCES') {
+      console.error(`[sunucu] ${port} portu açılamadı (izin yok). .env dosyasında başka bir port deneyin (ör. PORT=3001).`);
+    } else {
+      console.error('[sunucu] Sunucu başlatılamadı:', err.message);
+    }
+    try {
+      game.stop();
+    } catch {
+      /* kayıt yapılamadıysa önceki kayıt diskte durur */
+    }
+    process.exit(1);
+  });
+
+  game.start();
+  server.listen(port, host, () => {
+    const local = LOCAL_HOSTS.has(host) ? host : '127.0.0.1';
+    console.log(`[sunucu] Overlay:        http://${local}:${port}/overlay/`);
+    console.log(`[sunucu] Yönetim paneli: http://${local}:${port}/admin/`);
+    for (const ip of lanAddresses(host)) {
+      console.log(`[sunucu] iPad / telefon (aynı Wi-Fi): http://${ip}:${port}/overlay/`);
+    }
+  });
+
+  if (tunnelEnabled(process.env.TUNNEL)) {
+    console.log('[tünel] iPad / tablet için internet adresi açılıyor (birkaç saniye sürer)...');
+    tunnel = startTunnel({ port, onStatus: setTunnelStatus });
+  }
+
+  const username = (process.env.TIKTOK_USERNAME || '').replace(/^@/, '').trim();
+  if (username) {
+    const conn = await connectTikTok({
+      username,
+      game,
+      sessionId: process.env.TIKTOK_SESSION_ID,
+      onStatus: setTikTokStatus,
+    });
+    // Bağlanırken pencere kapatıldıysa bağlantı da kapatılır.
+    if (closing) conn.stop();
+    else tiktok = conn;
+  } else {
+    console.log('[tiktok] TIKTOK_USERNAME boş: sadece simülatör çalışıyor.');
+  }
 }
 
 if (require.main === module) {

@@ -237,3 +237,91 @@ test('canlı akış gelmezse overlay /overlay/poll ile durumu ve kaçırdığı 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+function requestRaw(port, { method = 'GET', pathname, headers = {}, body }) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, method, path: pathname, headers }, (res) => {
+      let data = '';
+      res.on('data', (c) => { data += c.toString('utf8'); });
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, text: data }));
+    });
+    req.on('error', reject);
+    if (body) req.write(body);
+    req.end();
+  });
+}
+
+test('kısa adresler yönlendirilir, adresteki ayarlar korunur; /admin → /admin/', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-'));
+  const { server, game } = createServer({ config: loadConfig(), dataFile: path.join(dir, 'koy.json'), logger: { log() {}, warn() {}, error() {} } });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const { port } = server.address();
+  try {
+    const a = await requestRaw(port, { pathname: '/?saat=22&komutlar=hep' });
+    assert.equal(a.status, 302);
+    assert.equal(a.headers.location, '/overlay/?saat=22&komutlar=hep');
+    const b = await requestRaw(port, { pathname: '/admin' });
+    assert.equal(b.status, 302);
+    assert.equal(b.headers.location, '/admin/');
+    const c = await requestRaw(port, { pathname: '/overlay?komutlar=0' });
+    assert.equal(c.headers.location, '/overlay/?komutlar=0');
+  } finally {
+    game.stop();
+    server.close();
+  }
+});
+
+test('sınırı aşan istek bağlantı kopmadan Türkçe "İstek çok büyük" cevabı alır (413)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-'));
+  const { server, game } = createServer({ config: loadConfig(), dataFile: path.join(dir, 'koy.json'), logger: { log() {}, warn() {}, error() {} } });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const { port } = server.address();
+  try {
+    const body = JSON.stringify({ uid: 'a', nick: 'A', text: 'x'.repeat(200 * 1024) });
+    const res = await requestRaw(port, { method: 'POST', pathname: '/api/sim/chat', headers: { 'content-type': 'application/json' }, body });
+    assert.equal(res.status, 413);
+    assert.match(JSON.parse(res.text).error, /çok büyük/);
+  } finally {
+    game.stop();
+    server.close();
+  }
+});
+
+test('veriyi okumayan (donmuş) SSE bağlantısı bellek şişmeden kapatılır', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-'));
+  const { game, clients } = createServer({ config: loadConfig(), dataFile: path.join(dir, 'koy.json'), logger: { log() {}, warn() {}, error() {} } });
+  let destroyed = false;
+  const stuck = { writableEnded: false, destroyed: false, writableLength: 5 * 1024 * 1024, write() { throw new Error('yazılmamalı'); }, destroy() { destroyed = true; } };
+  const lines = [];
+  const ok = { writableEnded: false, destroyed: false, writableLength: 0, write(l) { lines.push(l); }, destroy() {} };
+  clients.add(stuck);
+  clients.add(ok);
+  try {
+    game.chat({ uid: 'a', nick: 'Ayşe', text: 'selam' });
+    assert.ok(destroyed);
+    assert.ok(!clients.has(stuck));
+    assert.ok(lines.length > 0);
+  } finally {
+    game.stop();
+  }
+});
+
+test('aynı saniyede kaydedilen kartpostallar dosya adına göre doğru sırada', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sm-'));
+  const { server, game } = createServer({ config: loadConfig(), dataFile: path.join(dir, 'koy.json'), logger: { log() {}, warn() {}, error() {} } });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const { port } = server.address();
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  try {
+    const files = [];
+    for (let i = 0; i < 3; i++) {
+      const r = await requestJson(port, { method: 'POST', pathname: '/api/postcard/save', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dataUrl: png }) });
+      files.push(r.json.result.file);
+    }
+    assert.deepEqual([...files].sort(), files, 'kaydedilme sırası ile ad sırası aynı olmalı');
+    for (const f of files) assert.match(f, /-\d{3}\.png$/);
+  } finally {
+    game.stop();
+    server.close();
+  }
+});

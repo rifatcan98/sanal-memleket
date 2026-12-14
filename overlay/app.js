@@ -33,6 +33,7 @@
   const STAGE_W_MAX = Math.round(STAGE_H * 0.8);
   let STAGE_W = SAFE_W;
   const MAP_BOTTOM = 1330; // Köy, TikTok'un yorum alanının (1300+) hemen üstünde biter.
+  let labelTop = 200; // İsim / balonların en üst sınırı: köy tabelasının altı (computeLayout yazar).
   // Kalabalıkta okunabilirlik: isim yalnızca kısa süre ve en fazla MAX_NAMES kişi için görünür.
   const NAME_SHOW_MS = 10000; // Bu kadar süre içinde etkileşimde bulunan köylünün adı görünür.
   const HIGHLIGHT_MS = 6000; // Yazan kişinin ayağının altındaki halka ve başının üstündeki ok.
@@ -347,13 +348,13 @@
     // y ≥ 1300) değişmez, köy ve başlık ortadaki güvenli sütunda kalır.
     const wide = Math.round((STAGE_H * W) / Math.max(1, H));
     const nextW = Math.max(SAFE_W, Math.min(STAGE_W_MAX, wide));
-    if (nextW !== STAGE_W) {
-      STAGE_W = nextW;
-      if (snap) computeLayout();
-    }
+    const changed = nextW !== STAGE_W;
+    STAGE_W = nextW;
+    // Önce sahne genişliği ve --yan yazılır; yerleşim (başlığın yüksekliği) yeni ölçüyle hesaplanır.
     stage.style.width = `${STAGE_W}px`;
     canvas.style.width = `${STAGE_W}px`;
     stage.style.setProperty('--yan', `${(STAGE_W - SAFE_W) / 2}px`);
+    if (changed && snap) computeLayout();
     // Dokunmatik ekran yatay tutuluyorsa TikTok yayını telefonda küçük, yatay bir kutu olur.
     const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
     document.body.classList.toggle('yatay', !!touch && W > H);
@@ -369,6 +370,7 @@
   function computeLayout() {
     const hud = $('hud');
     const hudBottom = hud.offsetTop + hud.offsetHeight;
+    labelTop = hudBottom + 8;
     const help = $('help');
     help.style.top = `${hudBottom + 16}px`;
     const helpBottom = hudBottom + 16 + help.offsetHeight;
@@ -1226,7 +1228,8 @@
     }
     if (b.type !== 'kopru') addShadow(o, b);
     if (b.type === 'ev' && !pal().snow) addDoorPath(o, (b.level || 1) >= 3 ? 0.25 : 0.24);
-    if (sky.night > 0.1) groundLights(b, o);
+    // İnşaat iskelesi sürerken bina henüz yok: yerde pencere ışığı da yanmaz.
+    if (sky.night > 0.1 && !raising.has(b.id)) groundLights(b, o);
   }
 
   /**
@@ -3102,6 +3105,17 @@
     a.x < b.x + b.w + LABEL_PAD && b.x < a.x + a.w + LABEL_PAD &&
     a.y < b.y + b.h + LABEL_PAD && b.y < a.y + a.h + LABEL_PAD;
 
+  // İsim ve konuşma balonları köy tabelasının (HUD) altında ve TikTok'un yorum alanının üstünde
+  // kalır; kamera yakınlaşınca tabelanın arkasına kaçmaz. labelTop computeLayout'ta yazılır.
+  const LABEL_BOTTOM = 1300;
+  /** Yazının dikey yerini güvenli banda çeker: [labelTop, LABEL_BOTTOM]. */
+  function clampLabelY(item, m, cy) {
+    const r = rectFor(item, m, item.x, cy);
+    if (r.y < labelTop) return cy + (labelTop - r.y);
+    if (r.y + r.h > LABEL_BOTTOM) return cy - (r.y + r.h - LABEL_BOTTOM);
+    return cy;
+  }
+
   const lastSlot = new Map();
   function placeOverlays(items) {
     const placed = [];
@@ -3126,10 +3140,10 @@
       for (const i of order) {
         const [ox, oy] = candidates[i];
         const cx = item.x + ox;
-        const cy = item.y + oy;
+        const cy = clampLabelY(item, m, item.y + oy);
         const rect = rectFor(item, m, cx, cy);
         if (placed.some((p) => overlaps(p.rect, rect))) continue;
-        placed.push({ item, m, rect, cx, cy, moved: ox !== 0 || oy !== 0 });
+        placed.push({ item, m, rect, cx, cy, moved: ox !== 0 || cy !== item.y });
         if (item.key) lastSlot.set(item.key, i);
         if (item.who) shown.add(item.who);
         if (item.kind === 'bubble') count++;
@@ -3323,6 +3337,7 @@
   // ---------- kamera: !evim yazanın evine yaklaşır ----------
   const homeQueue = [];
   const cam = { cur: null, k: 0, px: 0, py: 0 };
+  let capturing = false; // kartpostal çiziliyor
   const CAM_MS = 6500;
   const easeIO = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 
@@ -3332,6 +3347,11 @@
   }
 
   function updateCamera(now) {
+    // Kartpostal çekilirken kamera tam köy görünümündedir (!evim yakınlaşması kareye girmez).
+    if (capturing) {
+      cam.k = 0;
+      return;
+    }
     if (!cam.cur && homeQueue.length) {
       cam.cur = homeQueue.shift();
       cam.cur.t0 = now;
@@ -4012,6 +4032,7 @@
       });
     }
     el.classList.add('show');
+    stage.classList.add('ozet-acik');
     Sound.play('fanfare');
     for (let i = 0; i < 80; i++) {
       particles.push({
@@ -4025,6 +4046,7 @@
   function hideSummary() {
     clearTimeout(summaryTimer);
     $('summary').classList.remove('show');
+    stage.classList.remove('ozet-acik');
   }
 
   // ---------- başlık, bildirimler ----------
@@ -4137,9 +4159,11 @@
     const el = $('banner');
     if (!item) {
       bannerBusy = false;
+      stage.classList.remove('afis-acik');
       return;
     }
     bannerBusy = true;
+    stage.classList.add('afis-acik');
     el.replaceChildren(item.text);
     if (item.sub) {
       const s = document.createElement('small');
@@ -4392,10 +4416,14 @@
       groundKey = '';
       g.save();
       g.translate(-side, 0);
+      const prevK = cam.k;
+      capturing = true;
       try {
         updateSky();
         drawWorld(performance.now(), 0);
       } finally {
+        capturing = false;
+        cam.k = prevK;
         g.restore();
         ctx = prevCtx;
         pixelRatio = prevRatio;
@@ -4424,16 +4452,19 @@
       g.strokeStyle = 'rgba(255, 238, 208, 0.24)';
       g.lineWidth = 2;
       g.stroke();
+      const dateText = `${snap.week}. hafta · ${new Date().toLocaleDateString('tr-TR')}`;
+      g.font = `800 24px ${FONT}`;
+      const dateW = g.measureText(dateText).width;
       g.fillStyle = '#fdf9f2';
       g.font = `900 50px ${FONT}`;
       g.textAlign = 'left';
       g.textBaseline = 'middle';
-      g.fillText(snap.name || 'Sanal Memleket', x + 32, y + 50, w - 260);
-      const dateText = new Date().toLocaleDateString('tr-TR');
+      // Uzun köy adı tarihin üstüne binmez: genişliği tarih yazısına göre sınırlanır.
+      g.fillText(snap.name || 'Sanal Memleket', x + 32, y + 50, Math.max(120, w - 64 - dateW - 28));
       g.fillStyle = 'rgba(245, 236, 222, 0.78)';
       g.font = `800 24px ${FONT}`;
       g.textAlign = 'right';
-      g.fillText(`${snap.week}. hafta · ${dateText}`, x + w - 32, y + 48);
+      g.fillText(dateText, x + w - 32, y + 48);
       const info = `${snap.houses} hane · ${snap.buildings.length} bina${snap.muhtar ? ` · Muhtar: ${snap.muhtar.nick}` : ''}`;
       g.fillStyle = '#f5c962';
       g.font = `800 26px ${FONT}`;

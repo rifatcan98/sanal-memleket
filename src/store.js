@@ -30,18 +30,54 @@ class Store {
 
   load() {
     fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
-    let saved = null;
+    let state = null;
     if (fs.existsSync(this.filePath)) {
       try {
-        saved = JSON.parse(fs.readFileSync(this.filePath, 'utf8'));
+        state = migrate(JSON.parse(fs.readFileSync(this.filePath, 'utf8')), this.config);
       } catch (err) {
         const broken = `${this.filePath}.bozuk-${Date.now()}`;
-        fs.copyFileSync(this.filePath, broken);
-        console.error(`[kayıt] Kayıt dosyası okunamadı, ${broken} olarak saklandı:`, err.message);
+        try {
+          fs.copyFileSync(this.filePath, broken);
+          console.error(`[kayıt] Kayıt dosyası okunamadı, ${broken} olarak saklandı:`, err.message);
+        } catch {
+          console.error('[kayıt] Kayıt dosyası okunamadı:', err.message);
+        }
+        state = this.loadLatestBackup();
       }
     }
-    this.state = migrate(saved, this.config);
+    this.state = state || migrate(null, this.config);
     return this.state;
+  }
+
+  /** Günlük yedeklerin klasörü ve bu kayıt dosyasına ait yedeklerin adı (koy.json → koy-2026-12-14.json). */
+  backupDir() {
+    return path.join(path.dirname(this.filePath), 'yedekler');
+  }
+
+  backupPrefix() {
+    return `${path.basename(this.filePath, path.extname(this.filePath))}-`;
+  }
+
+  /** Ana kayıt bozuksa en yeni sağlam günlük yedeği açar (yoksa null). */
+  loadLatestBackup() {
+    const dir = this.backupDir();
+    const prefix = this.backupPrefix();
+    let files = [];
+    try {
+      files = fs.readdirSync(dir).filter((f) => f.startsWith(prefix) && /^\d{4}-\d{2}-\d{2}\.json$/.test(f.slice(prefix.length)));
+    } catch {
+      return null;
+    }
+    for (const f of files.sort().reverse()) {
+      try {
+        const state = migrate(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')), this.config);
+        console.error(`[kayıt] Köy en son sağlam yedekten açıldı: yedekler/${f}`);
+        return state;
+      } catch {
+        /* bu yedek de bozuk; bir öncekine bak */
+      }
+    }
+    return null;
   }
 
   scheduleSave() {
@@ -101,8 +137,9 @@ class Store {
     try {
       if (!fs.existsSync(this.filePath)) return;
       const day = new Date().toISOString().slice(0, 10);
-      const dir = path.join(path.dirname(this.filePath), 'yedekler');
-      const target = path.join(dir, `koy-${day}.json`);
+      const dir = this.backupDir();
+      // Yedek, açılan dosyanın adıyla alınır: gelistirme.json'un yedeği koy.json'unkini ezmez.
+      const target = path.join(dir, `${this.backupPrefix()}${day}.json`);
       if (fs.existsSync(target)) return;
       fs.mkdirSync(dir, { recursive: true });
       fs.copyFileSync(this.filePath, target);

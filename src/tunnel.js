@@ -17,13 +17,18 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
-const URL_RE = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/i;
+const URL_RE = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/gi;
 const MAX_RETRIES = 5;
 
-/** cloudflared çıktısındaki bir satırdan tünel adresini çıkarır (yoksa null). */
+/**
+ * cloudflared çıktısından tünel adresini çıkarır (yoksa null). Bir parçada birden çok adres
+ * olabilir (önce api.trycloudflare.com, alt satırda köyün adresi); api adresi atlanır.
+ */
 function parseTunnelUrl(text) {
-  const m = String(text || '').match(URL_RE);
-  return m && !/^https:\/\/api\./i.test(m[0]) ? m[0].toLowerCase() : null;
+  for (const m of String(text || '').match(URL_RE) || []) {
+    if (!/^https:\/\/api\./i.test(m)) return m.toLowerCase();
+  }
+  return null;
 }
 
 /** TUNNEL ortam değişkeni tüneli açıyor mu? (1, evet, true, on) */
@@ -91,9 +96,13 @@ function startTunnel({ port, onStatus = () => {}, logger = console, spawnFn = sp
     } catch (err) {
       return missingOrRetry(err);
     }
+    // Adres iki parçaya bölünmüş gelebilir; son satırın yarım kalan kısmı saklanır.
+    let tail = '';
     const onData = (chunk) => {
       if (found) return;
-      const url = parseTunnelUrl(chunk.toString('utf8'));
+      const text = tail + chunk.toString('utf8');
+      tail = text.slice(-200);
+      const url = parseTunnelUrl(text);
       if (!url) return;
       found = url;
       retries = 0;

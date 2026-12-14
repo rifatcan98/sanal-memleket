@@ -56,26 +56,60 @@ function normalizeGift(data) {
   };
 }
 
-async function loadLibrary() {
+/**
+ * Paketi yükler. 2.x yalnızca ESM olarak gelir: Node 22.12 ve sonrası require() ile açar,
+ * 22.9–22.11 açamaz (ERR_REQUIRE_ESM). O zaman import() ile yüklenir. Paket hiç yoksa null.
+ */
+async function loadLibrary(name = 'tiktok-live-connector', req = require, imp = (n) => import(n)) {
   try {
-    return require('tiktok-live-connector');
-  } catch {
-    return null;
+    return req(name);
+  } catch (err) {
+    if (err && err.code === 'MODULE_NOT_FOUND' && String(err.message || '').includes(name)) return null;
+    try {
+      const mod = await imp(name);
+      return mod && mod.default && !mod.TikTokLiveConnection && !mod.WebcastPushConnection ? mod.default : mod;
+    } catch {
+      return null;
+    }
   }
+}
+
+/**
+ * Hata nesnesinden okunur açıklama çıkarır. 2.x "error" olayında { info, exception } gönderir;
+ * String() ile yazılınca "[object Object]" olur.
+ */
+function errorText(err) {
+  if (err === undefined || err === null) return 'bilinmeyen hata';
+  if (typeof err === 'string') return err;
+  if (err instanceof Error) return err.message || err.name || 'bilinmeyen hata';
+  if (typeof err === 'object') {
+    const inner = err.exception || err.error || err.cause;
+    const innerText = inner ? errorText(inner) : '';
+    const info = typeof err.info === 'string' ? err.info : '';
+    const own = typeof err.message === 'string' ? err.message : '';
+    const text = [info, innerText || own].filter(Boolean).join(': ');
+    if (text) return text;
+    try {
+      return JSON.stringify(err);
+    } catch {
+      return 'bilinmeyen hata';
+    }
+  }
+  return String(err);
 }
 
 /**
  * Bağlantıyı başlatır. Kopma durumunda artan beklemeyle yeniden dener.
  * Döndürülen nesnenin stop() metodu bağlantıyı kapatır.
  */
-async function connectTikTok({ username, game, logger = console, sessionId, onStatus }) {
+async function connectTikTok({ username, game, logger = console, sessionId, onStatus, loadLib = loadLibrary }) {
   const report = (patch) => {
     if (typeof onStatus === 'function') {
       onStatus({ username, updatedAt: Date.now(), ...patch });
     }
   };
 
-  const lib = await loadLibrary();
+  const lib = await loadLib();
   if (!lib) {
     logger.warn('[tiktok] "tiktok-live-connector" yüklü değil. Sadece simülatör çalışıyor.');
     logger.warn('[tiktok] Yüklemek için: npm install tiktok-live-connector');
@@ -98,25 +132,40 @@ async function connectTikTok({ username, game, logger = console, sessionId, onSt
     end: ev.STREAM_END || 'streamEnd',
   };
 
-  const options = sessionId ? { sessionId } : {};
+  // processInitialData: false → bağlanınca TikTok'un topluca gönderdiği son dakikanın eski
+  // yorum ve hediyeleri işlenmez (yeniden bağlanınca aynı hediye iki kez sayılmasın).
+  const options = { processInitialData: false, ...(sessionId ? { sessionId } : {}) };
   let conn = null;
   let stopped = false;
   let delay = 5000;
   let retryTimer = null;
+  // Yayın normal bittiyse "Yayın sona erdi" durumu yeni bağlantıya kadar korunur.
+  let ended = false;
 
   // Hem "disconnected" olayı hem bağlantı hatası aynı anda gelebilir;
   // tek bir yeniden deneme planlanır.
   const scheduleRetry = (reason, errMsg = null) => {
     if (stopped || retryTimer) return;
     const retryInSeconds = Math.round(delay / 1000);
-    logger.warn(`[tiktok] ${reason}, ${retryInSeconds} sn sonra yeniden denenecek.`);
-    report({
-      state: 'retrying',
-      roomId: null,
-      retryInSeconds,
-      detail: `${reason} (${retryInSeconds} sn sonra yeniden denenecek)`,
-      error: errMsg,
-    });
+    if (ended) {
+      logger.log(`[tiktok] Yayın bitti; yeni yayın için ${retryInSeconds} sn sonra yeniden bakılacak.`);
+      report({
+        state: 'ended',
+        roomId: null,
+        retryInSeconds,
+        detail: `Yayın sona erdi (yeni yayın için ${retryInSeconds} sn sonra yeniden bakılacak)`,
+        error: null,
+      });
+    } else {
+      logger.warn(`[tiktok] ${reason}, ${retryInSeconds} sn sonra yeniden denenecek.`);
+      report({
+        state: 'retrying',
+        roomId: null,
+        retryInSeconds,
+        detail: `${reason} (${retryInSeconds} sn sonra yeniden denenecek)`,
+        error: errMsg,
+      });
+    }
     retryTimer = setTimeout(() => {
       retryTimer = null;
       open();
@@ -151,12 +200,13 @@ async function connectTikTok({ username, game, logger = console, sessionId, onSt
     }));
     c.on('disconnected', () => scheduleRetry('Bağlantı koptu'));
     c.on(names.end, safe('yayın sonu', () => {
+      ended = true;
       logger.log('[tiktok] Yayın sona erdi; özet gösteriliyor.');
       report({ state: 'ended', roomId: null, detail: 'Yayın sona erdi', error: null });
       if (game.showSummary) game.showSummary();
     }));
     c.on('error', (err) => {
-      const msg = err && err.message ? err.message : String(err);
+      const msg = errorText(err);
       logger.error('[tiktok] Hata:', msg);
       report({ error: msg });
     });
@@ -167,11 +217,14 @@ async function connectTikTok({ username, game, logger = console, sessionId, onSt
     if (conn) conn.removeAllListeners && conn.removeAllListeners();
     conn = new Connection(username, options);
     attach(conn);
-    report({ state: 'connecting', roomId: null, detail: `@${username} yayınına bağlanılıyor…`, error: null });
+    if (!ended) report({ state: 'connecting', roomId: null, detail: `@${username} yayınına bağlanılıyor…`, error: null });
     try {
       const info = await conn.connect();
       delay = 5000;
+      ended = false;
       const roomId = info && (info.roomId || info.room_id) ? String(info.roomId || info.room_id) : null;
+      // Yeni bir canlı yayın odasıysa yayın sayaçları (özet, "tekrar hoş geldin") sıfırlanır.
+      if (roomId && typeof game.liveRoom === 'function') game.liveRoom(roomId);
       logger.log(`[tiktok] @${username} yayınına bağlanıldı${roomId ? ` (oda ${roomId})` : ''}.`);
       report({
         state: 'connected',
@@ -181,7 +234,7 @@ async function connectTikTok({ username, game, logger = console, sessionId, onSt
         error: null,
       });
     } catch (err) {
-      const msg = err && err.message ? err.message : String(err);
+      const msg = errorText(err);
       logger.error(`[tiktok] Bağlanılamadı (@${username} şu an canlı mı?):`, msg);
       scheduleRetry('Bağlantı kurulamadı', msg);
     }
@@ -202,4 +255,4 @@ async function connectTikTok({ username, game, logger = console, sessionId, onSt
   };
 }
 
-module.exports = { connectTikTok, normalizeChat, normalizeLike, normalizeGift };
+module.exports = { connectTikTok, normalizeChat, normalizeLike, normalizeGift, loadLibrary, errorText };
